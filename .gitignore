@@ -2,3 +2,5 @@ bin/**/*.txt
 **/*.hash
 .DS_Store
 bin/**/example-test.js
+bin/**/.build-*
+bin/**/.lock-*

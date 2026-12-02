@@ -1,64 +1,179 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "========================================"
-echo "git checkout $1"
-echo "========================================"
+target_ref="${1:-}"
+expected_hash="${EXPECTED_HASH:-}"
 
-cd openssl
-git checkout $1
+if [[ -z "$target_ref" ]]; then
+    echo "usage: emscripten.sh <openssl-tag-or-branch>" >&2
+    exit 2
+fi
 
-echo "========================================"
-echo "Setting Config"
-echo "========================================"
+if ! git check-ref-format --branch "$target_ref" >/dev/null 2>&1; then
+    echo "error: invalid OpenSSL ref: $target_ref" >&2
+    exit 2
+fi
 
-# see https://github.com/emscripten-core/emscripten/blob/main/src/settings.js
-LDFLAGS="\
-  -s FILESYSTEM=1\
-  -s MODULARIZE=1\
-  -s EXPORTED_RUNTIME_METHODS=\"['callMain', 'FS', 'TTY', 'ccall']\"\
-  -s INVOKE_RUN=0\
-  -s EXIT_RUNTIME=1\
-  -s EXPORT_ES6=0\
-  -s USE_ES6_IMPORT_META=0\
-  -s ALLOW_MEMORY_GROWTH=1\
-  -s MALLOC=emmalloc\
-  -s WASM_BIGINT=1\
-  -s MAYBE_WASM2JS=1\
+if [[ -n "$expected_hash" && ! "$expected_hash" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+    echo "error: invalid EXPECTED_HASH: $expected_hash" >&2
+    exit 2
+fi
+
+log_dir="${LOG_DIR:-/WASM}"
+timestamp="$(date +%Y%m%d-%H%M%S)"
+safe_ref="$(printf '%s' "$target_ref" | tr -c 'A-Za-z0-9_.-' '-')"
+
+fix_output_owner() {
+    if [[ -z "${HOST_UID:-}" || -z "${HOST_GID:-}" ]]; then
+        return 0
+    fi
+
+    local path
+    for path in /WASM/openssl.js /WASM/openssl.wasm "$log_dir"/*.txt; do
+        [[ -e "$path" ]] || continue
+        if ! chown "$HOST_UID:$HOST_GID" "$path"; then
+            echo "warning: unable to change ownership of $path" >&2
+        fi
+    done
+}
+trap fix_output_owner EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+run_logged() {
+    local name="$1"
+    shift
+    local log="$log_dir/output-${name}-${safe_ref}-${timestamp}.txt"
+
+    echo "==> $name"
+    if ! "$@" >"$log" 2>&1; then
+        echo "error: $name failed; last 50 lines of $log:" >&2
+        tail -n 50 "$log" >&2 || true
+        return 1
+    fi
+    echo "    log: $log"
+}
+
+cd /openssl
+
+echo "==> fetching OpenSSL refs"
+git fetch --tags --force origin '+refs/heads/*:refs/remotes/origin/*'
+
+resolve_candidates() {
+    local ref="$1"
+    local commit
+
+    if commit="$(git rev-parse --verify --quiet "refs/tags/${ref}^{commit}")"; then
+        printf 'tag:%s\n' "$commit"
+    fi
+
+    if commit="$(git rev-parse --verify --quiet "refs/remotes/origin/${ref}^{commit}")"; then
+        printf 'branch:%s\n' "$commit"
+    fi
+}
+
+echo "==> resolving $target_ref"
+candidates="$(resolve_candidates "$target_ref")"
+if [[ -z "$candidates" ]]; then
+    echo "error: unable to resolve $target_ref to a tag or origin branch" >&2
+    exit 1
+fi
+
+if [[ -n "$expected_hash" ]]; then
+    commit="$(printf '%s\n' "$candidates" | awk -F: -v expected="$expected_hash" '$2 == expected { print $2; exit }')"
+    if [[ -z "$commit" ]]; then
+        echo "error: $target_ref did not resolve to expected commit $expected_hash" >&2
+        echo "       candidates: $(printf '%s' "$candidates" | tr '\n' ' ')" >&2
+        echo "       the ref moved during the build; rerun the build" >&2
+        exit 1
+    fi
+else
+    # Without an expected hash prefer the tag when a tag and branch share a name.
+    commit="$(printf '%s\n' "$candidates" | head -n 1 | cut -d: -f2-)"
+fi
+
+echo "==> checking out $commit"
+git checkout --detach --force "$commit"
+git clean -ffdx
+
+actual_hash="$(git rev-parse HEAD)"
+if [[ "$actual_hash" != "$commit" ]]; then
+    echo "error: HEAD is $actual_hash after checkout, expected $commit" >&2
+    exit 1
+fi
+
+# Some OpenSSL versions pass -m486, which is invalid for wasm32.
+sed -i 's/-m486 //g' Configure
+
+# emsdk_env.sh is third-party code; do not let nounset break it.
+set +u
+# shellcheck disable=SC1091
+source /emsdk/emsdk_env.sh
+set -u
+
+ldflags="\
+-s FILESYSTEM=1 \
+-s MODULARIZE=1 \
+-s EXPORTED_RUNTIME_METHODS=\"['callMain', 'FS', 'TTY', 'ccall']\" \
+-s INVOKE_RUN=0 \
+-s EXIT_RUNTIME=0 \
+-s EXPORT_ES6=0 \
+-s USE_ES6_IMPORT_META=0 \
+-s ALLOW_MEMORY_GROWTH=1 \
+-s INITIAL_MEMORY=33554432 \
+-s STACK_SIZE=5242880 \
+-s MALLOC=dlmalloc \
+-s WASM_BIGINT=1 \
+-s MAYBE_WASM2JS=1 \
+--embed-file /opt/openssl-wasm.cnf@/usr/local/ssl/openssl.cnf \
 "
-
-export LDFLAGS
+export LDFLAGS="$ldflags"
 export CC=emcc
 export CXX=emcc
 
-# Build OpenSSL for WebAssembly
-source "/emsdk/emsdk_env.sh"
-# default output in x86 anyway, and some gcc builds don't like `-m486`
-sed -i 's/-m486 //' Configure
+config_opts=(
+    no-hw
+    no-shared
+    no-asm
+    no-threads
+    no-ssl3
+    no-dtls
+    no-engine
+    no-dso
+    no-ui-console
+    -static
+    no-afalgeng
+    -DOPENSSL_NO_AFALGENG=1
+    -DSIG_DFL=0
+    -DSIG_IGN=0
+    -DHAVE_FORK=0
+    -DOPENSSL_NO_SPEED=1
+    -DNO_SYSLOG
+)
 
-echo "========================================"
-echo "Creating Makefile"
-echo "========================================"
+# OpenSSL 3.x enables secure memory by default. WASM has no usable
+# mprotect-backed secure arena, so disable it where the option exists.
+if grep -q 'secure-memory' Configure; then
+    config_opts+=(no-secure-memory)
+fi
 
-# see https://wiki.openssl.org/index.php/Compilation_and_Installation#Configure_Options
-emconfigure ./config no-hw no-shared no-asm no-threads no-ssl3 no-dtls no-engine no-dso no-ui-console -static -no-afalgeng -DOPENSSL_NO_AFALGENG=1 -DSIG_DFL=0 -DSIG_IGN=0 -DHAVE_FORK=0 -DOPENSSL_NO_SPEED=1 -DNO_SYSLOG &> /WASM/output-configure-`date +"%F-%T"`.txt
+# Emscripten targets wasm32. Without an explicit target, OpenSSL's ./config
+# uses the host architecture (for example linux-aarch64), which selects
+# 64-bit BIGNUM assumptions that do not match wasm32 and break key generation.
+run_logged configure emconfigure ./Configure linux-generic32 "${config_opts[@]}"
 sed -i 's/$(CROSS_COMPILE)//' Makefile
 
-echo "========================================"
-echo "Building OpenSSL"
-echo "========================================"
+run_logged depend make depend
+run_logged make emmake make -j"${JOBS:-$(nproc)}"
 
-make depend
-emmake make &> /WASM/output-make-`date +"%F-%T"`.txt
-
-if [ -f "/openssl/apps/openssl.wasm" ]; then
-    echo "========================================"
-    echo "Build Successful";
-    echo "========================================"
-
-    mv /openssl/apps/openssl /WASM/openssl.js
-    mv /openssl/apps/openssl.wasm /WASM/openssl.wasm
-else
-    echo "========================================"
-    echo "Build failed"
-    echo "========================================"
+if [[ ! -s apps/openssl || ! -s apps/openssl.wasm ]]; then
+    echo "error: build did not produce apps/openssl and apps/openssl.wasm" >&2
+    exit 1
 fi
+
+mv apps/openssl /WASM/openssl.js
+mv apps/openssl.wasm /WASM/openssl.wasm
+chmod 0644 /WASM/openssl.js
+chmod 0755 /WASM/openssl.wasm
+
+echo "==> build successful: $target_ref"

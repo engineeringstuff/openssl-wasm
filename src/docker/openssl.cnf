@@ -1,0 +1,15 @@
+# Minimal configuration embedded in the WASM build.
+# Override it from JavaScript with Module.FS.writeFile() before calling callMain().
+
+[ req ]
+default_bits = 2048
+distinguished_name = req_distinguished_name
+prompt = no
+
+[ req_distinguished_name ]
+CN = localhost
+
+[ v3_ca ]
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints = critical,CA:true
