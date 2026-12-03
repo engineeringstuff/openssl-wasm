@@ -1,0 +1,11 @@
+{
+  "ref": "openssl-3.1.1",
+  "commit": "2cf4e90eaaf7402bf038b158dbdacd0a15561fb7",
+  "variant": "wasm2js",
+  "opensslJsSha256": "85e8ab6b2e687a8c5f13ea0e60d09e828b81d5da087a716b9ff57feb439cf022",
+  "sizeBytes": 5191146,
+  "smoke": "15/15 pass under Node",
+  "artifactRetained": false,
+  "reproduce": "npm run test:wasm2js -- openssl-3.1.1",
+  "browser": "Chromium browser/worker suite passed"
+}

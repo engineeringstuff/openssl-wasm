@@ -49,6 +49,13 @@ Both builds matched:
 `cmp` confirmed the two `openssl.js` files were identical and the two
 `openssl.wasm` files were identical. The full smoke suite passed in both builds.
 
+The original `build.json` predates the current generator's `variant` field. It
+was regenerated after Phase 4 with the current generator; the JS/WASM/SHA256SUMS
+hashes are unchanged, and the current metadata hash is
+`41053d4970c714b05a543f6bdbad3535b6d0314ed5c96a013e8cd16fd3d98ddc`.
+Historical and current metadata hashes are recorded in
+[`reproducibility-evidence.json`](./reproducibility-evidence.json).
+
 Recorded metadata:
 
 ```json
@@ -63,13 +70,19 @@ Recorded metadata:
 }
 ```
 
+`builtAt` is derived from `SOURCE_DATE_EPOCH` for reproducibility; it is not the
+wall-clock time of the build.
+
 ## Remaining caveats
 
 - The apt snapshot is very slow on arm64; the first image build took roughly
   18 minutes. Cached layers make subsequent builds normal speed.
-- The base image has no CA certificates, so `ca-certificates` is bootstrapped
-  from the base image's signed archive before switching to the snapshot. The
-  final package set otherwise comes from the snapshot.
+- The base image has no CA certificates, so a committed CA bundle
+  (`src/docker/cacert.pem`) is used to trust the snapshot HTTPS endpoint.
+  `ca-certificates` and all other build packages are installed from the snapshot.
+- The emsdk wasm-binaries and Node archives are pre-downloaded and verified
+  against pinned SHA-256 hashes before `emsdk install`; the verified archives are
+  used from the emsdk download cache.
 - The verification was performed on an arm64 host. Cross-architecture
   reproducibility (amd64 vs arm64 host) has not been verified.
 - Builds are reproducible for a fixed ref/commit; branches and moving tags still

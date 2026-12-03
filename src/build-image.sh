@@ -36,6 +36,21 @@ fi
 if [[ -n "${EMSDK_COMMIT:-}" ]]; then
     build_args+=(--build-arg "EMSDK_COMMIT=$EMSDK_COMMIT")
 fi
+if [[ -n "${EMSDK_RELEASE_HASH:-}" ]]; then
+    build_args+=(--build-arg "EMSDK_RELEASE_HASH=$EMSDK_RELEASE_HASH")
+fi
+if [[ -n "${EMSDK_BINARIES_SHA256_ARM64:-}" ]]; then
+    build_args+=(--build-arg "EMSDK_BINARIES_SHA256_ARM64=$EMSDK_BINARIES_SHA256_ARM64")
+fi
+if [[ -n "${EMSDK_BINARIES_SHA256_X64:-}" ]]; then
+    build_args+=(--build-arg "EMSDK_BINARIES_SHA256_X64=$EMSDK_BINARIES_SHA256_X64")
+fi
+if [[ -n "${EMSDK_NODE_SHA256_ARM64:-}" ]]; then
+    build_args+=(--build-arg "EMSDK_NODE_SHA256_ARM64=$EMSDK_NODE_SHA256_ARM64")
+fi
+if [[ -n "${EMSDK_NODE_SHA256_X64:-}" ]]; then
+    build_args+=(--build-arg "EMSDK_NODE_SHA256_X64=$EMSDK_NODE_SHA256_X64")
+fi
 if [[ -n "${UBUNTU_IMAGE:-}" ]]; then
     build_args+=(--build-arg "UBUNTU_IMAGE=$UBUNTU_IMAGE")
 fi

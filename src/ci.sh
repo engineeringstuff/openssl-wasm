@@ -9,7 +9,10 @@ bash "$repo/test/build-system.sh"
 require_docker
 versions=("$@")
 if (( ${#versions[@]} == 0 )); then
-    versions=("openssl-3.1.1")
+    package_version="$(node -p 'require("./package.json").version')"
+    package_version="${package_version%%+*}"
+    package_version="${package_version%%-*}"
+    versions=("openssl-$package_version")
 fi
 
 if ! command -v node >/dev/null 2>&1; then
@@ -18,7 +21,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 
 if command -v shellcheck >/dev/null 2>&1; then
-    shellcheck -S warning ./*.sh ./docker/*.sh
+    shellcheck -S warning ./*.sh ./docker/*.sh ../test/*.sh
 fi
 
 if [[ "${SKIP_IMAGE:-0}" != "1" ]]; then
@@ -34,4 +37,5 @@ for version in "${versions[@]}"; do
 
     OPENSSL_EXPECTED_VERSION="$expected_version" \
         node "$repo/test/run.js" "$repo/bin/$name"
+    node "$repo/test/esm-run.mjs" "$repo/bin/$name/openssl.js"
 done

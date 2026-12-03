@@ -38,6 +38,7 @@ fi
 
 if [[ "$(expected_version_for_ref "openssl-3.1.0")" == "3.1.0" \
     && "$(expected_version_for_ref "OpenSSL_1_1_1-stable")" == "1.1.1" \
+    && "$(expected_version_for_ref "OpenSSL_1_1_1")" == "1.1.1" \
     && "$(expected_version_for_ref "OpenSSL_1_0_2u")" == "1.0.2u" ]]; then
     pass "expected-version derivation"
 else
@@ -59,6 +60,16 @@ else
     pass "live lock blocks a second build"
 fi
 release_lock "$live_lock"
+
+# A freshly created lock without pid/created metadata is not immediately stale.
+fresh_lock="$tmp/lock-fresh"
+mkdir -p "$fresh_lock"
+if acquire_lock "$fresh_lock" 2>/dev/null; then
+    fail "fresh uninitialized lock is not treated as stale"
+else
+    pass "fresh uninitialized lock is not treated as stale"
+fi
+rm -rf "$fresh_lock"
 
 # A lock owned by a dead PID is stale.
 dead_lock="$tmp/lock-dead"
@@ -138,6 +149,8 @@ write_artifact_metadata "$artifact" "test-ref" "0123456789abcdef0123456789abcdef
 if verify_artifact "$artifact" \
     && [[ -f "$artifact/build.json" && -f "$artifact/SHA256SUMS" ]] \
     && grep -q '"emsdkVersion": "3.1.74"' "$artifact/build.json" \
+    && grep -q '"platform": "linux-generic32"' "$artifact/build.json" \
+    && grep -q '"config": "/usr/local/ssl/openssl.cnf"' "$artifact/build.json" \
     && grep -q '"builtAt": "2026-12-01T00:00:00Z"' "$artifact/build.json"; then
     pass "artifact metadata and checksums"
 else
@@ -151,6 +164,24 @@ else
     pass "corrupt artifact is rejected"
 fi
 write_artifact_metadata "$artifact" "test-ref" "0123456789abcdef0123456789abcdef01234567"
+
+head -n 1 "$artifact/SHA256SUMS" >"$artifact/SHA256SUMS.partial"
+mv "$artifact/SHA256SUMS.partial" "$artifact/SHA256SUMS"
+if verify_artifact "$artifact"; then
+    fail "partial SHA256SUMS is rejected"
+else
+    pass "partial SHA256SUMS is rejected"
+fi
+write_artifact_metadata "$artifact" "test-ref" "0123456789abcdef0123456789abcdef01234567"
+
+cp "$artifact/build.json" "$artifact/build.json.good"
+printf '{"opensslJsSha256": "wrong"}\n' >"$artifact/build.json"
+if verify_artifact "$artifact"; then
+    fail "build.json mismatch is rejected"
+else
+    pass "build.json mismatch is rejected"
+fi
+mv "$artifact/build.json.good" "$artifact/build.json"
 
 # A WASM2JS artifact has no separate .wasm file.
 wasm2js_artifact="$tmp/wasm2js"
@@ -212,6 +243,102 @@ if [[ -f "$recover_out/openssl.js" \
     pass "crash recovery restores a missing artifact"
 else
     fail "crash recovery restores a missing artifact"
+fi
+
+# A failure during the final promotion rename restores the previous artifact.
+rollback_parent="$tmp/rollback"
+rollback_out="$rollback_parent/ref"
+rollback_stage="$rollback_parent/.stage-ref-1"
+fake_bin="$tmp/fake-bin"
+mkdir -p "$rollback_out" "$rollback_stage" "$fake_bin"
+printf 'old-js\n' >"$rollback_out/openssl.js"
+printf 'old-wasm\n' >"$rollback_out/openssl.wasm"
+write_artifact_metadata "$rollback_out" "old-ref" "old-commit"
+printf 'new-js\n' >"$rollback_stage/openssl.js"
+printf 'new-wasm\n' >"$rollback_stage/openssl.wasm"
+write_artifact_metadata "$rollback_stage" "new-ref" "new-commit"
+cat >"$fake_bin/mv" <<'EOF'
+#!/bin/sh
+count_file="${MV_COUNT_FILE:?}"
+count="$(cat "$count_file" 2>/dev/null || echo 0)"
+count=$((count + 1))
+printf '%s\n' "$count" >"$count_file"
+if [ "$count" = "2" ]; then
+    exit 1
+fi
+exec /bin/mv "$@"
+EOF
+chmod +x "$fake_bin/mv"
+if PATH="$fake_bin:$PATH" MV_COUNT_FILE="$tmp/mv-count" \
+    promote_artifact "$rollback_stage" "$rollback_out" "$rollback_parent" "ref"; then
+    fail "failed promotion rolls back"
+else
+    pass "failed promotion rolls back"
+fi
+if [[ "$(cat "$rollback_out/openssl.js")" == "old-js" \
+    && "$(cat "$rollback_out/openssl.wasm")" == "old-wasm" ]]; then
+    pass "failed promotion preserves the previous artifact"
+else
+    fail "failed promotion preserves the previous artifact"
+fi
+
+# A checksum failure after the final rename restores the previous artifact.
+checksum_parent="$tmp/checksum-rollback"
+checksum_out="$checksum_parent/ref"
+checksum_stage="$checksum_parent/.stage-ref-1"
+checksum_bin="$tmp/checksum-bin"
+mkdir -p "$checksum_out" "$checksum_stage" "$checksum_bin"
+printf 'old-js\n' >"$checksum_out/openssl.js"
+printf 'old-wasm\n' >"$checksum_out/openssl.wasm"
+write_artifact_metadata "$checksum_out" "old-ref" "old-commit"
+printf 'new-js\n' >"$checksum_stage/openssl.js"
+printf 'new-wasm\n' >"$checksum_stage/openssl.wasm"
+write_artifact_metadata "$checksum_stage" "new-ref" "new-commit"
+cat >"$checksum_bin/mv" <<'EOF'
+#!/bin/sh
+count_file="${MV_COUNT_FILE:?}"
+count="$(cat "$count_file" 2>/dev/null || echo 0)"
+count=$((count + 1))
+printf '%s\n' "$count" >"$count_file"
+/bin/mv "$@"
+rc=$?
+if [ "$count" = "2" ] && [ -d "$2" ]; then
+    printf 'corrupt\n' >"$2/openssl.wasm"
+fi
+exit "$rc"
+EOF
+chmod +x "$checksum_bin/mv"
+if PATH="$checksum_bin:$PATH" MV_COUNT_FILE="$tmp/checksum-mv-count" \
+    promote_artifact "$checksum_stage" "$checksum_out" "$checksum_parent" "ref"; then
+    fail "post-promotion checksum failure rolls back"
+else
+    pass "post-promotion checksum failure rolls back"
+fi
+if [[ "$(cat "$checksum_out/openssl.js")" == "old-js" \
+    && "$(cat "$checksum_out/openssl.wasm")" == "old-wasm" ]]; then
+    pass "post-promotion checksum failure preserves the previous artifact"
+else
+    fail "post-promotion checksum failure preserves the previous artifact"
+fi
+
+# Corrupt current artifacts are replaced from a valid recovery backup.
+corrupt_parent="$tmp/corrupt-recover"
+corrupt_out="$corrupt_parent/ref"
+corrupt_backup="$corrupt_parent/.old-ref-456"
+mkdir -p "$corrupt_out" "$corrupt_backup"
+printf 'bad-js\n' >"$corrupt_out/openssl.js"
+printf 'bad-wasm\n' >"$corrupt_out/openssl.wasm"
+write_artifact_metadata "$corrupt_out" "bad-ref" "bad-commit"
+printf 'good-js\n' >"$corrupt_backup/openssl.js"
+printf 'good-wasm\n' >"$corrupt_backup/openssl.wasm"
+write_artifact_metadata "$corrupt_backup" "good-ref" "good-commit"
+printf 'corrupt\n' >"$corrupt_out/openssl.wasm"
+recover_artifact "$corrupt_out" "$corrupt_parent" "ref"
+if [[ "$(cat "$corrupt_out/openssl.js")" == "good-js" \
+    && "$(cat "$corrupt_out/openssl.wasm")" == "good-wasm" ]]; then
+    pass "corrupt current artifact is recovered from backup"
+else
+    fail "corrupt current artifact is recovered from backup"
 fi
 
 if (( failures > 0 )); then

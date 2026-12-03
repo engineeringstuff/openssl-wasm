@@ -2,17 +2,22 @@
 
 Date: 2026-12-02
 
+> **Security support:** These are historical/pinned builds, not upstream-supported
+> releases. See `docs/supported-versions.md` for the security-support disclaimer.
+
 ## Rebuilt artifacts
 
 | Ref | OpenSSL commit | Platform | Config | Smoke | Metadata |
 | --- | --- | --- | --- | --- | --- |
-| `openssl-3.1.1` | `2cf4e90eaaf7402bf038b158dbdacd0a15561fb7` | `linux-generic32` | yes | 13/13 pass | `SHA256SUMS`, `build.json` |
-| `openssl-3.1.0` | `a92271e03a8d0dee507b6f1e7f49512568b2c7ad` | `linux-generic32` | yes | 13/13 pass | `SHA256SUMS`, `build.json` |
-| `openssl-3.0.8` | `31157bc0b46e04227b8468d3e6915e4d0332777c` | `linux-generic32` | yes | 13/13 pass | `SHA256SUMS`, `build.json` |
-| `OpenSSL_1_1_1-stable` | `b372b1f76450acdfed1e2301a39810146e28b02c` | `linux-generic32` | yes | 13/13 pass | `SHA256SUMS`, `build.json` |
+| `openssl-3.1.1` | `2cf4e90eaaf7402bf038b158dbdacd0a15561fb7` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json` |
+| `openssl-3.1.0` | `a92271e03a8d0dee507b6f1e7f49512568b2c7ad` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json` |
+| `openssl-3.0.8` | `31157bc0b46e04227b8468d3e6915e4d0332777c` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json` |
+| `OpenSSL_1_1_1w` | `e04bd3433fd84e1861bf258ea37928d9845e6a86` | `linux-generic32` | yes | 14 pass + 1 skip | `SHA256SUMS`, `build.json` |
+| `OpenSSL_1_1_1-stable` | `b372b1f76450acdfed1e2301a39810146e28b02c` | `linux-generic32` | yes | 14 pass + 1 skip | `SHA256SUMS`, `build.json` |
 
 All retained artifacts record the pinned emsdk version/commit, Ubuntu snapshot,
-`SOURCE_DATE_EPOCH`, build timestamp, and artifact hashes.
+`SOURCE_DATE_EPOCH`, source-date timestamp (`builtAt`), variant, platform,
+embedded config path, and artifact hashes. `provenance.json` records the Docker image ID and SBOM reference.
 
 ## Removed artifacts
 
@@ -45,14 +50,17 @@ Total size is roughly 10 MB including metadata.
 
 ## Verification
 
-- `npm test`: 17 build-system tests and 13 smoke checks pass.
+- `npm test`: 25 build-system tests and 15 smoke checks pass.
+- A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
+  and passed the full smoke suite.
 - Every retained artifact passes the smoke suite.
 - Example runner loads the 3.1.1 artifact.
 - The packed 3.1.1 package installed in a clean temporary project and passed its
   tests.
-- Reproducibility was re-verified for the release artifact: two consecutive
-  `openssl-3.1.1` builds produced byte-identical `openssl.js`, `openssl.wasm`,
-  `SHA256SUMS`, and `build.json`.
+- Reproducibility was re-verified for all five retained refs (`3.1.1`, `3.1.0`,
+  `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`) with the CA-bundle/emsdk-hash-hardened image: two consecutive builds of each produced byte-identical `openssl.js`,
+  `openssl.wasm`, `SHA256SUMS`, and `build.json`, and matched the checked-in
+  references. See `docs/reproducibility-evidence.json`.
 - `3.1.1` artifact hashes: `openssl.js`
   `997632167d414398ee3d6c9052e23a93cb72aacfd72c990310dd3a2267e09a4c`,
   `openssl.wasm`

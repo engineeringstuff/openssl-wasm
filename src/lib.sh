@@ -103,6 +103,8 @@ expected_version_for_ref() {
         printf '%s' "${BASH_REMATCH[1]}"
     elif [[ "$ref" =~ ^OpenSSL_([0-9]+)_([0-9]+)_([0-9]+)-stable$ ]]; then
         printf '%s.%s.%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+    elif [[ "$ref" =~ ^OpenSSL_([0-9]+)_([0-9]+)_([0-9]+)$ ]]; then
+        printf '%s.%s.%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
     elif [[ "$ref" =~ ^OpenSSL_([0-9]+)_([0-9]+)_([0-9]+)([a-z]+)$ ]]; then
         printf '%s.%s.%s%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"
     fi
@@ -125,6 +127,10 @@ process_start() {
     ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//' || true
 }
 
+file_mtime() {
+    stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || date +%s
+}
+
 lock_is_stale() {
     local lock_dir="$1"
     local pid_file="$lock_dir/pid"
@@ -136,10 +142,11 @@ lock_is_stale() {
     local age
 
     if [[ ! -f "$pid_file" ]]; then
-        if [[ ! -f "$created_file" ]]; then
-            return 0
+        if [[ -f "$created_file" ]]; then
+            age=$(( $(date +%s) - $(cat "$created_file" 2>/dev/null || echo 0) ))
+        else
+            age=$(( $(date +%s) - $(file_mtime "$lock_dir") ))
         fi
-        age=$(( $(date +%s) - $(cat "$created_file" 2>/dev/null || echo 0) ))
         (( age > ${LOCK_STALE_SECONDS:-86400} ))
         return
     fi
@@ -184,7 +191,7 @@ acquire_lock() {
 
 release_lock() {
     local lock_dir="$1"
-    if [[ -n "$lock_dir" ]]; then
+    if [[ -n "$lock_dir" && -f "$lock_dir/pid" && "$(cat "$lock_dir/pid" 2>/dev/null || true)" == "$$" ]]; then
         rm -rf "$lock_dir"
     fi
 }
@@ -221,6 +228,8 @@ write_artifact_metadata() {
     local ubuntu_snapshot="${6:-${UBUNTU_SNAPSHOT:-unknown}}"
     local source_date_epoch="${7:-${SOURCE_DATE_EPOCH:-}}"
     local variant="${8:-wasm}"
+    local platform="${9:-linux-generic32}"
+    local config="${10:-/usr/local/ssl/openssl.cnf}"
     local js_sha
     local wasm_sha=""
     local built_at
@@ -247,8 +256,8 @@ write_artifact_metadata() {
         printf '%s  %s\n' "$js_sha" "openssl.js" >"$dir/SHA256SUMS"
     fi
 
-    printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "emsdkVersion": "%s",\n  "emsdkCommit": "%s",\n  "ubuntuSnapshot": "%s",\n  "sourceDateEpoch": "%s",\n  "builtAt": "%s",\n  "opensslJsSha256": "%s",\n  "opensslWasmSha256": "%s"\n}\n' \
-        "$ref" "$commit" "$variant" "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" \
+    printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "platform": "%s",\n  "config": "%s",\n  "emsdkVersion": "%s",\n  "emsdkCommit": "%s",\n  "ubuntuSnapshot": "%s",\n  "sourceDateEpoch": "%s",\n  "builtAt": "%s",\n  "opensslJsSha256": "%s",\n  "opensslWasmSha256": "%s"\n}\n' \
+        "$ref" "$commit" "$variant" "$platform" "$config" "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" \
         "$source_date_epoch" "$built_at" "$js_sha" "$wasm_sha" >"$dir/build.json"
 }
 
@@ -257,8 +266,13 @@ verify_artifact() {
     local variant="${2:-wasm}"
     local hash
     local file
+    local count=0
+    local seen_js=0
+    local seen_wasm=0
+    local js_sha
+    local wasm_sha=""
 
-    if [[ ! -s "$dir/openssl.js" || ! -f "$dir/SHA256SUMS" ]]; then
+    if [[ ! -s "$dir/openssl.js" || ! -f "$dir/SHA256SUMS" || ! -f "$dir/build.json" ]]; then
         return 1
     fi
     if [[ "$variant" != "wasm2js" && ! -s "$dir/openssl.wasm" ]]; then
@@ -267,8 +281,35 @@ verify_artifact() {
 
     while read -r hash file; do
         [[ -n "$hash" && -n "$file" ]] || return 1
+        case "$file" in
+            openssl.js)
+                [[ "$seen_js" == "0" ]] || return 1
+                seen_js=1
+                js_sha="$hash"
+                ;;
+            openssl.wasm)
+                [[ "$seen_wasm" == "0" ]] || return 1
+                seen_wasm=1
+                wasm_sha="$hash"
+                ;;
+            *) return 1 ;;
+        esac
         [[ "$(sha256_file "$dir/$file")" == "$hash" ]] || return 1
+        count=$((count + 1))
     done <"$dir/SHA256SUMS"
+
+    if [[ "$variant" == "wasm2js" ]]; then
+        [[ "$count" == "1" && "$seen_js" == "1" && "$seen_wasm" == "0" ]] || return 1
+    else
+        [[ "$count" == "2" && "$seen_js" == "1" && "$seen_wasm" == "1" ]] || return 1
+    fi
+
+    grep -q "\"opensslJsSha256\": \"$js_sha\"" "$dir/build.json" || return 1
+    if [[ "$variant" == "wasm2js" ]]; then
+        grep -q '"opensslWasmSha256": ""' "$dir/build.json" || return 1
+    else
+        grep -q "\"opensslWasmSha256\": \"$wasm_sha\"" "$dir/build.json" || return 1
+    fi
 
     return 0
 }

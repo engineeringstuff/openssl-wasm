@@ -9,10 +9,14 @@ repo="$(cd .. && pwd)"
 refs=("$@")
 
 if (( ${#refs[@]} == 0 )); then
+    package_version="$(node -p 'require("./package.json").version')"
+    package_version="${package_version%%+*}"
+    package_version="${package_version%%-*}"
     refs=(
-        openssl-3.1.1
+        "openssl-$package_version"
         openssl-3.1.0
         openssl-3.0.8
+        OpenSSL_1_1_1w
         OpenSSL_1_1_1-stable
     )
 fi

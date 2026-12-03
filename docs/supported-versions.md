@@ -1,8 +1,14 @@
 # Supported versions and artifact policy
 
-This document records the Phase 0 inventory and the current support policy
+This document records the Phase 0 inventory and the current artifact policy
 after the Phase 4 rebuild. The inventory table below is historical; the current
 artifact set is summarized at the end of this document.
+
+> **Security support:** “Supported” on this page means built and tested by this
+> project, not upstream security support. The retained releases are historical:
+> OpenSSL 3.1.1 and 3.0.8 are older upstream releases, and the 1.1.1 branch is
+> end-of-life. Build a current upstream OpenSSL release if you need current
+> security fixes. No CVE-backport commitment is implied.
 
 Baseline details and methodology are in
 [`phase-0-baseline.md`](./phase-0-baseline.md). Raw probe data is in
@@ -12,10 +18,11 @@ Baseline details and methodology are in
 
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
-| Current package | `openssl-3.1.1` | `linux-generic32`, 13/13 smoke checks pass | Keep and publish |
-| Fallback | `openssl-3.1.0` | `linux-generic32`, 13/13 smoke checks pass | Keep |
-| Supported 3.0 | `openssl-3.0.8` | `linux-generic32`, 13/13 smoke checks pass | Keep |
-| Current 1.1.1 branch | `OpenSSL_1_1_1-stable` | `1.1.1x-dev`, 13/13 smoke checks pass | Keep; release tag preferred before publishing 1.1.1 |
+| Published package (pinned) | `openssl-3.1.1` | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| Pinned 1.1.1 release (EOL upstream) | `OpenSSL_1_1_1w` | `1.1.1w`, 14 pass + 1 skip | Keep |
+| Pinned 1.1.1 branch | `OpenSSL_1_1_1-stable` | `1.1.1x-dev`, 14 pass + 1 skip | Keep as development branch |
 | Removed | `OpenSSL_1_0_2u` | rebuilt but not modularized | Unsupported; removed |
 | Legacy | all other directories | non-modularized or old `linux-aarch64` | Removed |
 
@@ -27,9 +34,9 @@ not the final release.
 
 ## Artifact retention
 
-- Keep the four supported artifacts in git.
+- Keep the four retained artifacts in git.
 - The 61 superseded/legacy directories have been removed.
-- Do not introduce Git LFS at this stage. Revisit if the supported artifact set
+- Do not introduce Git LFS at this stage. Revisit if the retained artifact set
   grows beyond roughly 20 MB.
 - Do not keep branch artifacts (`openssl-3.0`, `openssl-3.1`) as release
   artifacts; rebuild tags instead.
@@ -37,8 +44,8 @@ not the final release.
 ## Runtime and CI targets
 
 - Node.js 18 or newer for the smoke suite and package usage.
-- Chrome/headless Chrome with WebAssembly BigInt support is verified; Firefox
-  and WebKit are not yet verified.
+- Chromium/Chrome, Firefox, and WebKit (Playwright) with WebAssembly BigInt
+  support are verified. The Safari application has a manual checklist but is not automated.
 - Web workers and WASM2JS are verified on demand but are not release gates.
 - CI remains on demand; no GitHub Actions workflow will be added.
 - Artifact reproducibility is verified for a fixed snapshot/toolchain/ref; see
@@ -124,12 +131,14 @@ were not probeable through the factory API.
 
 | Ref | Result |
 | --- | --- |
-| `openssl-3.1.1` | Rebuilt, metadata recorded, 13/13 smoke checks pass; package main |
-| `openssl-3.1.0` | Retained fallback; 13/13 smoke checks pass |
-| `openssl-3.0.8` | Rebuilt, metadata recorded, 13/13 smoke checks pass |
-| `OpenSSL_1_1_1-stable` | Rebuilt, metadata recorded, 13/13 smoke checks pass |
+| `openssl-3.1.1` | Rebuilt, metadata recorded, 15/15 smoke checks pass; published package |
+| `openssl-3.1.0` | Retained fallback; 15/15 smoke checks pass |
+| `openssl-3.0.8` | Rebuilt, metadata recorded, 15/15 smoke checks pass |
+| `OpenSSL_1_1_1w` | Rebuilt, metadata recorded, 14 pass + 1 skip (`providers` is OpenSSL 3.x only) |
+| `OpenSSL_1_1_1-stable` | Development branch artifact; 14 pass + 1 skip |
 | `OpenSSL_1_0_2u` | Build succeeded but output was not modularized; removed and unsupported |
 | Legacy set | 61 directories removed |
 
-Final `bin/` set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
-`OpenSSL_1_1_1-stable`. The directory is roughly 10 MB including metadata.
+Final `bin/` set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
+`OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The directory is roughly 12 MB
+including metadata.

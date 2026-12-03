@@ -54,10 +54,10 @@ gives a clean semver bump and fixes users pinned to `^3.1.0`.
 If `3.1.1` is not feasible:
 
 - Publish a non-prerelease rebuild, or
-- Publish `3.1.0-1` as `latest` and deprecate `3.1.0`, accepting that
-  `^3.1.0` ranges may still resolve the old version.
+- Use build metadata such as `3.1.0+rebuild.1` so `^3.1.0` ranges still match.
 
-`3.1.0-1` alone is not the preferred final state.
+Prerelease suffixes such as `3.1.0-1` do not satisfy normal `^3.1.0` ranges and
+are not the preferred final state.
 
 ### 4. Artifact storage
 
@@ -124,5 +124,6 @@ Phase 4 applied the retention policy:
 - Removed 61 legacy artifact directories.
 - Switched the package to `3.1.1` with `bin/openssl-3.1.1` as `main`.
 
-Final supported set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
-`OpenSSL_1_1_1-stable`.
+Final supported set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
+`OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The `w` tag is the 1.1.1 release;
+the stable branch remains a development artifact.

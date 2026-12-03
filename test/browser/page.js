@@ -1,9 +1,13 @@
 "use strict";
 
 (function () {
-  const BASE = "/bin/openssl-3.1.1/";
+  const BASE = window.__OPENSSL_BASE__;
+  if (!BASE) {
+    throw new Error("OPENSSL_BASE was not provided by the browser test runner");
+  }
   const output = document.getElementById("output");
   const result = { ok: false, checks: [], errors: [] };
+  const wasm2js = Boolean(window.__OPENSSL_WASM2JS__);
 
   function record(name, ok, detail) {
     result.checks.push({ name, ok: Boolean(ok), detail: detail || "" });
@@ -25,7 +29,10 @@
     const stdout = [];
     const stderr = [];
     const module = await window.Module({
-      locateFile: (file) => BASE + file,
+      locateFile: (file) => {
+        window.__LOCATEFILE_CALLED__ = true;
+        return BASE + file;
+      },
       print: (text) => stdout.push(text),
       printErr: (text) => stderr.push(text),
     });
@@ -85,7 +92,7 @@
 
   async function runWorker() {
     return new Promise((resolve) => {
-      const worker = new Worker("/test/browser/worker.js");
+      const worker = new Worker(`/test/browser/worker.js?base=${encodeURIComponent(BASE)}`);
       const timer = setTimeout(() => {
         worker.terminate();
         resolve({ ok: false, error: "worker timed out" });
@@ -107,10 +114,14 @@
 
   (async () => {
     try {
-      await checkRun("version", ["version"], (runResult) => {
+      await checkRun("version", ["version", "-a"], (runResult) => {
         assert(runResult.stdout.includes("3.1.1"), `unexpected version: ${runResult.stdout}`);
+        assert(runResult.stdout.includes("platform: linux-generic32"), `unexpected platform: ${runResult.stdout}`);
+        assert(runResult.module.FS.analyzePath("/usr/local/ssl/openssl.cnf").exists, "embedded config missing");
+        record("platform", true, "linux-generic32");
+        record("embedded config", true);
       });
-      record("locateFile", true, BASE);
+      record("locateFile", wasm2js || window.__LOCATEFILE_CALLED__ === true, BASE);
 
       const message = "hello from openssl-wasm";
       const expectedDigest = "d327084dec4aeafe97fb692cfdb68a1e47012497dd0b1123b4453344f01793e5";
@@ -184,6 +195,41 @@
         (module) => {
           assert(ecKey, "EC key was not produced");
           module.FS.writeFile("/ec.pem", ecKey);
+        },
+      );
+
+      let certPem;
+      let keyPem;
+      await checkRun(
+        "self-signed certificate",
+        ["req", "-x509", "-newkey", "rsa:1024", "-nodes", "-keyout", "/key.pem", "-out", "/cert.pem", "-subj", "/CN=openssl-wasm", "-days", "1"],
+        (runResult) => {
+          assert(fileSize(runResult.module, "/cert.pem") > 0, "certificate was not created");
+          assert(fileSize(runResult.module, "/key.pem") > 0, "certificate key was not created");
+          certPem = runResult.module.FS.readFile("/cert.pem");
+          keyPem = runResult.module.FS.readFile("/key.pem");
+        },
+      );
+
+      await checkRun(
+        "certificate subject",
+        ["x509", "-in", "/cert.pem", "-noout", "-subject"],
+        (runResult) => {
+          assert(/CN\s*=\s*openssl-wasm/.test(runResult.stdout), `unexpected subject: ${runResult.stdout}`);
+        },
+        (module) => {
+          assert(certPem, "certificate was not produced");
+          module.FS.writeFile("/cert.pem", certPem);
+        },
+      );
+
+      await checkRun(
+        "certificate key validation",
+        ["rsa", "-in", "/key.pem", "-check", "-noout"],
+        () => {},
+        (module) => {
+          assert(keyPem, "certificate key was not produced");
+          module.FS.writeFile("/key.pem", keyPem);
         },
       );
 

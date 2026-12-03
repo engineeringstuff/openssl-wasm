@@ -8,7 +8,7 @@ workflow.
 - [ ] Read `docs/supported-versions.md` and the current Phase 0 decision record.
 - [ ] Confirm the target package version. Preferred: a genuine OpenSSL release
       version such as `3.1.1`; fallback: a non-prerelease rebuild.
-- [ ] Confirm the supported artifact set contains no stale `linux-aarch64`
+- [ ] Confirm the retained artifact set contains no stale `linux-aarch64`
       binaries.
 
 ## 2. Build and test
@@ -59,8 +59,13 @@ workflow.
 - [ ] Optionally build and smoke-test WASM2JS:
 
   ```bash
-  ./src/build-wasm2js.sh openssl-3.1.1
-  node test/run.js bin/openssl-3.1.1-wasm2js
+  npm run test:wasm2js -- openssl-3.1.1
+  ```
+
+- [ ] Run the two-build reproducibility gate:
+
+  ```bash
+  ./src/check-reproducibility.sh openssl-3.1.1
   ```
 
 ## 3. Validate packaging
@@ -75,6 +80,14 @@ workflow.
 
 ## 4. Publish
 
+- [ ] Tag the repository before publishing; `prepublishOnly` requires a clean
+      tree and `v<package-version>` on `HEAD`.
+- [ ] Never reuse a published version or tag. Bump the package version for a new
+      release.
+- [ ] Note: tags are annotated but unsigned, and npm provenance attestation is
+      not configured. If a signing key is available, create a signed tag
+      (`git tag -s`); if an approved OIDC provider exists, publish with
+      `npm publish --provenance`. This project does not use GitHub Actions.
 - [ ] Publish with the intended tag. `publishConfig.tag` defaults to `latest`.
 - [ ] Deprecate the broken published version:
 
@@ -82,7 +95,6 @@ workflow.
   npm deprecate openssl-wasm@3.1.0 "Broken key generation; use the current release"
   ```
 
-- [ ] Tag the repository with the released version.
 - [ ] Publish release notes from `CHANGELOG.md`.
 
 ## 5. Verify after publishing

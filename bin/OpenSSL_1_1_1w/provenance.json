@@ -1,0 +1,9 @@
+{
+  "ref": "OpenSSL_1_1_1w",
+  "commit": "e04bd3433fd84e1861bf258ea37928d9845e6a86",
+  "variant": "wasm",
+  "image": "openssl-wasm",
+  "imageId": "sha256:70f27cbac17da365274d196c03974e5507372684b86c40a5d4de54b88a2d49fa",
+  "sbom": "docs/sbom/openssl-wasm-3.1.1.cdx.json",
+  "sbomSha256": "543116794d7ca1078d4fdff51b4ae97c6fcc1fcd6fb9c5f55cefe362ed1aaf07"
+}

@@ -2,6 +2,49 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Fixed
+
+- Regenerated retained-artifact `build.json` files with the current metadata
+  generator, including the `variant` field.
+- Added `src/check-reproducibility.sh` for a two-build artifact/metadata
+  comparison and wired it as `npm run test:reproducibility`.
+- Added a full smoke gate before `build-all-tags.sh` writes completion markers.
+- Defaulted bulk builds to final 3.x tags and active release branches.
+- Added the OpenSSL 1.1.1 license text for the retained 1.1.1 artifact.
+- Added an explicit security-support/EOL disclaimer for retained OpenSSL
+  versions.
+- Pinned Playwright to `1.65.2` and added a lockfile.
+- Added a prepublish release guard and documented build-metadata versioning for
+  wrapper-only rebuilds.
+- Known historical issue: the immutable published 3.1.0 tarball says `ISC` in
+  package metadata while its `LICENSE` file is MIT. It is deprecated and cannot
+  be overwritten.
+- Made artifact verification require both checksum entries and matching
+  `build.json` hashes; added regression tests.
+- Fixed the lock-initialization/release ownership race.
+- Hardened the browser test server (allowlist, malformed URL handling) and made
+  the `locateFile` check meaningful.
+- Added platform, embedded-config, and exact-version assertions to the smoke
+  suite and tightened the expected-version boundary.
+- Added a reproducible WASM2JS check script.
+- Added a prepublish release guard and shipped artifact metadata/docs in the npm
+  package.
+- Normalized WASM file modes to `0644`, added `engines`, and clarified
+  `builtAt` and metadata semantics.
+- Replaced the live CA bootstrap with a committed CA bundle; all apt packages,
+  including `ca-certificates`, now come from the snapshot.
+- Pre-download and SHA-256-verify the emsdk wasm-binaries and Node archives.
+- Validate Docker toolchain labels against expected emsdk/snapshot values.
+- Verified browser tests in Chromium, Firefox, and WebKit, including
+  certificates and worker digest tests.
+- Added `docs/supply-chain.md`, `docs/maintenance.md`, a CycloneDX SBOM
+  generator, supply-chain freshness checks, and a `provenance.json` with image
+  ID/SBOM reference.
+- Added an optional GPG release-signing script and documented unsigned
+  tags/npm provenance and Playwright browser-hash limitations.
+
 ## 3.1.1 — 2026-12-03
 
 ### Fixed
@@ -15,7 +58,7 @@ All notable changes to this project are documented here.
 - Build failures now propagate, stale markers are retried, and expected commit
   hashes prevent wrong-ref artifacts.
 - Failed rebuilds preserve the previous artifact; builds use temporary
-  directories and atomic replacement.
+  directories and staged replacement with rollback/recovery.
 - Added per-ref locks, signal cleanup, and Docker daemon detection.
 - Added branch/tag filtering to avoid noisy historical builds.
 
@@ -75,21 +118,21 @@ All notable changes to this project are documented here.
 
 ### Artifacts
 
-- Rebuilt and tested `openssl-3.1.1`, `openssl-3.0.8`, and
+- Rebuilt and tested `openssl-3.1.1`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
   `OpenSSL_1_1_1-stable`; retained `openssl-3.1.0` as a fallback.
 - Removed 61 legacy directories and all 1.0.x artifacts.
-- `bin/` now contains four supported artifacts with checksums and metadata.
+- `bin/` now contains four retained artifacts with checksums and metadata.
 
 ### Known issues
 
-- 61 legacy artifact directories have been removed. The supported set is
-  `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
+- 61 legacy artifact directories have been removed. The retained set is
+  `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
   `OpenSSL_1_1_1-stable`.
 - OpenSSL 1.0.x is unsupported: `OpenSSL_1_0_2u` produced a non-modularized
   artifact.
 - `OpenSSL_1_1_1-stable` reports `1.1.1x-dev`; build a release tag before
   publishing a 1.1.1 package.
-- Firefox and WebKit/Safari are not yet verified.
+- The Safari application is not separately verified; Chromium, Firefox, and WebKit engine tests pass.
 - WASM2JS is verification-only and is not shipped in the npm package.
 - Cross-architecture reproducibility and full Docker image-layer reproducibility
   are not yet verified.

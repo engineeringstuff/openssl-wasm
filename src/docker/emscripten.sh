@@ -160,6 +160,12 @@ config_opts=(
     -DNO_SYSLOG
 )
 
+# WASM2JS builds are verification-only; skip the OpenSSL test suite to keep
+# them practical where supported.
+if [[ "$wasm2js" == "1" ]] && grep -q 'no-tests' Configure; then
+    config_opts+=(no-tests)
+fi
+
 # OpenSSL 3.x enables secure memory by default. WASM has no usable
 # mprotect-backed secure arena, so disable it where the option exists.
 if grep -q 'secure-memory' Configure; then
@@ -181,7 +187,11 @@ run_logged configure emconfigure "${configure_cmd[@]}" linux-generic32 "${config
 sed -i 's/$(CROSS_COMPILE)//' Makefile
 
 run_logged depend make depend
-run_logged make emmake make -j"${JOBS:-$(nproc)}"
+if [[ "$wasm2js" == "1" ]]; then
+    run_logged make emmake make -j"${JOBS:-$(nproc)}" build_generated build_libs apps/openssl
+else
+    run_logged make emmake make -j"${JOBS:-$(nproc)}"
+fi
 
 if [[ "$wasm2js" == "1" ]]; then
     if [[ ! -s apps/openssl ]]; then
@@ -198,7 +208,7 @@ else
     mv apps/openssl /WASM/openssl.js
     mv apps/openssl.wasm /WASM/openssl.wasm
     chmod 0644 /WASM/openssl.js
-    chmod 0755 /WASM/openssl.wasm
+    chmod 0644 /WASM/openssl.wasm
 fi
 
 echo "==> build successful: $target_ref"

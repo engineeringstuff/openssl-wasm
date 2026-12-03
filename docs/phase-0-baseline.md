@@ -51,8 +51,8 @@ Only these two artifacts were rebuilt with the current pipeline:
 
 | Artifact | Version | Platform | Config | RSA | Smoke suite |
 | --- | --- | --- | --- | --- | --- |
-| `openssl-3.1.0` | 3.1.0 | `linux-generic32` | yes | pass | 13/13 pass |
-| `OpenSSL_1_1_1-stable` | 1.1.1x-dev | `linux-generic32` | yes | pass | 13/13 pass |
+| `openssl-3.1.0` | 3.1.0 | `linux-generic32` | yes | pass | 15/15 pass |
+| `OpenSSL_1_1_1-stable` | 1.1.1x-dev | `linux-generic32` | yes | pass | 14 pass + 1 skip |
 
 ### Broken or incompatible artifacts
 
@@ -64,7 +64,7 @@ Only these two artifacts were rebuilt with the current pipeline:
   embedded config and RSA key generation fails.
   `OpenSSL_1_1_1c` and `OpenSSL_1_1_1d` additionally abort with a `dlopen`
   error.
-- **`openssl-3.0.8` fails 7 of 13 smoke checks**, including RSA/EC key
+- **`openssl-3.0.8` fails 7 of the then-13 smoke checks**, including RSA/EC key
   generation, self-signed certificate creation, and certificate validation. It
   also reports `platform: linux-aarch64` and has no embedded config.
 - **`openssl-3.0` and `openssl-3.1` are stale branch builds** reporting

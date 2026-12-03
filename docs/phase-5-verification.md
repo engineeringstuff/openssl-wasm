@@ -14,10 +14,11 @@ Added `test/browser/` and `test/browser-run.js`:
   validation.
 - Starts a web worker that loads the same module and runs `version`.
 
-Run on demand:
+Playwright is pinned to `1.65.2` and locked in `package-lock.json`. Run on
+demand:
 
 ```bash
-npm install
+npm ci
 npx playwright install chromium    # or use the installed Chrome channel
 npm run test:browser
 ```
@@ -27,9 +28,11 @@ installed.
 
 ### Result
 
-Verified with Playwright 1.65.2 using the installed Chrome channel:
+Verified with Playwright 1.65.2 in Chromium/Chrome, Firefox, and WebKit:
 
 ```text
+PASS platform: linux-generic32
+PASS embedded config
 PASS version
 PASS locateFile: /bin/openssl-3.1.1/
 PASS digest
@@ -39,11 +42,15 @@ PASS RSA key generation
 PASS RSA key validation
 PASS EC key generation
 PASS EC key validation
-PASS web worker: OpenSSL 3.1.1 30 May 2023
+PASS self-signed certificate
+PASS certificate subject
+PASS certificate key validation
+PASS web worker: OpenSSL 3.1.1; digest ok
 All browser tests passed
 ```
 
-Firefox and WebKit were not run in this environment.
+Run a specific engine with `BROWSER=chromium|firefox|webkit npm run test:browser`.
+The Safari application has a separate manual checklist in `test/browser/safari.md`.
 
 ## Node ESM interop
 
@@ -64,8 +71,7 @@ ESM import passed: OpenSSL 3.1.1 30 May 2023 (Library: OpenSSL 3.1.1 30 May 2023
 Added `src/build-wasm2js.sh` and a `wasm2js` build variant:
 
 ```bash
-./src/build-wasm2js.sh openssl-3.1.1
-node test/run.js bin/openssl-3.1.1-wasm2js
+npm run test:wasm2js -- openssl-3.1.1
 ```
 
 The build uses `-s WASM=0` and produces a single `openssl.js` artifact. It is a
@@ -76,7 +82,11 @@ Result:
 - OpenSSL 3.1.1 commit `2cf4e90eaaf7402bf038b158dbdacd0a15561fb7`
 - `openssl.js` size: approximately 5.0 MB
 - SHA-256: `85e8ab6b2e687a8c5f13ea0e60d09e828b81d5da087a716b9ff57feb439cf022`
-- All 13 smoke checks passed under Node.
+- All 15 smoke checks passed under Node.
+- The WASM2JS artifact also passed the full browser/worker suite in Chromium.
+- Evidence record: [`wasm2js-evidence.json`](./wasm2js-evidence.json).
+- Reproduce with `npm run test:wasm2js -- openssl-3.1.1`; browser-check it with
+  `ARTIFACT_DIR=bin/openssl-3.1.1-wasm2js WASM2JS=1 npm run test:browser`.
 
 The generated WASM2JS directory was removed after verification so the supported
 `bin/` set stays limited to the release artifacts. Rebuild it on demand with the
@@ -93,11 +103,12 @@ used through the factory API. It remains unsupported, as decided in Phase 4.
 | --- | --- |
 | Node.js 18+ | Verified with the checked-in 3.1.1 artifact |
 | Node ESM default import | Verified |
-| Chrome / headless Chrome | Verified |
+| Chromium / Chrome | Verified |
+| Firefox | Verified |
+| WebKit (Playwright) | Verified |
 | Web worker | Verified |
 | WASM2JS under Node | Verified |
-| Firefox | Not verified |
-| WebKit/Safari | Not verified |
+| Safari application | Manual checklist provided; not automated |
 | OpenSSL 1.0.x | Unsupported |
 
 No GitHub Actions workflow was added. All checks remain on-demand.

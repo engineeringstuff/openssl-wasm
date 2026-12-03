@@ -1,0 +1,54 @@
+# Supply-chain controls
+
+## Pinned and verified inputs
+
+| Input | Control |
+| --- | --- |
+| Ubuntu base | Pinned image digest |
+| Ubuntu packages | Pinned `snapshot.ubuntu.com` timestamp |
+| Snapshot TLS trust | Committed CA bundle (`src/docker/cacert.pem`) |
+| emsdk scripts | Pinned commit |
+| emsdk wasm binaries | Pinned release hash + SHA-256 of the linux archive |
+| emsdk Node runtime | SHA-256 of the linux archive |
+| OpenSSL source | Resolved ref/commit; expected hash support |
+| Build timestamp | `SOURCE_DATE_EPOCH` |
+| Artifact integrity | `SHA256SUMS` + `build.json` + `provenance.json` |
+| Docker toolchain metadata | Image labels validated; image ID and SBOM reference recorded in `provenance.json` |
+| Browser tests | Playwright pinned exactly with lockfile |
+
+The image build refuses to proceed if an emsdk archive checksum is wrong or if a
+build image has missing or unexpected toolchain labels.
+
+## Known limitations
+
+- **Git tags are annotated but unsigned.** A signing key is not configured in
+  this environment. Sign future release tags with `git tag -s` when a signing
+  identity is available.
+- **npm provenance attestation is not configured.** It requires an OIDC-capable
+  CI provider, and this project intentionally has no GitHub Actions workflow. Use
+  `npm publish --provenance` only from an approved OIDC provider if that policy
+  changes.
+- **Playwright browser binaries are not separately SHA-256-pinned.** Playwright
+  is pinned to `1.65.2` with a lockfile; the browser revision is determined by
+  that package. Use `npm ci` and the matching `playwright install` revision.
+- **The amd64 image build is not verified.** The x64 emsdk/Node hashes are
+  pinned, but `snapshot.ubuntu.com` returned repeated 5xx responses for amd64
+  package indexes during verification. Arm64 is the verified build host.
+- **No release-artifact signature bundle is published.** Consumers can verify
+  the committed `SHA256SUMS`, `build.json`, `provenance.json`, and git tag, but
+  there is no independent signature over those files. Maintainers with a key can
+  run `RELEASE_SIGNING_KEY=<key> ./src/sign-release.sh <ref>` to create detached
+  GPG signatures.
+
+## Verification commands
+
+```bash
+npm ci
+npm test
+npm run test:esm
+npm run test:browser
+npm run test:reproducibility
+```
+
+Release tags and npm publication remain on-demand and require an authorized
+maintainer identity.

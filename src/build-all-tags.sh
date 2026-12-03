@@ -5,6 +5,12 @@ cd "$(dirname "$0")"
 source ./lib.sh
 require_docker
 
+repo="$(cd .. && pwd)"
+if ! command -v node >/dev/null 2>&1; then
+    echo "error: node is required for artifact verification" >&2
+    exit 1
+fi
+
 N="${N:-8}"
 if ! [[ "$N" =~ ^[0-9]+$ ]]; then
     echo "error: N must be a positive integer (got: $N)" >&2
@@ -16,20 +22,21 @@ if (( N < 1 )); then
     exit 2
 fi
 
-# CI-only and historical branches are skipped by default. Set the include or
-# exclude regex to override the selection.
-tag_include="${TAG_INCLUDE-}"
-tag_exclude="${TAG_EXCLUDE-}"
-branch_include="${BRANCH_INCLUDE-}"
-branch_exclude="${BRANCH_EXCLUDE-^(dependabot/|OpenSSL-fips|OpenSSL-engine|SSLeay)}"
+# Defaults target final 3.x release tags and active release branches. Set the
+# corresponding include/exclude variables (including empty values) to override.
+if [[ -n "${TAG_INCLUDE+x}" ]]; then tag_include="$TAG_INCLUDE"; else tag_include='^openssl-3\.[0-9]+\.[0-9]+$'; fi
+if [[ -n "${TAG_EXCLUDE+x}" ]]; then tag_exclude="$TAG_EXCLUDE"; else tag_exclude=''; fi
+if [[ -n "${BRANCH_INCLUDE+x}" ]]; then branch_include="$BRANCH_INCLUDE"; else branch_include='^(master|openssl-[0-9]+\.[0-9]+|OpenSSL_1_1_1-stable)$'; fi
+if [[ -n "${BRANCH_EXCLUDE+x}" ]]; then branch_exclude="$BRANCH_EXCLUDE"; else branch_exclude='^(dependabot/|OpenSSL-fips|OpenSSL-engine|SSLeay)'; fi
 
 if [[ "${SKIP_IMAGE:-0}" != "1" ]]; then
     ./build-image.sh
 fi
 
-mkdir -p ../bin
-cleanup_stale_locks ../bin
-cleanup_stale_temp ../bin
+output_root="${OUTPUT_ROOT:-$(pwd)/../bin}"
+mkdir -p "$output_root"
+cleanup_stale_locks "$output_root"
+cleanup_stale_temp "$output_root"
 
 failure_file="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-failures.XXXXXX")"
 pids=()
@@ -53,8 +60,8 @@ build_open() {
     local ref="$2"
     local name
     name="$(output_name "$ref")"
-    local out="../bin/$name"
-    local marker="../bin/$name/build.hash"
+    local out="$output_root/$name"
+    local marker="$output_root/$name/build.hash"
 
     mkdir -p "$out"
 
@@ -68,10 +75,16 @@ build_open() {
     rm -f "$marker"
 
     echo "Building $ref ($hash)"
-    EXPECTED_HASH="$hash" JOBS="${JOBS:-2}" ./build-tag.sh "$ref"
+    OUTPUT_ROOT="$output_root" EXPECTED_HASH="$hash" JOBS="${JOBS:-2}" ./build-tag.sh "$ref"
 
     if ! verify_artifact "$out"; then
         echo "ERROR: artifact verification failed for $ref" >&2
+        return 1
+    fi
+
+    expected_version="$(expected_version_for_ref "$ref")"
+    if ! OPENSSL_EXPECTED_VERSION="$expected_version" node "$repo/test/run.js" "$out"; then
+        echo "ERROR: smoke verification failed for $ref" >&2
         return 1
     fi
 

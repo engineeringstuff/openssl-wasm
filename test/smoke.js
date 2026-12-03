@@ -5,8 +5,9 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
+const packageJson = require(path.join(__dirname, "..", "package.json"));
 const moduleDir = path.resolve(
-  process.argv[2] || path.join(__dirname, "..", "bin", "openssl-3.1.1"),
+  process.argv[2] || path.join(__dirname, "..", path.dirname(packageJson.main)),
 );
 const modulePath = path.join(moduleDir, "openssl.js");
 const expectedVersion = process.env.OPENSSL_EXPECTED_VERSION || "";
@@ -19,7 +20,8 @@ try {
   process.exit(2);
 }
 
-if (!/module\.exports\s*=\s*Module/.test(source)) {
+const modularized = /typeof\s+exports\s*===?\s*["']object["'][\s\S]{0,200}typeof\s+module\s*===?\s*["']object["'][\s\S]{0,200}module\.exports\s*=\s*Module/.test(source);
+if (!modularized) {
   console.error(`FAIL module export: ${modulePath} is not modularized`);
   process.exit(2);
 }
@@ -134,7 +136,7 @@ function fileSize(module, file) {
 
 async function detectVersion() {
   const instance = await loadModule();
-  const result = invoke(instance, ["version"]);
+  const result = invoke(instance, ["version", "-a"]);
 
   if (result.code !== 0) {
     throw new Error(
@@ -153,7 +155,14 @@ async function detectVersion() {
     patch: Number(match[3]),
     suffix: match[4] || "",
     text: `${match[1]}.${match[2]}.${match[3]}${match[4] || ""}`,
+    platform: (result.stdout.match(/platform:\s*(\S+)/) || [])[1] || "",
+    config: instance.module.FS.analyzePath("/usr/local/ssl/openssl.cnf").exists,
   };
+}
+
+function versionMatchesExpected(actual, expected) {
+  const escaped = expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped}([a-z].*|-.*)?$`).test(actual);
 }
 
 (async () => {
@@ -166,10 +175,24 @@ async function detectVersion() {
     return;
   }
 
-  if (expectedVersion && !version.text.startsWith(expectedVersion)) {
+  if (expectedVersion && !/^\d+\.\d+\.\d+/.test(expectedVersion)) {
+    fail("expected version", `invalid expected version: ${expectedVersion}`);
+  } else if (expectedVersion && !versionMatchesExpected(version.text, expectedVersion)) {
     fail("version", `expected ${expectedVersion}, got ${version.text}`);
   } else {
     pass("version", version.text);
+  }
+
+  if (version.platform === "linux-generic32") {
+    pass("platform", version.platform);
+  } else {
+    fail("platform", `expected linux-generic32, got ${version.platform || "unknown"}`);
+  }
+
+  if (version.config) {
+    pass("embedded config");
+  } else {
+    fail("embedded config", "/usr/local/ssl/openssl.cnf is missing");
   }
 
   const supportsPbkdf2 =

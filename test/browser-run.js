@@ -6,8 +6,10 @@ const http = require("http");
 const path = require("path");
 
 let chromium;
+let firefox;
+let webkit;
 try {
-  ({ chromium } = require("playwright"));
+  ({ chromium, firefox, webkit } = require("playwright"));
 } catch {
   console.error(
     "Playwright is required for browser tests. Run `npm install` and `npx playwright install chromium`, or set the browser channel explicitly.",
@@ -16,6 +18,11 @@ try {
 }
 
 const root = path.resolve(__dirname, "..");
+const packageJson = require("../package.json");
+const artifactDir = process.env.ARTIFACT_DIR
+  ? path.resolve(root, process.env.ARTIFACT_DIR)
+  : path.join(root, path.dirname(packageJson.main));
+const artifactBase = `/${path.relative(root, artifactDir).replace(/\\/g, "/")}/`;
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -24,11 +31,31 @@ const mime = {
 };
 
 function serveFile(request, response) {
-  const pathname = decodeURIComponent((request.url || "/").split("?")[0]);
-  const relative = pathname === "/test/browser/" ? "test/browser/index.html" : pathname.replace(/^\/+/, "");
-  const file = path.resolve(root, relative);
+  let pathname;
+  try {
+    pathname = decodeURIComponent((request.url || "/").split("?")[0]);
+  } catch {
+    response.writeHead(400);
+    response.end("bad request");
+    return;
+  }
 
-  if (!file.startsWith(`${root}${path.sep}`) && file !== root) {
+  let file;
+  if (pathname === "/test/browser/glue/openssl.js") {
+    file = path.join(artifactDir, "openssl.js");
+  } else if (pathname === "/test/browser/") {
+    file = path.join(root, "test", "browser", "index.html");
+  } else if (pathname.startsWith("/test/browser/")) {
+    file = path.resolve(root, pathname.replace(/^\/+/, ""));
+  } else if (pathname.startsWith(artifactBase)) {
+    file = path.resolve(root, pathname.replace(/^\/+/, ""));
+  } else {
+    response.writeHead(404);
+    response.end("not found");
+    return;
+  }
+
+  if (!file.startsWith(`${root}${path.sep}`)) {
     response.writeHead(403);
     response.end("forbidden");
     return;
@@ -46,9 +73,20 @@ function serveFile(request, response) {
 }
 
 async function launchBrowser() {
+  const requested = process.env.BROWSER || "chromium";
+  const browsers = { chromium, firefox, webkit };
+  const browserType = browsers[requested];
+
+  if (!browserType) {
+    throw new Error(`unsupported BROWSER '${requested}'; use chromium, firefox, or webkit`);
+  }
+
   try {
-    return await chromium.launch({ headless: true });
+    return await browserType.launch({ headless: true });
   } catch (defaultError) {
+    if (requested !== "chromium") {
+      throw defaultError;
+    }
     try {
       return await chromium.launch({ headless: true, channel: "chrome" });
     } catch {
@@ -66,10 +104,16 @@ async function launchBrowser() {
   try {
     browser = await launchBrowser();
     const page = await browser.newPage();
+    await page.addInitScript(({ base, wasm2js }) => {
+      window.__OPENSSL_BASE__ = base;
+      window.__OPENSSL_WASM2JS__ = wasm2js;
+    }, { base: artifactBase, wasm2js: Boolean(process.env.WASM2JS) });
+    console.log(`BROWSER: ${process.env.BROWSER || "chromium"}`);
+    console.log(`ARTIFACT: ${artifactBase}`);
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error") {
+      if (message.type() === "error" && !message.text().toLowerCase().includes("favicon")) {
         pageErrors.push(message.text());
       }
     });

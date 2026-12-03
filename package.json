@@ -11,9 +11,14 @@
     "test": "npm run test:build-system && node test/run.js",
     "test:build-system": "bash test/build-system.sh",
     "test:smoke": "node test/run.js",
-    "test:wasm": "node test/run.js bin/openssl-3.1.1",
+    "test:wasm": "node test/run.js",
     "test:esm": "node test/esm-run.mjs",
     "test:browser": "node test/browser-run.js",
+    "test:reproducibility": "./src/check-reproducibility.sh",
+    "test:wasm2js": "./src/check-wasm2js.sh",
+    "sbom": "node src/generate-sbom.js",
+    "check:supply-chain": "./src/check-supply-chain.sh",
+    "prepublishOnly": "./src/release-guard.sh",
     "ci": "./src/ci.sh",
     "build:image": "./src/build-image.sh",
     "build:tag": "./src/build-tag.sh",
@@ -30,16 +35,23 @@
   ],
   "author": "Matt Johnson",
   "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
   "bugs": {
     "url": "https://github.com/engineeringstuff/openssl-wasm/issues"
   },
   "homepage": "https://github.com/engineeringstuff/openssl-wasm#readme",
   "devDependencies": {
-    "playwright": "^1.65.2"
+    "playwright": "1.65.2"
   },
   "files": [
     "bin/openssl-3.1.1/openssl.js",
     "bin/openssl-3.1.1/openssl.wasm",
+    "bin/openssl-3.1.1/SHA256SUMS",
+    "bin/openssl-3.1.1/build.json",
+    "bin/openssl-3.1.1/provenance.json",
+    "docs/",
     "index.d.ts",
     "LICENSE",
     "LICENSE-OpenSSL",

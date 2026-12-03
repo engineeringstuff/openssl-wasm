@@ -29,15 +29,40 @@ fi
 emsdk_version="$(image_label "$image" org.openssl-wasm.emsdk.version)"
 emsdk_commit="$(image_label "$image" org.openssl-wasm.emsdk.commit)"
 ubuntu_snapshot="$(image_label "$image" org.openssl-wasm.ubuntu.snapshot)"
-source_date_epoch="${SOURCE_DATE_EPOCH:-$(image_label "$image" org.openssl-wasm.source-date-epoch)}"
-source_date_epoch="${source_date_epoch:-1796083200}"
+if [[ -z "$emsdk_version" || -z "$emsdk_commit" || -z "$ubuntu_snapshot" ]]; then
+    echo "error: Docker image '$image' is missing toolchain labels; run ./build-image.sh" >&2
+    exit 1
+fi
+
+expected_emsdk_version="${EXPECTED_EMSDK_VERSION:-3.1.74}"
+expected_emsdk_commit="${EXPECTED_EMSDK_COMMIT:-3d6d8ee910466516a53e665b86458faa81dae9ba}"
+expected_ubuntu_snapshot="${EXPECTED_UBUNTU_SNAPSHOT:-20261201T000000Z}"
+expected_source_date_epoch="${EXPECTED_SOURCE_DATE_EPOCH:-1796083200}"
+image_source_date_epoch="$(image_label "$image" org.openssl-wasm.source-date-epoch)"
+source_date_epoch="${SOURCE_DATE_EPOCH:-$image_source_date_epoch}"
+source_date_epoch="${source_date_epoch:-$expected_source_date_epoch}"
+
+if [[ "$emsdk_version" != "$expected_emsdk_version" \
+    || "$emsdk_commit" != "$expected_emsdk_commit" \
+    || "$ubuntu_snapshot" != "$expected_ubuntu_snapshot" ]]; then
+    echo "error: image toolchain labels do not match the expected release toolchain" >&2
+    echo "       got emsdk $emsdk_version/$emsdk_commit snapshot $ubuntu_snapshot" >&2
+    echo "       expected $expected_emsdk_version/$expected_emsdk_commit snapshot $expected_ubuntu_snapshot" >&2
+    exit 1
+fi
+if [[ -n "$image_source_date_epoch" && "$image_source_date_epoch" != "$expected_source_date_epoch" ]]; then
+    echo "error: image source-date label does not match the expected release toolchain" >&2
+    exit 1
+fi
+
 export SOURCE_DATE_EPOCH="$source_date_epoch"
 
 name="$(output_name "$ref")"
 if [[ "$variant" == "wasm2js" ]]; then
     name="$name-wasm2js"
 fi
-out_dir="$(pwd)/../bin/$name"
+output_root="${OUTPUT_ROOT:-$(pwd)/../bin}"
+out_dir="$output_root/$name"
 parent_dir="$(dirname "$out_dir")"
 mkdir -p "$parent_dir"
 
@@ -120,6 +145,18 @@ for artifact in "${artifacts[@]}"; do
     fi
 done
 
+container_commit="$(cat "$tmp_dir/build.commit" 2>/dev/null || true)"
+if [[ -n "$container_commit" && ! "$container_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+    echo "error: invalid build.commit from container: $container_commit" >&2
+    preserve_logs
+    exit 1
+fi
+if [[ -n "$expected_hash" && -n "$container_commit" && "$container_commit" != "$expected_hash" ]]; then
+    echo "error: container built $container_commit, expected $expected_hash" >&2
+    preserve_logs
+    exit 1
+fi
+
 if ! stage_dir="$(mktemp -d "$parent_dir/.stage-$name.XXXXXX")"; then
     preserve_logs
     exit 1
@@ -129,16 +166,24 @@ mv "$tmp_dir"/*.txt "$stage_dir"/ 2>/dev/null || true
 mv -f "$tmp_dir/openssl.js" "$stage_dir/openssl.js"
 if [[ "$variant" == "wasm" ]]; then
     mv -f "$tmp_dir/openssl.wasm" "$stage_dir/openssl.wasm"
-    chmod 0755 "$stage_dir/openssl.wasm"
+    chmod 0644 "$stage_dir/openssl.wasm"
 fi
 chmod 0644 "$stage_dir/openssl.js"
-built_commit="$expected_hash"
-if [[ -z "$built_commit" && -f "$tmp_dir/build.commit" ]]; then
-    built_commit="$(cat "$tmp_dir/build.commit")"
-fi
+built_commit="${container_commit:-$expected_hash}"
 
 write_artifact_metadata "$stage_dir" "$ref" "$built_commit" \
     "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" "$source_date_epoch" "$variant"
+
+repo_dir="$(cd .. && pwd)"
+package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_dir/package.json" 2>/dev/null || true)"
+sbom_ref="docs/sbom/openssl-wasm-${package_version:-unknown}.cdx.json"
+sbom_sha=""
+if [[ -f "$repo_dir/$sbom_ref" ]]; then
+    sbom_sha="$(sha256_file "$repo_dir/$sbom_ref")"
+fi
+image_id="$(docker image inspect "$image" --format '{{.Id}}')"
+printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "image": "%s",\n  "imageId": "%s",\n  "sbom": "%s",\n  "sbomSha256": "%s"\n}\n' \
+    "$ref" "$built_commit" "$variant" "$image" "$image_id" "$sbom_ref" "$sbom_sha" >"$stage_dir/provenance.json"
 
 if ! promote_artifact "$stage_dir" "$out_dir" "$parent_dir" "$name" "$variant"; then
     echo "error: failed to promote artifact for $ref" >&2

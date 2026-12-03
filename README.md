@@ -9,12 +9,20 @@ This repository holds the source files and generated WebAssembly (WASM) output
 for OpenSSL compiled to WASM, plus a small build system for producing artifacts
 for OpenSSL tags and branches.
 
-> **Artifact status:** The supported artifacts are `bin/openssl-3.1.1`,
-> `bin/openssl-3.1.0`, `bin/openssl-3.0.8`, and `bin/OpenSSL_1_1_1-stable`.
-> Legacy artifacts were removed in Phase 4. See
-> [`docs/supported-versions.md`](docs/supported-versions.md) for the current
-> policy and [`docs/phase-4-artifact-remediation.md`](docs/phase-4-artifact-remediation.md)
+> **Artifact status:** The retained artifacts are `bin/openssl-3.1.1`,
+> `bin/openssl-3.1.0`, `bin/openssl-3.0.8`, `bin/OpenSSL_1_1_1w`, and
+> `bin/OpenSSL_1_1_1-stable`.
+> Legacy artifacts were removed in Phase 4.
+>
+> **Security support:** “Supported” here means built and tested by this project,
+> not upstream-supported. OpenSSL 3.1.1 and 3.0.8 are older releases, and 1.1.1
+> is end-of-life. Build a current upstream release for current security fixes.
+> See [`docs/supported-versions.md`](docs/supported-versions.md) for the policy
+> and [`docs/phase-4-artifact-remediation.md`](docs/phase-4-artifact-remediation.md)
 > for the rebuild results.
+>
+> The npm package ships only `bin/openssl-3.1.1`; the other retained artifacts
+> live in the repository.
 
 ## Requirements
 
@@ -39,8 +47,9 @@ support matrix and artifact retention policy.
 
 The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.1`
 gives you OpenSSL `3.1.1`. `bin/openssl-3.1.0` is retained as a fallback
-artifact. Wrapper-only rebuilds use a prerelease suffix (for example
-`3.1.0-1`); `publishConfig.tag` publishes package releases as `latest`.
+artifact. Wrapper-only rebuilds should use build metadata (for example
+`3.1.1+rebuild.1`) rather than a prerelease suffix, so `^3.1.1` ranges still
+match. `publishConfig.tag` publishes package releases as `latest`.
 
 ## Install and use
 
@@ -76,7 +85,8 @@ for each command. The smoke tests follow this model.
 The generated Emscripten glue is CommonJS (`EXPORT_ES6=0`). Use it through a
 bundler that handles CommonJS, or load the factory with your bundler's CJS
 interop. The browser harness in `test/browser/` verifies classic script loading,
-`locateFile`, the filesystem, key generation, and a web worker. If
+`locateFile`, the filesystem, key generation, certificates, and a web worker in
+Chromium, Firefox, and WebKit. If
 `openssl.wasm` is not served beside `openssl.js`, tell the module where to find
 it:
 
@@ -157,7 +167,7 @@ subsequent builds reuse the cached layers.
 ### 2. Build one tag or branch
 
 ```bash
-./src/build-tag.sh OpenSSL_1_1_1-stable
+./src/build-tag.sh OpenSSL_1_1_1w
 ```
 
 The output is written to `bin/<sanitized-ref>/`. Slashes in a ref are replaced
@@ -165,16 +175,16 @@ with `-`; if that would collide with another ref, a short hash suffix is added,
 so `feature/foo` becomes something like `bin/feature-foo-1a2b3c4d/`.
 
 The equivalent raw Docker command is shown below. Prefer the script because it
-adds locking, atomic replacement, cleanup, and artifact validation.
+adds locking, staged replacement with rollback/recovery, cleanup, and artifact validation.
 
 ```bash
-mkdir -p "$PWD/bin/OpenSSL_1_1_1-stable"
+mkdir -p "$PWD/bin/OpenSSL_1_1_1w"
 docker run --rm \
-  --mount "type=bind,src=$PWD/bin/OpenSSL_1_1_1-stable,dst=/WASM" \
+  --mount "type=bind,src=$PWD/bin/OpenSSL_1_1_1w,dst=/WASM" \
   -e HOST_UID="$(id -u)" \
   -e HOST_GID="$(id -g)" \
   -e JOBS="${JOBS:-2}" \
-  openssl-wasm OpenSSL_1_1_1-stable
+  openssl-wasm OpenSSL_1_1_1w
 ```
 
 ### 3. Build all tags and branches
@@ -183,10 +193,11 @@ docker run --rm \
 ./src/build-all-tags.sh
 ```
 
-This takes a while and builds every OpenSSL tag plus the selected branches.
-CI-only and historical branches (`dependabot/*`, `OpenSSL-fips*`,
-`OpenSSL-engine*`, `SSLeay`) are skipped by default. Set
-`BRANCH_EXCLUDE=''` to include every branch.
+This takes a while. By default it builds final `openssl-3.x` release tags and
+active release branches (`master`, `openssl-<major>.<minor>`, and
+`OpenSSL_1_1_1-stable`). CI-only and historical branches (`dependabot/*`,
+`OpenSSL-fips*`, `OpenSSL-engine*`, `SSLeay`) are excluded. Set
+`TAG_INCLUDE=''` and `BRANCH_INCLUDE=''` to attempt every tag and branch.
 
 - `N` controls concurrent containers (default `8`).
 - `JOBS` controls make parallelism (default `2` in batch mode).
@@ -194,7 +205,7 @@ CI-only and historical branches (`dependabot/*`, `OpenSSL-fips*`,
 - `TAG_INCLUDE` / `TAG_EXCLUDE` and `BRANCH_INCLUDE` / `BRANCH_EXCLUDE` are
   awk regex filters.
 - `./src/build-matrix.sh` rebuilds and smoke-tests the default supported set:
-  `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
+  `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
   `OpenSSL_1_1_1-stable`. Pass refs to override the set.
 
 Some historical tags may not compile with the pinned toolchain; failed refs are
@@ -224,19 +235,25 @@ it automatically for refs such as `openssl-3.1.1`, `OpenSSL_1_1_1-stable`, and
 
 `npm test` runs the build-system hardening tests and then the smoke suite against
 the checked-in `bin/openssl-3.1.1` artifact. `npm run test:build-system` runs only
-the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes `src/` and
-`test/`, so these scripts also work from an installed package.
+the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes
+`src/`, `test/`, and `docs/`, so `npm test`, `test:esm`, and `test:build-system`
+work from an installed package. `test:browser` needs the Playwright dev
+dependency, and `ci` needs Docker.
 
 Additional on-demand verification:
 
 ```bash
 npm run test:esm                  # CommonJS/ESM import interop
-npm install
+npm ci
 npx playwright install chromium   # or use the installed Chrome channel
 npm run test:browser              # browser + web worker
 
 ./src/build-wasm2js.sh openssl-3.1.1
 node test/run.js bin/openssl-3.1.1-wasm2js
+
+npm run test:reproducibility    # two builds, compare artifacts + metadata
+npm run check:supply-chain      # snapshot/CA/SBOM/Playwright/audit checks
+npm run sbom                    # regenerate the CycloneDX document
 ```
 
 WASM2JS is a verification-only artifact and is not part of the npm package. See
@@ -266,8 +283,8 @@ container, and writes the WASM output to a mounted volume.
       additional WASM hardening.
     - Changes ownership of produced files and logs to the host UID/GID.
 3. `build-tag.sh`
-    - Builds into a temporary directory and atomically replaces the previous
-      artifact only after validation.
+    - Builds into a temporary directory, verifies checksums, and promotes the
+      staged artifact with rollback/recovery.
     - Uses a per-ref lock to prevent concurrent writes.
     - Cleans up containers, temp directories, and locks on success, failure, and
       interruption.
@@ -283,12 +300,19 @@ supported artifacts are expected to be byte-for-byte reproducible. The Phase 3
 verification rebuilt `openssl-3.1.0` twice and matched both artifacts and
 `build.json` hashes. The release artifact `openssl-3.1.1` was also rebuilt twice
 and matched byte-for-byte. See
-[`docs/phase-3-reproducibility.md`](docs/phase-3-reproducibility.md) and
-[`docs/phase-4-artifact-remediation.md`](docs/phase-4-artifact-remediation.md).
+[`docs/phase-3-reproducibility.md`](docs/phase-3-reproducibility.md),
+[`docs/phase-4-artifact-remediation.md`](docs/phase-4-artifact-remediation.md),
+and [`docs/reproducibility-evidence.json`](docs/reproducibility-evidence.json).
+Run the gate with `npm run test:reproducibility` (two builds plus reference
+comparison). Supply-chain controls and known limitations are documented in
+[`docs/supply-chain.md`](docs/supply-chain.md) and
+[`docs/maintenance.md`](docs/maintenance.md).
 
 The first image build with the snapshot is significantly slower because
 `snapshot.ubuntu.com` serves arm64 packages at low throughput. The image is
-cached afterward; normal version builds reuse it.
+cached afterward; normal version builds reuse it. A committed CA bundle trusts
+the snapshot endpoint, and the emsdk wasm-binaries and Node archives are
+SHA-256-verified before use.
 
 ## Environment variables
 
@@ -305,10 +329,10 @@ cached afterward; normal version builds reuse it.
 | `OPENSSL_REPO` | `build-image.sh` | OpenSSL repository URL override |
 | `N` | `build-all-tags.sh` | concurrent container count; default `8` |
 | `JOBS` | build scripts | make parallelism; batch default `2` |
-| `TAG_INCLUDE` | `build-all-tags.sh` | awk regex for included tags |
-| `TAG_EXCLUDE` | `build-all-tags.sh` | awk regex for excluded tags |
-| `BRANCH_INCLUDE` | `build-all-tags.sh` | awk regex for included branches |
-| `BRANCH_EXCLUDE` | `build-all-tags.sh` | awk regex for excluded branches; empty includes all |
+| `TAG_INCLUDE` | `build-all-tags.sh` | included-tag regex; default final `3.x` tags |
+| `TAG_EXCLUDE` | `build-all-tags.sh` | excluded-tag regex; default empty |
+| `BRANCH_INCLUDE` | `build-all-tags.sh` | included-branch regex; default active release branches |
+| `BRANCH_EXCLUDE` | `build-all-tags.sh` | excluded-branch regex; default historical/CI branches |
 | `SKIP_IMAGE` | `ci.sh`, `build-matrix.sh`, `build-all-tags.sh` | `1` reuses the existing image |
 | `OPENSSL_EXPECTED_VERSION` | `ci.sh`, `build-matrix.sh`, `test/run.js` | expected version assertion |
 | `SMOKE_TIMEOUT_MS` | `test/run.js` | smoke-suite timeout; default `120000` |
@@ -323,15 +347,16 @@ bin/
     openssl.js       Emscripten module factory
     openssl.wasm     OpenSSL WebAssembly binary
     SHA256SUMS       checksums for both artifacts
-    build.json       ref/commit, toolchain, snapshot, source date, and hashes
+    build.json       ref/commit, variant/platform/config, toolchain, source date, and hashes
+    provenance.json  image ID and SBOM reference
     build.hash       completion marker used by build-all-tags.sh
     output-*.txt     build logs
 ```
 
 Temporary build directories and lock directories are hidden and removed
-automatically. Interrupted builds leave the previous artifact intact; the two
-artifact files are promoted together through a staged directory swap, and a
-crash between operations is recovered on the next build.
+automatically. Promotion uses a staged directory swap with a backup and recovery;
+there is a brief window where the output path can be absent during the swap. A
+hard kill in that window leaves the backup for the next build to recover.
 
 ## Troubleshooting
 
@@ -353,9 +378,9 @@ crash between operations is recovered on the next build.
 
 ## Rebuilding and publishing
 
-The files under `bin/` are build outputs. The current supported set is
-`3.1.1`, `3.1.0`, `3.0.8`, and `OpenSSL_1_1_1-stable`; all were rebuilt with the
-current pipeline. After changing flags or the toolchain, rebuild and test before
+The files under `bin/` are build outputs. The retained set is
+`3.1.1`, `3.1.0`, `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`; all
+were rebuilt with the current pipeline. After changing flags or the toolchain, rebuild and test before
 publishing:
 
 ```bash
@@ -372,5 +397,6 @@ the full release sequence.
 
 The wrapper code in this repository is MIT licensed. The npm package ships the
 OpenSSL 3.1.1 artifact under the Apache 2.0 license; see `LICENSE-OpenSSL`.
-Other retained artifacts under `bin/` remain subject to the license of their
-corresponding upstream OpenSSL release.
+The retained OpenSSL 1.1.1 artifact is covered by
+`LICENSE-OpenSSL-1.1.1`. Other retained artifacts remain subject to the license
+of their corresponding upstream OpenSSL release.

@@ -1,6 +1,9 @@
 {
   "ref": "OpenSSL_1_1_1-stable",
   "commit": "b372b1f76450acdfed1e2301a39810146e28b02c",
+  "variant": "wasm",
+  "platform": "linux-generic32",
+  "config": "/usr/local/ssl/openssl.cnf",
   "emsdkVersion": "3.1.74",
   "emsdkCommit": "3d6d8ee910466516a53e665b86458faa81dae9ba",
   "ubuntuSnapshot": "20261201T000000Z",
