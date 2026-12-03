@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+"use strict";
+
+const http = require("http");
+const { serveFile } = require("./browser-run.js");
+
+const cases = [
+  { path: "/test/browser/index.html", status: 200, name: "browser page" },
+  { path: "/test/browser/glue/openssl.js", status: 200, name: "artifact glue" },
+  { path: "/test/browser/", status: 200, name: "directory index" },
+  { path: "/bin/openssl-3.1.2/openssl.js", status: 200, name: "artifact js" },
+  { path: "/test/browser/../package.json", status: 403, name: "plain traversal" },
+  { path: "/test/browser/%2e%2e/package.json", status: 403, name: "encoded traversal" },
+  { path: "/test/browser/%2E%2E%2Fpackage.json", status: 403, name: "encoded slash traversal" },
+  { path: "/bin/openssl-3.1.2/../package.json", status: 403, name: "artifact traversal" },
+  { path: "/%2e%2e/etc/passwd", status: 403, name: "root traversal" },
+  { path: "/test/browser/missing.js", status: 404, name: "missing file" },
+  { path: "/not-allowed/file.txt", status: 404, name: "outside root" },
+];
+
+function request(port, pathname) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ host: "127.0.0.1", port, path: pathname }, (response) => {
+      response.resume();
+      response.on("end", () => resolve(response.statusCode));
+    });
+    request.on("error", reject);
+  });
+}
+
+(async () => {
+  const server = http.createServer(serveFile);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  let failures = 0;
+  try {
+    for (const testCase of cases) {
+      const status = await request(port, testCase.path);
+      if (status === testCase.status) {
+        console.log(`PASS ${testCase.name}`);
+      } else {
+        failures += 1;
+        console.error(`FAIL ${testCase.name}: expected ${testCase.status}, got ${status}`);
+      }
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (failures > 0) {
+    console.error(`${failures} browser traversal test(s) failed`);
+    process.exit(1);
+  }
+  console.log(`All ${cases.length} browser traversal tests passed`);
+})();

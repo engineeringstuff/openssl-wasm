@@ -5,16 +5,19 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 
-let chromium;
-let firefox;
-let webkit;
-try {
-  ({ chromium, firefox, webkit } = require("playwright"));
-} catch {
-  console.error(
-    "Playwright is required for browser tests. Run `npm install` and `npx playwright install chromium`, or set the browser channel explicitly.",
-  );
-  process.exit(2);
+let playwright;
+function loadPlaywright() {
+  if (!playwright) {
+    try {
+      playwright = require("playwright");
+    } catch {
+      console.error(
+        "Playwright is required for browser tests. Run `npm install` and `npx playwright install chromium`, or set the browser channel explicitly.",
+      );
+      process.exit(2);
+    }
+  }
+  return playwright;
 }
 
 const root = path.resolve(__dirname, "..");
@@ -86,6 +89,7 @@ function serveFile(request, response) {
 
 async function launchBrowser() {
   const requested = process.env.BROWSER || "chromium";
+  const { chromium, firefox, webkit } = loadPlaywright();
   const browsers = { chromium, firefox, webkit };
   const browserType = browsers[requested];
 
@@ -107,7 +111,7 @@ async function launchBrowser() {
   }
 }
 
-(async () => {
+async function main() {
   const server = http.createServer(serveFile);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
@@ -155,4 +159,10 @@ async function launchBrowser() {
     }
     await new Promise((resolve) => server.close(resolve));
   }
-})();
+}
+
+module.exports = { serveFile };
+
+if (require.main === module) {
+  main();
+}

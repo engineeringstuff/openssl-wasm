@@ -35,6 +35,10 @@ earlier prereleases with subsets of these changes.
 - Added platform, embedded-config, and exact-version assertions to the smoke
   suite and tightened the expected-version boundary.
 - Added a WASM2JS build-and-smoke verification script.
+- Added automated build-tag/build-all, package-integrity, browser-traversal,
+  supply-chain, release-guard, and GPG-signing regression tests.
+- Added an `index.d.ts` TypeScript compile check and a reviewed `npm pack` file
+  list check; TypeScript is pinned as a dev dependency.
 - Added a prepublish release guard, prerelease versioning guidance, and shipped
   artifact metadata/docs in the npm package.
 - Normalized WASM file modes to `0644`, added `engines`, and clarified

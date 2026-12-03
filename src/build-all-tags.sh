@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 source ./lib.sh
 
 repo="$(cd .. && pwd)"
+remote="${OPENSSL_REMOTE:-https://github.com/openssl/openssl}"
+build_tag_cmd="${BUILD_TAG_CMD:-./build-tag.sh}"
 if ! command -v node >/dev/null 2>&1; then
     echo "error: node is required for artifact verification" >&2
     exit 1
@@ -28,7 +30,7 @@ if [[ -n "${TAG_EXCLUDE+x}" ]]; then tag_exclude="$TAG_EXCLUDE"; else tag_exclud
 if [[ -n "${BRANCH_INCLUDE+x}" ]]; then branch_include="$BRANCH_INCLUDE"; else branch_include='^(master|openssl-[0-9]+\.[0-9]+|OpenSSL_1_1_1-stable)$'; fi
 if [[ -n "${BRANCH_EXCLUDE+x}" ]]; then branch_exclude="$BRANCH_EXCLUDE"; else branch_exclude='^(dependabot/|OpenSSL-fips|OpenSSL-engine|SSLeay)'; fi
 
-tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk -v include="$tag_include" -v exclude="$tag_exclude" '
+tags="$(git ls-remote --tags "$remote" | awk -v include="$tag_include" -v exclude="$tag_exclude" '
     {
         ref = $2
         hash = $1
@@ -49,7 +51,7 @@ tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk -v include
         }
     }
 ')"
-heads="$(git ls-remote --heads https://github.com/openssl/openssl | awk -v include="$branch_include" -v exclude="$branch_exclude" '
+heads="$(git ls-remote --heads "$remote" | awk -v include="$branch_include" -v exclude="$branch_exclude" '
     {
         name = $2
         sub("refs/heads/", "", name)
@@ -119,7 +121,7 @@ build_open() {
     rm -f "$marker"
 
     echo "Building $ref ($hash)"
-    OUTPUT_ROOT="$output_root" EXPECTED_HASH="$hash" JOBS="${JOBS:-2}" ./build-tag.sh "$ref"
+    OUTPUT_ROOT="$output_root" EXPECTED_HASH="$hash" JOBS="${JOBS:-2}" "$build_tag_cmd" "$ref"
 
     if ! verify_artifact "$out" || ! verify_provenance "$out"; then
         echo "ERROR: artifact/provenance verification failed for $ref" >&2

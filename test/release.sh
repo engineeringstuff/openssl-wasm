@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_root/package.json")"
+artifact="$repo_root/bin/openssl-3.1.2"
+tmp_root="${TMPDIR:-/tmp}"; tmp_root="${tmp_root%/}"
+tmp="$(mktemp -d "$tmp_root/openssl-wasm-release.XXXXXX")"
+dirty_file="$repo_root/.release-guard-dirty-test"
+sbom_file="$repo_root/docs/sbom/openssl-wasm-$package_version.cdx.json"
+cleanup() {
+    rm -f "$dirty_file"
+    if [[ -f "$tmp/sbom.saved" ]]; then mv "$tmp/sbom.saved" "$sbom_file"; fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+passes=0
+failures=0
+pass() { passes=$((passes + 1)); echo "PASS $1"; }
+fail() { failures=$((failures + 1)); echo "FAIL $1" >&2; }
+
+if "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
+    pass "supply-chain baseline"
+else
+    fail "supply-chain baseline"
+fi
+
+if MAX_SNAPSHOT_AGE_DAYS=0 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
+    fail "invalid snapshot age is rejected"
+else
+    pass "invalid snapshot age is rejected"
+fi
+
+mv "$sbom_file" "$tmp/sbom.saved"
+if STRICT_SUPPLY_CHAIN=1 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
+    fail "strict supply-chain rejects a missing SBOM"
+else
+    pass "strict supply-chain rejects a missing SBOM"
+fi
+mv "$tmp/sbom.saved" "$sbom_file"
+
+touch "$dirty_file"
+if "$repo_root/src/release-guard.sh" >/dev/null 2>&1; then
+    fail "release guard rejects a dirty tree"
+else
+    pass "release guard rejects a dirty tree"
+fi
+rm -f "$dirty_file"
+
+if env -u RELEASE_SIGNING_KEY "$repo_root/src/sign-release.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    fail "signing requires a key"
+else
+    pass "signing requires a key"
+fi
+
+if env RELEASE_SIGNING_KEY=test "$repo_root/src/sign-release.sh" '-bad-ref' >/dev/null 2>&1; then
+    fail "signing rejects an unsafe ref"
+else
+    pass "signing rejects an unsafe ref"
+fi
+
+sign_repo="$tmp/sign-repo"
+mkdir -p "$sign_repo/bin" "$tmp/gnupg"
+cp -R "$artifact" "$sign_repo/bin/openssl-3.1.2"
+cp -R "$repo_root/src" "$sign_repo/src"
+chmod 700 "$tmp/gnupg"
+export GNUPGHOME="$tmp/gnupg"
+gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
+    "OpenSSL WASM Test <test@example.invalid>" ed25519 sign 0 >/dev/null 2>&1
+signing_key="$(gpg --batch --with-colons --list-secret-keys 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')"
+if [[ -z "$signing_key" ]]; then
+    fail "temporary signing key creation"
+else
+    if RELEASE_SIGNING_KEY="$signing_key" "$sign_repo/src/sign-release.sh" openssl-3.1.2 >/dev/null 2>&1; then
+        pass "release signing"
+    else
+        fail "release signing"
+    fi
+    if gpg --batch --verify "$sign_repo/bin/openssl-3.1.2/SHA256SUMS.asc" \
+        "$sign_repo/bin/openssl-3.1.2/SHA256SUMS" >/dev/null 2>&1; then
+        pass "release signature verification"
+    else
+        fail "release signature verification"
+    fi
+fi
+unset GNUPGHOME
+
+
+# Exercise the release-guard happy path in a clean temporary repository.
+guard_repo="$tmp/guard-repo"
+guard_bin="$tmp/guard-bin"
+mkdir -p "$guard_repo/bin" "$guard_repo/test" "$guard_bin"
+cp -R "$artifact" "$guard_repo/bin/openssl-3.1.2"
+cp -R "$repo_root/src" "$guard_repo/src"
+cp -R "$repo_root/test/." "$guard_repo/test/"
+cp "$repo_root/package.json" "$guard_repo/package.json"
+cat >"$guard_bin/npm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+case "$1" in
+    pack)
+        destination=""
+        previous=""
+        for arg in "$@"; do
+            if [[ "$previous" == "--pack-destination" ]]; then destination="$arg"; fi
+            previous="$arg"
+        done
+        [[ -n "$destination" ]] || exit 1
+        mkdir -p "$destination"
+        : >"$destination/openssl-wasm-3.1.2.tgz"
+        ;;
+    install)
+        mkdir -p node_modules/openssl-wasm
+        ;;
+esac
+exit 0
+EOF
+chmod +x "$guard_bin/npm"
+git -C "$guard_repo" init -q
+git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test add -A
+git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test commit -qm release
+git -C "$guard_repo" tag v3.1.2
+if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+    pass "release guard success path"
+else
+    fail "release guard success path"
+fi
+
+if (( failures > 0 )); then
+    echo "$failures release test(s) failed" >&2
+    exit 1
+fi
+echo "All $passes release tests passed"

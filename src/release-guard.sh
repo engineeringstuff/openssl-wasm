@@ -64,6 +64,6 @@ cd "$guard_tmp/install"
 npm init -y >/dev/null 2>&1
 npm install "$guard_tmp/openssl-wasm-$version.tgz" >/dev/null 2>&1
 cd node_modules/openssl-wasm
-OPENSSL_EXPECTED_VERSION="$expected_version" npm test
+OPENSSL_EXPECTED_VERSION="$expected_version" npm run test:smoke
 
 echo "Release guard passed for $version"

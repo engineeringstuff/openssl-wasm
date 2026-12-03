@@ -47,6 +47,10 @@ workflow.
 
   ```bash
   npm run test:build-system
+  npm run test:build-tag
+  npm run test:build-all
+  npm run test:package
+  npm run test:release
   ```
 
 - [ ] Run ESM and browser/worker verification when changing the glue or build:

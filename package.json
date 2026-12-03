@@ -8,8 +8,13 @@
     "tag": "latest"
   },
   "scripts": {
-    "test": "npm run test:build-system && node test/run.js",
+    "test": "npm run test:build-system && npm run test:build-tag && npm run test:build-all && npm run test:browser-traversal && npm run test:package && npm run test:release && node test/run.js",
     "test:build-system": "bash test/build-system.sh",
+    "test:build-tag": "bash test/build-tag.sh",
+    "test:build-all": "bash test/build-all.sh",
+    "test:browser-traversal": "node test/browser-traversal.js",
+    "test:package": "bash test/package.sh",
+    "test:release": "bash test/release.sh",
     "test:smoke": "node test/run.js",
     "test:wasm": "node test/run.js",
     "test:esm": "node test/esm-run.mjs",
@@ -46,7 +51,8 @@
   },
   "homepage": "https://github.com/engineeringstuff/openssl-wasm#readme",
   "devDependencies": {
-    "playwright": "1.65.2"
+    "playwright": "1.65.2",
+    "typescript": "5.7.2"
   },
   "files": [
     "bin/openssl-3.1.2/openssl.js",

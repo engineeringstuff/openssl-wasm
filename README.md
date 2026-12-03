@@ -28,6 +28,7 @@ for OpenSSL tags and branches.
 
 - Docker with a running daemon for builds.
 - Node.js 20+ for builds, smoke tests, and npm package usage.
+- GnuPG for signing regression tests (`npm run test:release`).
 - A modern browser or Node.js runtime with WebAssembly BigInt support for the
   generated module.
 
@@ -35,7 +36,7 @@ for OpenSSL tags and branches.
 
 - `bin/` — generated WASM artifacts and build logs.
 - `src/` — Docker image, build scripts, embedded config, and a runnable example.
-- `test/` — on-demand smoke, browser, worker, ESM, and build-system tests.
+- `test/` — on-demand smoke, browser, worker, ESM, build, package, release, and supply-chain tests.
 - `docs/` — support matrix, Phase 0 baseline, and decision records.
 - `index.d.ts` — TypeScript declarations.
 - `LICENSE-OpenSSL` — license for the packaged OpenSSL binary.
@@ -234,11 +235,12 @@ Set `OPENSSL_EXPECTED_VERSION` to assert a specific version. `src/ci.sh` derives
 it automatically for refs such as `openssl-3.1.2`, `OpenSSL_1_1_1-stable`, and
 `OpenSSL_1_0_2u`.
 
-`npm test` runs the build-system hardening tests and then the smoke suite against
-the checked-in `bin/openssl-3.1.2` artifact. `npm run test:build-system` runs only
+`npm test` runs the build-system, build-tag, build-all, browser-traversal,
+package-integrity, and release-tooling tests, then the smoke suite against the
+checked-in `bin/openssl-3.1.2` artifact. `npm run test:build-system` runs only
 the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes
-`src/`, `test/`, and `docs/`, so `npm test`, `test:esm`, and `test:build-system`
-work from an installed package. `test:browser` needs the Playwright dev
+`src/`, `test/`, and `docs/`, so `test:smoke`, `test:esm`, and
+`test:build-system` work from an installed package. `test:browser` needs the Playwright dev
 dependency, and `ci` needs Docker.
 
 Additional on-demand verification:

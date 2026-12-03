@@ -8,6 +8,14 @@ source "$repo_root/src/lib.sh"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/openssl-wasm-build-system.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
+write_prov() {
+    local dir="$1" ref="$2" commit="$3" sbom_sha
+    sbom_sha="$(sha256_file "$dir/sbom.json")" || return 1
+    printf '{\n  "imageId": "sha256:0000000000000000000000000000000000000000000000000000000000000000",\n  "sbom": "sbom.json",\n  "sbomSha256": "%s",\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "wasm"\n}\n' \
+        "$sbom_sha" "$ref" "$commit" >"$dir/provenance.json"
+}
+
+
 passes=0
 failures=0
 
@@ -393,7 +401,67 @@ else
     fail "corrupt current artifact is recovered from backup"
 fi
 
-expected_tests=28
+
+# SBOM and provenance bindings reject inconsistent metadata.
+sbom_dir="$tmp/sbom-provenance"
+mkdir -p "$sbom_dir"
+printf 'js\n' >"$sbom_dir/openssl.js"
+printf 'wasm\n' >"$sbom_dir/openssl.wasm"
+write_artifact_metadata "$sbom_dir" "sbom-ref" "0123456789abcdef0123456789abcdef01234567"
+write_prov "$sbom_dir" "sbom-ref" "0123456789abcdef0123456789abcdef01234567"
+if verify_artifact "$sbom_dir" && verify_provenance "$sbom_dir"; then
+    pass "SBOM and provenance verify"
+else
+    fail "SBOM and provenance verify"
+fi
+
+printf 'tampered\n' >>"$sbom_dir/sbom.json"
+if verify_provenance "$sbom_dir"; then
+    fail "tampered SBOM is rejected"
+else
+    pass "tampered SBOM is rejected"
+fi
+
+write_artifact_metadata "$sbom_dir" "sbom-ref" "0123456789abcdef0123456789abcdef01234567"
+write_prov "$sbom_dir" "wrong-ref" "0123456789abcdef0123456789abcdef01234567"
+if verify_provenance "$sbom_dir"; then
+    fail "provenance ref mismatch is rejected"
+else
+    pass "provenance ref mismatch is rejected"
+fi
+
+write_artifact_metadata "$sbom_dir" "sbom-ref" "0123456789abcdef0123456789abcdef01234567"
+rm -f "$sbom_dir/sbom.json"
+if verify_provenance "$sbom_dir"; then
+    fail "missing SBOM is rejected"
+else
+    pass "missing SBOM is rejected"
+fi
+
+# file_mtime prefers GNU stat and falls back to BSD stat.
+mtime_bin="$tmp/mtime-bin"
+mkdir -p "$mtime_bin"
+cat >"$mtime_bin/stat" <<'EOF'
+#!/bin/sh
+if [ "$1" = "-c" ]; then
+    printf '1234567890\n'
+    exit 0
+fi
+exit 1
+EOF
+chmod +x "$mtime_bin/stat"
+if PATH="$mtime_bin:$PATH" file_mtime "$tmp" | grep -qx '1234567890'; then
+    pass "file_mtime uses GNU stat"
+else
+    fail "file_mtime uses GNU stat"
+fi
+if [[ "$(file_mtime "$tmp")" =~ ^[0-9]+$ ]]; then
+    pass "file_mtime falls back to BSD stat"
+else
+    fail "file_mtime falls back to BSD stat"
+fi
+
+expected_tests=34
 if (( passes != expected_tests )); then
     echo "error: expected $expected_tests build-system tests, ran $passes" >&2
     exit 1
