@@ -124,9 +124,9 @@ Phase 4 applied the retention policy:
   failed the factory API check. It is unsupported and was removed with the rest
   of 1.0.x.
 - Removed 61 legacy artifact directories.
-- Switched the package to `3.1.1-2` with `bin/openssl-3.1.1` as `main`.
+- Switched the package to `3.1.2` with `bin/openssl-3.1.2` as `main`.
 
-Final supported set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
-`OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The `w` tag is the 1.1.1 release;
+Final supported set: `openssl-3.1.2`, `openssl-3.1.1`, `openssl-3.1.0`,
+`openssl-3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The `w` tag is the 1.1.1 release;
 the stable branch remains a development artifact. The package version is
-`3.1.1-2`.
+`3.1.2`.

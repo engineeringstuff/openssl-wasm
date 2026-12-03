@@ -7,7 +7,7 @@ workflow.
 
 - [ ] Read `docs/supported-versions.md` and the current Phase 0 decision record.
 - [ ] Confirm the target package version. Preferred: a genuine OpenSSL release
-      version such as `3.1.1`; fallback: a non-prerelease rebuild.
+      version such as `3.1.2`; fallback: a rebuild with a higher patch version.
 - [ ] Confirm the retained artifact set contains no stale `linux-aarch64`
       binaries.
 
@@ -28,7 +28,7 @@ workflow.
 - [ ] Run the full smoke suite against every retained artifact:
 
   ```bash
-  node test/run.js bin/openssl-3.1.1
+  node test/run.js bin/openssl-3.1.2
   ```
 
 - [ ] Run the supported matrix:
@@ -68,9 +68,9 @@ workflow.
   npm run preflight
   ```
 
-  This runs the build-system/smoke tests, ESM test, and the two-build
-  reproducibility gate. The reproducibility gate needs Docker and is intentionally
-  separate from `prepublishOnly`.
+  This runs the build-system/smoke tests, ESM test, two-build reproducibility
+  gate, and strict supply-chain checks. The reproducibility gate needs Docker and
+  is intentionally separate from `prepublishOnly`.
 
 ## 3. Validate packaging
 
@@ -86,7 +86,7 @@ workflow.
 - [ ] Tag the repository before publishing; `prepublishOnly` requires a clean
       tree and `v<package-version>` on `HEAD`.
 - [ ] Create an annotated tag for the next release (`git tag -a v<version>`);
-      recent `v3.1.1-1`/`v3.1.1-2` tags are lightweight.
+      recent prerelease tags are lightweight; tag the stable release with `git tag -a`.
 - [ ] Run `npm publish --dry-run` after tagging to validate the `prepublishOnly`
       guard and package contents.
 - [ ] Do not rely on `prepublishOnly` for reproducibility; that gate is skipped by

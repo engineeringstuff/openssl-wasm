@@ -2,13 +2,15 @@
 
 All notable changes to this project are documented here.
 
-## 3.1.1-2 — 2026-12-03
+## 3.1.2 — 2026-12-03
 
-This section covers the `3.1.1-2` prerelease; `3.1.1-1` was an earlier
-prerelease with a subset of these changes.
+This section covers the stable `3.1.2` package. `3.1.1-1` and `3.1.1-2` were
+earlier prereleases with subsets of these changes.
 
 ### Fixed
 
+- Bundled artifact updated to OpenSSL `3.1.2`; package version is now stable
+  rather than a prerelease.
 - Release guard skips the Docker reproducibility gate by default; run
   `npm run preflight` explicitly before tagging/publishing.
 

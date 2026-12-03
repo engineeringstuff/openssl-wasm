@@ -8,6 +8,7 @@
   const output = document.getElementById("output");
   const result = { ok: false, checks: [], errors: [] };
   const wasm2js = Boolean(window.__OPENSSL_WASM2JS__);
+  const expectedVersion = window.__OPENSSL_VERSION__ || "3.1.2";
 
   function record(name, ok, detail) {
     result.checks.push({ name, ok: Boolean(ok), detail: detail || "" });
@@ -92,7 +93,7 @@
 
   async function runWorker() {
     return new Promise((resolve) => {
-      const worker = new Worker(`/test/browser/worker.js?base=${encodeURIComponent(BASE)}`);
+      const worker = new Worker(`/test/browser/worker.js?base=${encodeURIComponent(BASE)}&version=${encodeURIComponent(expectedVersion)}`);
       const timer = setTimeout(() => {
         worker.terminate();
         resolve({ ok: false, error: "worker timed out" });
@@ -115,7 +116,7 @@
   (async () => {
     try {
       await checkRun("version", ["version", "-a"], (runResult) => {
-        assert(runResult.stdout.includes("3.1.1"), `unexpected version: ${runResult.stdout}`);
+        assert(runResult.stdout.includes(expectedVersion), `unexpected version: ${runResult.stdout}`);
         assert(runResult.stdout.includes("platform: linux-generic32"), `unexpected platform: ${runResult.stdout}`);
         assert(runResult.module.FS.analyzePath("/usr/local/ssl/openssl.cnf").exists, "embedded config missing");
         record("platform", true, "linux-generic32");

@@ -198,7 +198,7 @@ fi
 # Promotion replaces both files together and removes the backup.
 promote_parent="$tmp/promote"
 out_dir="$promote_parent/ref"
-stage_dir="$promote_parent/.stage-ref-1"
+stage_dir="$promote_parent/.stage-ref.1"
 mkdir -p "$out_dir" "$stage_dir"
 printf 'old-js\n' >"$out_dir/openssl.js"
 printf 'old-wasm\n' >"$out_dir/openssl.wasm"
@@ -216,7 +216,7 @@ else
 fi
 
 # A missing/invalid stage must not destroy the current artifact.
-bad_stage="$promote_parent/.stage-ref-missing"
+bad_stage="$promote_parent/.stage-ref.missing"
 if promote_artifact "$bad_stage" "$out_dir" "$promote_parent" "ref" 2>/dev/null; then
     fail "invalid stage is rejected"
 else
@@ -266,10 +266,28 @@ else
     fail "corrupt newest backup is skipped"
 fi
 
+# Recovery ignores backups whose build.json ref does not match the requested ref.
+scope_parent="$tmp/recover-ref-scope"
+scope_out="$scope_parent/ref"
+scope_backup="$scope_parent/.old-ref-777"
+scope_stage="$scope_parent/.stage-ref.real1"
+mkdir -p "$scope_backup" "$scope_stage"
+printf 'other-js\n' >"$scope_backup/openssl.js"
+printf 'other-wasm\n' >"$scope_backup/openssl.wasm"
+write_artifact_metadata "$scope_backup" "other-ref" "other-commit"
+printf 'partial\n' >"$scope_stage/openssl.js"
+recover_artifact "$scope_out" "$scope_parent" "ref" "wasm" "ref"
+if [[ ! -e "$scope_out" && -e "$scope_backup" && ! -e "$scope_stage" ]]; then
+    pass "recovery is ref-scoped and cleans real stage dirs"
+else
+    fail "recovery is ref-scoped and cleans real stage dirs"
+fi
+rm -rf "$scope_parent"
+
 # A failure during the final promotion rename restores the previous artifact.
 rollback_parent="$tmp/rollback"
 rollback_out="$rollback_parent/ref"
-rollback_stage="$rollback_parent/.stage-ref-1"
+rollback_stage="$rollback_parent/.stage-ref.1"
 fake_bin="$tmp/fake-bin"
 mkdir -p "$rollback_out" "$rollback_stage" "$fake_bin"
 printf 'old-js\n' >"$rollback_out/openssl.js"
@@ -307,7 +325,7 @@ fi
 # A checksum failure after the final rename restores the previous artifact.
 checksum_parent="$tmp/checksum-rollback"
 checksum_out="$checksum_parent/ref"
-checksum_stage="$checksum_parent/.stage-ref-1"
+checksum_stage="$checksum_parent/.stage-ref.1"
 checksum_bin="$tmp/checksum-bin"
 mkdir -p "$checksum_out" "$checksum_stage" "$checksum_bin"
 printf 'old-js\n' >"$checksum_out/openssl.js"
@@ -364,7 +382,7 @@ else
     fail "corrupt current artifact is recovered from backup"
 fi
 
-expected_tests="${EXPECTED_TESTS:-26}"
+expected_tests="${EXPECTED_TESTS:-27}"
 if (( passes != expected_tests )); then
     echo "error: expected $expected_tests build-system tests, ran $passes" >&2
     exit 1

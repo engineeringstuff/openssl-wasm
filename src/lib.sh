@@ -340,16 +340,28 @@ verify_artifact() {
     return 0
 }
 
+artifact_ref() {
+    local dir="$1"
+    [[ -f "$dir/build.json" ]] || return 1
+    sed -n 's/.*"ref": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1
+}
+
 recover_artifact() {
     local out_dir="$1"
     local parent_dir="$2"
     local name="$3"
     local variant="${4:-wasm}"
+    local expected_ref="${5:-}"
     local backup
     local restored=0
+    local candidate_ref
 
     if [[ ! -e "$out_dir" ]] || ! verify_artifact "$out_dir" "$variant"; then
         while IFS= read -r backup; do
+            candidate_ref="$(artifact_ref "$backup" 2>/dev/null || true)"
+            if [[ -n "$expected_ref" && "$candidate_ref" != "$expected_ref" ]]; then
+                continue
+            fi
             if verify_artifact "$backup" "$variant"; then
                 echo "warning: restoring $out_dir from $backup" >&2
                 rm -rf "$out_dir"
@@ -360,10 +372,15 @@ recover_artifact() {
         done < <(ls -1dt "$parent_dir"/.old-"$name"-* 2>/dev/null || true)
     fi
 
-    find "$parent_dir" -maxdepth 1 -type d -name ".stage-$name-*" -exec rm -rf {} \; 2>/dev/null || true
+    find "$parent_dir" -maxdepth 1 -type d -name ".stage-$name.*" -exec rm -rf {} \; 2>/dev/null || true
 
     if [[ "$restored" == "1" ]] || verify_artifact "$out_dir" "$variant"; then
-        find "$parent_dir" -maxdepth 1 -type d -name ".old-$name-*" -exec rm -rf {} \; 2>/dev/null || true
+        while IFS= read -r backup; do
+            candidate_ref="$(artifact_ref "$backup" 2>/dev/null || true)"
+            if [[ -z "$expected_ref" || "$candidate_ref" == "$expected_ref" ]]; then
+                rm -rf "$backup"
+            fi
+        done < <(ls -1d "$parent_dir"/.old-"$name"-* 2>/dev/null || true)
     else
         echo "warning: no valid artifact or backup found for $out_dir" >&2
         find "$parent_dir" -maxdepth 1 -type d -name ".old-$name-*" -print >&2 || true

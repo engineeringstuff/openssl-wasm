@@ -31,9 +31,9 @@ build image has missing or unexpected toolchain labels.
 - **Playwright browser binaries are not separately SHA-256-pinned.** Playwright
   is pinned to `1.65.2` with a lockfile; the browser revision is determined by
   that package. Use `npm ci` and the matching `playwright install` revision.
-- **The amd64 image build is not verified.** The x64 emsdk/Node hashes are
-  pinned, but `snapshot.ubuntu.com` returned repeated 5xx responses for amd64
-  package indexes during verification. Arm64 is the verified build host.
+- **amd64 image coverage uses xz snapshot indexes.** The Dockerfile forces
+  `Packages.xz` and retries transient snapshot errors; the amd64 image now
+  builds. Arm64 remains the host used for the release artifacts.
 - **No release-artifact signature bundle is published.** Consumers can verify
   the committed `SHA256SUMS`, `build.json`, `provenance.json`, and git tag, but
   there is no independent signature over those files. Maintainers with a key can
@@ -48,6 +48,8 @@ npm test
 npm run test:esm
 npm run test:browser
 npm run test:reproducibility
+npm run check:supply-chain
+npm run preflight
 ```
 
 Release tags and npm publication remain on-demand and require an authorized

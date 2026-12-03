@@ -99,7 +99,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-recover_artifact "$out_dir" "$parent_dir" "$name" "$variant"
+recover_artifact "$out_dir" "$parent_dir" "$name" "$variant" "$ref"
 cleanup_stale_temp "$parent_dir"
 cleanup_stale_locks "$parent_dir"
 

@@ -81,6 +81,7 @@ cleanup_stale_temp "$output_root"
 failure_file="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-failures.XXXXXX")"
 pids=()
 pid_refs=()
+launched=0
 
 cleanup() {
     local pid

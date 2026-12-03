@@ -9,7 +9,8 @@ Date: 2026-12-02
 
 | Ref | OpenSSL commit | Platform | Config | Smoke | Metadata |
 | --- | --- | --- | --- | --- | --- |
-| `openssl-3.1.1` | `2cf4e90eaaf7402bf038b158dbdacd0a15561fb7` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json` |
+| `openssl-3.1.2` | `17a2c5111864d8e016c5f2d29c40a3746b559e9d` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json`, `sbom.json`, `provenance.json` |
+| `openssl-3.1.1` | `2cf4e90eaaf7402bf038b158dbdacd0a15561fb7` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json`, `sbom.json`, `provenance.json` |
 | `openssl-3.1.0` | `a92271e03a8d0dee507b6f1e7f49512568b2c7ad` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json` |
 | `openssl-3.0.8` | `31157bc0b46e04227b8468d3e6915e4d0332777c` | `linux-generic32` | yes | 15/15 pass | `SHA256SUMS`, `build.json` |
 | `OpenSSL_1_1_1w` | `e04bd3433fd84e1861bf258ea37928d9845e6a86` | `linux-generic32` | yes | 14 pass + 1 skip | `SHA256SUMS`, `build.json` |
@@ -35,32 +36,33 @@ OpenSSL_1_1_1w/
 openssl-3.0.8/
 openssl-3.1.0/
 openssl-3.1.1/
+openssl-3.1.2/
 ```
 
-Total size is roughly 12 MB including metadata.
+Total size is roughly 15 MB including metadata.
 
 ## Package changes
 
-- `package.json` version: `3.1.1-2`
-- `main`: `bin/openssl-3.1.1/openssl.js`
-- npm `files`: the 3.1.1 artifact plus `SHA256SUMS`, `build.json`,
+- `package.json` version: `3.1.2`
+- `main`: `bin/openssl-3.1.2/openssl.js`
+- npm `files`: the 3.1.2 artifact plus `SHA256SUMS`, `build.json`,
   `provenance.json`, `sbom.json`, docs, src, and tests
-- Default smoke-test artifact: `bin/openssl-3.1.1`
-- Default `ci.sh` ref: `openssl-3.1.1`
-- Default matrix: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
+- Default smoke-test artifact: `bin/openssl-3.1.2`
+- Default `ci.sh` ref: `openssl-3.1.2`
+- Default matrix: `openssl-3.1.2`, `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
   `OpenSSL_1_1_1w`, `OpenSSL_1_1_1-stable`
 
 ## Verification
 
-- `npm test`: 26 build-system tests and 15 smoke checks pass.
+- `npm test`: 27 build-system tests and 15 smoke checks pass.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
   and passed the full smoke suite. The default selection contains 84 refs
   (73 tags + 11 branches); the full sweep has not been run.
 - Every retained artifact passes the smoke suite.
-- Example runner loads the 3.1.1 artifact.
+- Example runner loads the 3.1.2 artifact.
 - The packed 3.1.1 package installed in a clean temporary project and passed its
   tests.
-- Reproducibility was re-verified for all five retained refs (`3.1.1`, `3.1.0`,
+- Reproducibility was re-verified for all six retained refs (`3.1.2`, `3.1.1`, `3.1.0`,
   `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`) with the CA-bundle/emsdk-hash-hardened image: two consecutive builds of each produced byte-identical `openssl.js`,
   `openssl.wasm`, `SHA256SUMS`, and `build.json`, and matched the checked-in
   references. See `docs/reproducibility-evidence.json`.

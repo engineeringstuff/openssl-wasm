@@ -1,6 +1,8 @@
 "use strict";
 
-const BASE = new URLSearchParams(self.location.search).get("base");
+const params = new URLSearchParams(self.location.search);
+const BASE = params.get("base");
+const expectedVersion = params.get("version") || "3.1.2";
 if (!BASE) {
   self.postMessage({ ok: false, error: "worker base URL was not provided" });
   throw new Error("worker base URL was not provided");
@@ -18,7 +20,7 @@ importScripts(`${BASE}openssl.js`);
 
   const code = module.callMain(["version"]);
   const text = stdout.join("\n");
-  const versionOk = code === 0 && text.includes("3.1.1");
+  const versionOk = code === 0 && text.includes(expectedVersion);
 
   const digestOut = [];
   const digestErr = [];

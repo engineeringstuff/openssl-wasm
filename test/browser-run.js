@@ -116,10 +116,12 @@ async function launchBrowser() {
   try {
     browser = await launchBrowser();
     const page = await browser.newPage();
-    await page.addInitScript(({ base, wasm2js }) => {
+    await page.addInitScript(({ base, wasm2js, version }) => {
       window.__OPENSSL_BASE__ = base;
       window.__OPENSSL_WASM2JS__ = wasm2js;
-    }, { base: artifactBase, wasm2js: Boolean(process.env.WASM2JS) });
+      window.__OPENSSL_VERSION__ = version;
+    }, { base: artifactBase, wasm2js: Boolean(process.env.WASM2JS), version: packageJson.version });
+
     console.log(`BROWSER: ${process.env.BROWSER || "chromium"}`);
     console.log(`ARTIFACT: ${artifactBase}`);
     const pageErrors = [];

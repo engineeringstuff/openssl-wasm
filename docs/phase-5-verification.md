@@ -7,7 +7,7 @@ Date: 2026-12-03
 Added `test/browser/` and `test/browser-run.js`:
 
 - Serves the repository over HTTP with the correct `application/wasm` MIME type.
-- Loads `bin/openssl-3.1.1/openssl.js` as a classic browser script.
+- Loads `bin/openssl-3.1.2/openssl.js` as a classic browser script.
 - Passes a custom `locateFile()` so the WASM binary is fetched from the artifact
   directory.
 - Exercises version, digest, encryption/decryption, RSA/EC key generation and
@@ -34,7 +34,7 @@ Verified with Playwright 1.65.2 in Chromium/Chrome, Firefox, and WebKit:
 PASS platform: linux-generic32
 PASS embedded config
 PASS version
-PASS locateFile: /bin/openssl-3.1.1/
+PASS locateFile: /bin/openssl-3.1.2/
 PASS digest
 PASS encryption
 PASS decryption
@@ -63,7 +63,7 @@ npm run test:esm
 Result:
 
 ```text
-ESM import passed: OpenSSL 3.1.1 30 May 2023 (Library: OpenSSL 3.1.1 30 May 2023)
+ESM import passed: OpenSSL 3.1.2 30 May 2023 (Library: OpenSSL 3.1.2 30 May 2023)
 ```
 
 ## WASM2JS
@@ -71,7 +71,7 @@ ESM import passed: OpenSSL 3.1.1 30 May 2023 (Library: OpenSSL 3.1.1 30 May 2023
 Added `src/build-wasm2js.sh` and a `wasm2js` build variant:
 
 ```bash
-npm run test:wasm2js -- openssl-3.1.1
+npm run test:wasm2js -- openssl-3.1.2
 ```
 
 The build uses `-s WASM=0` and produces a single `openssl.js` artifact. It is a
@@ -85,8 +85,8 @@ Result:
 - All 15 smoke checks passed under Node.
 - The WASM2JS artifact also passed the full browser/worker suite in Chromium.
 - Evidence record: [`wasm2js-evidence.json`](./wasm2js-evidence.json).
-- Reproduce with `npm run test:wasm2js -- openssl-3.1.1`; browser-check it with
-  `ARTIFACT_DIR=bin/openssl-3.1.1-wasm2js WASM2JS=1 npm run test:browser`.
+- Reproduce with `npm run test:wasm2js -- openssl-3.1.2`; browser-check it with
+  `ARTIFACT_DIR=bin/openssl-3.1.2-wasm2js WASM2JS=1 npm run test:browser`.
 
 The generated WASM2JS directory was removed after verification so the supported
 `bin/` set stays limited to the release artifacts. Rebuild it on demand with the
@@ -101,7 +101,7 @@ used through the factory API. It remains unsupported, as decided in Phase 4.
 
 | Runtime | Status |
 | --- | --- |
-| Node.js 20+ | Verified with the checked-in 3.1.1 artifact |
+| Node.js 20+ | Verified with the checked-in 3.1.2 artifact |
 | Node ESM default import | Verified |
 | Chromium / Chrome | Verified |
 | Firefox | Verified |

@@ -6,7 +6,7 @@ artifact set is summarized at the end of this document.
 
 > **Security support:** “Supported” on this page means built and tested by this
 > project, not upstream security support. The retained releases are historical:
-> OpenSSL 3.1.1 and 3.0.8 are older upstream releases, and the 1.1.1 branch is
+> OpenSSL 3.1.2 and 3.0.8 are older upstream releases, and the 1.1.1 branch is
 > end-of-life. Build a current upstream OpenSSL release if you need current
 > security fixes. No CVE-backport commitment is implied.
 
@@ -18,7 +18,7 @@ Baseline details and methodology are in
 
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
-| Published package (pinned) | `openssl-3.1.1-2` (OpenSSL 3.1.1 artifact) | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| Published package (pinned) | `openssl-3.1.2` (OpenSSL 3.1.2 artifact) | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Pinned 1.1.1 release (EOL upstream) | `OpenSSL_1_1_1w` | `1.1.1w`, 14 pass + 1 skip | Keep |
@@ -28,7 +28,7 @@ Baseline details and methodology are in
 
 ## Versioning decision
 
-The current package version is `3.1.1-2`, and registry `latest` is `3.1.1-2`.
+The current package version is `3.1.2`; registry `latest` remains `3.1.1-2` until publication.
 `openssl-wasm@3.1.0` is deprecated. `3.1.0-1` was an intermediate prerelease.
 
 ## Artifact retention
@@ -130,7 +130,8 @@ were not probeable through the factory API.
 
 | Ref | Result |
 | --- | --- |
-| `openssl-3.1.1` | Rebuilt, metadata recorded, 15/15 smoke checks pass; published package |
+| `openssl-3.1.2` | Rebuilt, metadata recorded, 15/15 smoke checks pass; package artifact |
+| `openssl-3.1.1` | Previous package artifact; 15/15 smoke checks pass |
 | `openssl-3.1.0` | Retained fallback; 15/15 smoke checks pass |
 | `openssl-3.0.8` | Rebuilt, metadata recorded, 15/15 smoke checks pass |
 | `OpenSSL_1_1_1w` | Rebuilt, metadata recorded, 14 pass + 1 skip (`providers` is OpenSSL 3.x only) |
@@ -138,6 +139,6 @@ were not probeable through the factory API.
 | `OpenSSL_1_0_2u` | Build succeeded but output was not modularized; removed and unsupported |
 | Legacy set | 61 directories removed |
 
-Final `bin/` set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
-`OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The directory is roughly 12 MB
+Final `bin/` set: `openssl-3.1.2`, `openssl-3.1.1`, `openssl-3.1.0`,
+`openssl-3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The directory is roughly 12 MB
 including metadata.

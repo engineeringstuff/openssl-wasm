@@ -26,7 +26,7 @@ LABEL org.openssl-wasm.emsdk.version="${EMSDK_VERSION}" \
 # Use a committed CA bundle to bootstrap the pinned snapshot without relying on
 # the live base-image archive. The snapshot packages are still GPG-verified.
 COPY ./docker/cacert.pem /opt/cacert.pem
-RUN printf 'Acquire::https::CaInfo "/opt/cacert.pem";\n' > /etc/apt/apt.conf.d/99snapshot-ca \
+RUN printf 'Acquire::https::CaInfo "/opt/cacert.pem";\nAcquire::CompressionTypes::Order { "xz"; };\nAcquire::Retries "10";\nAcquire::https::Timeout "60";\nAcquire::http::Timeout "60";\n' > /etc/apt/apt.conf.d/99snapshot-ca \
     && printf 'deb https://snapshot.ubuntu.com/ubuntu/%s/ jammy main restricted universe multiverse\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-updates main restricted universe multiverse\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-security main restricted universe multiverse\n' "${UBUNTU_SNAPSHOT}" "${UBUNTU_SNAPSHOT}" "${UBUNTU_SNAPSHOT}" > /etc/apt/sources.list \
     && rm -f /etc/apt/sources.list.d/* \
     && apt-get update \

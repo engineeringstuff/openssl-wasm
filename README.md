@@ -9,25 +9,25 @@ This repository holds the source files and generated WebAssembly (WASM) output
 for OpenSSL compiled to WASM, plus a small build system for producing artifacts
 for OpenSSL tags and branches.
 
-> **Artifact status:** The retained artifacts are `bin/openssl-3.1.1`,
-> `bin/openssl-3.1.0`, `bin/openssl-3.0.8`, `bin/OpenSSL_1_1_1w`, and
-> `bin/OpenSSL_1_1_1-stable`.
+> **Artifact status:** The retained artifacts are `bin/openssl-3.1.2`,
+> `bin/openssl-3.1.1`, `bin/openssl-3.1.0`, `bin/openssl-3.0.8`,
+> `bin/OpenSSL_1_1_1w`, and `bin/OpenSSL_1_1_1-stable`.
 > Legacy artifacts were removed in Phase 4.
 >
 > **Security support:** “Supported” here means built and tested by this project,
-> not upstream-supported. OpenSSL 3.1.1 and 3.0.8 are older releases, and 1.1.1
+> not upstream-supported. OpenSSL 3.1.2 and 3.0.8 are older releases, and 1.1.1
 > is end-of-life. Build a current upstream release for current security fixes.
 > See [`docs/supported-versions.md`](docs/supported-versions.md) for the policy
 > and [`docs/phase-4-artifact-remediation.md`](docs/phase-4-artifact-remediation.md)
 > for the rebuild results.
 >
-> The npm package ships only `bin/openssl-3.1.1`; the other retained artifacts
+> The npm package ships only `bin/openssl-3.1.2`; the other retained artifacts
 > live in the repository.
 
 ## Requirements
 
 - Docker with a running daemon for builds.
-- Node.js for the smoke tests and npm package usage.
+- Node.js 20+ for builds, smoke tests, and npm package usage.
 - A modern browser or Node.js runtime with WebAssembly BigInt support for the
   generated module.
 
@@ -45,12 +45,11 @@ support matrix and artifact retention policy.
 
 ## Versioning
 
-The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.1-2`
-gives you OpenSSL `3.1.1`. `bin/openssl-3.1.0` is retained as a fallback
-artifact. npm normalizes `+build` metadata to the base version on publish, so wrapper-only
-rebuilds use a prerelease suffix (for example `3.1.1-2`) and `publishConfig.tag`
-publishes it as `latest`. Users pinned to `^3.1.1` should install the explicit
-rebuild or update their range. `publishConfig.tag` publishes package releases as `latest`.
+The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.2`
+gives you OpenSSL `3.1.2`. `bin/openssl-3.1.1` and `bin/openssl-3.1.0` are
+retained as fallback artifacts. Stable patch releases such as `3.1.2` are
+preferred because they satisfy `^3.1.1` ranges. Wrapper-only prereleases use a
+suffix such as `3.1.1-2` and are published with `publishConfig.tag`.
 
 ## Install and use
 
@@ -207,7 +206,7 @@ active release branches (`master`, `openssl-<major>.<minor>`, and
 - `TAG_INCLUDE` / `TAG_EXCLUDE` and `BRANCH_INCLUDE` / `BRANCH_EXCLUDE` are
   awk regex filters.
 - `./src/build-matrix.sh` rebuilds and smoke-tests the default supported set:
-  `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
+  `openssl-3.1.2`, `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
   `OpenSSL_1_1_1-stable`. Pass refs to override the set.
 
 Some historical tags may not compile with the pinned toolchain; failed refs are
@@ -219,7 +218,7 @@ There is no hosted CI configuration and no GitHub Actions workflow. Run the same
 checks locally or from any runner on demand:
 
 ```bash
-./src/ci.sh                    # build openssl-3.1.1 and run smoke tests
+./src/ci.sh                    # build openssl-3.1.2 and run smoke tests
 ./src/ci.sh openssl-3.0.8      # build and test a specific ref
 ./src/ci.sh OpenSSL_1_1_1-stable
 SKIP_IMAGE=1 ./src/ci.sh       # reuse an existing openssl-wasm image
@@ -232,11 +231,11 @@ RSA/EC key generation and validation, and self-signed certificate creation and
 subject. It is bounded by `SMOKE_TIMEOUT_MS` (default `120000`).
 
 Set `OPENSSL_EXPECTED_VERSION` to assert a specific version. `src/ci.sh` derives
-it automatically for refs such as `openssl-3.1.1`, `OpenSSL_1_1_1-stable`, and
+it automatically for refs such as `openssl-3.1.2`, `OpenSSL_1_1_1-stable`, and
 `OpenSSL_1_0_2u`.
 
 `npm test` runs the build-system hardening tests and then the smoke suite against
-the checked-in `bin/openssl-3.1.1` artifact. `npm run test:build-system` runs only
+the checked-in `bin/openssl-3.1.2` artifact. `npm run test:build-system` runs only
 the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes
 `src/`, `test/`, and `docs/`, so `npm test`, `test:esm`, and `test:build-system`
 work from an installed package. `test:browser` needs the Playwright dev
@@ -251,12 +250,13 @@ npx playwright install chromium   # or use the installed Chrome channel
 npm run test:browser              # Chromium browser + worker
 npm run test:browser:all          # Chromium, Firefox, and WebKit
 
-./src/build-wasm2js.sh openssl-3.1.1
-node test/run.js bin/openssl-3.1.1-wasm2js
+./src/build-wasm2js.sh openssl-3.1.2
+node test/run.js bin/openssl-3.1.2-wasm2js
 
 npm run test:reproducibility    # two builds, compare artifacts + metadata
 npm run check:supply-chain      # snapshot/CA/SBOM/Playwright/audit checks
 npm run sbom                    # regenerate the CycloneDX document
+npm run preflight               # full pre-release gate
 ```
 
 WASM2JS is a verification-only artifact and is not part of the npm package. See
@@ -301,7 +301,7 @@ container, and writes the WASM output to a mounted volume.
 For a fixed Ubuntu snapshot, emsdk, OpenSSL commit, and `SOURCE_DATE_EPOCH`,
 supported artifacts are expected to be byte-for-byte reproducible. The Phase 3
 verification rebuilt `openssl-3.1.0` twice and matched both artifacts and
-`build.json` hashes. The release artifact `openssl-3.1.1` was also rebuilt twice
+`build.json` hashes. The release artifact `openssl-3.1.2` was also rebuilt twice
 and matched byte-for-byte. See
 [`docs/phase-3-reproducibility.md`](docs/phase-3-reproducibility.md),
 [`docs/phase-4-artifact-remediation.md`](docs/phase-4-artifact-remediation.md),
@@ -393,18 +393,18 @@ hard kill in that window leaves the backup for the next build to recover.
 ## Rebuilding and publishing
 
 The files under `bin/` are build outputs. The retained set is
-`3.1.1`, `3.1.0`, `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`; all
+`3.1.2`, `3.1.1`, `3.1.0`, `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`; all
 were rebuilt with the current pipeline. After changing flags or the toolchain, rebuild and test before
 publishing:
 
 ```bash
-./src/ci.sh openssl-3.1.1
+./src/ci.sh openssl-3.1.2
 npm test
 npm publish --dry-run
 ```
 
 The package uses `publishConfig.tag: "latest"`. The current wrapper version is
-`3.1.1-2`, and registry `latest` is `3.1.1-2`. Run `npm run preflight` before
+`3.1.2`; registry `latest` remains `3.1.1-2` until it is published. Run `npm run preflight` before
 tagging; the `prepublishOnly` guard skips the Docker reproducibility gate by
 default. Follow
 [`docs/release-checklist.md`](docs/release-checklist.md) for the full sequence.
@@ -412,7 +412,7 @@ default. Follow
 ## License
 
 The wrapper code in this repository is MIT licensed. The npm package ships the
-OpenSSL 3.1.1 artifact under the Apache 2.0 license; see `LICENSE-OpenSSL`.
+OpenSSL 3.1.2 artifact under the Apache 2.0 license; see `LICENSE-OpenSSL`.
 The retained OpenSSL 1.1.1 artifact is covered by
 `LICENSE-OpenSSL-1.1.1`. Other retained artifacts remain subject to the license
 of their corresponding upstream OpenSSL release.

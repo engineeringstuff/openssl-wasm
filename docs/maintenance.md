@@ -51,9 +51,8 @@ in the npm package through the `docs/` entry.
 
 ## Architecture coverage
 
-The arm64 build path is verified. The amd64 image path has pinned x64 toolchain
-hashes but was blocked by snapshot.ubuntu.com amd64 index errors during
-verification. Re-run the amd64 image build when the snapshot service is healthy.
+Both arm64 and amd64 image paths are verified. The build forces `Packages.xz`
+and retries transient snapshot.ubuntu.com errors.
 
 ## CVE monitoring
 

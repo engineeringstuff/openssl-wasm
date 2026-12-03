@@ -118,5 +118,29 @@
         "buildJsonSha256": "30e4c49fb1a4bb683e6a5a7c13eea4762e8cb625fcfd8777d55ce751335a0b81"
       }
     ]
+  },
+  "openssl-3.1.2": {
+    "commit": "17a2c5111864d8e016c5f2d29c40a3746b559e9d",
+    "reproducibility": "two consecutive builds matched each other and the checked-in reference",
+    "reproducibilityBuilds": [
+      {
+        "opensslJsSha256": "13d3736a498681f55759ec62a0daac09ec4296eff9907a2de486dfc6fe8e6f57",
+        "opensslWasmSha256": "1ee4313a184af609f01880f7c6087f2f4f3cdfad68939ea1fb7472bd1c3e76c9",
+        "sha256SumsSha256": "0eccfe9873e2c13b4791045b97d148d013e3dbce63c4845c71c7b6ccc86f0749",
+        "buildJsonSha256": "a3c732be6e68da2c82dfc1b007f77d22c0e0dbff2e68eef4b7308f1690087cb7"
+      },
+      {
+        "opensslJsSha256": "13d3736a498681f55759ec62a0daac09ec4296eff9907a2de486dfc6fe8e6f57",
+        "opensslWasmSha256": "1ee4313a184af609f01880f7c6087f2f4f3cdfad68939ea1fb7472bd1c3e76c9",
+        "sha256SumsSha256": "0eccfe9873e2c13b4791045b97d148d013e3dbce63c4845c71c7b6ccc86f0749",
+        "buildJsonSha256": "a3c732be6e68da2c82dfc1b007f77d22c0e0dbff2e68eef4b7308f1690087cb7"
+      }
+    ],
+    "currentHashes": {
+      "opensslJsSha256": "13d3736a498681f55759ec62a0daac09ec4296eff9907a2de486dfc6fe8e6f57",
+      "opensslWasmSha256": "1ee4313a184af609f01880f7c6087f2f4f3cdfad68939ea1fb7472bd1c3e76c9",
+      "sha256SumsSha256": "0eccfe9873e2c13b4791045b97d148d013e3dbce63c4845c71c7b6ccc86f0749",
+      "buildJsonSha256": "a3c732be6e68da2c82dfc1b007f77d22c0e0dbff2e68eef4b7308f1690087cb7"
+    }
   }
 }
