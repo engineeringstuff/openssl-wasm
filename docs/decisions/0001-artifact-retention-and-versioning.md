@@ -54,7 +54,7 @@ gives a clean semver bump and fixes users pinned to `^3.1.0`.
 If `3.1.1` is not feasible:
 
 - Publish a non-prerelease rebuild, or
-- Use a prerelease suffix such as `3.1.1-1` and publish it as `latest`.
+- Use a prerelease suffix such as `3.1.1-2` and publish it as `latest`.
 
 npm normalizes `+build` metadata to the base version, so build metadata cannot
 create a distinct npm release. Prerelease ranges do not satisfy `^3.1.1`; users

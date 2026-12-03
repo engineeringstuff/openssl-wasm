@@ -1,6 +1,6 @@
 {
   "name": "openssl-wasm",
-  "version": "3.1.1-1",
+  "version": "3.1.1-2",
   "description": "WebAssembly (WASM) builds of OpenSSL",
   "main": "bin/openssl-3.1.1/openssl.js",
   "types": "index.d.ts",

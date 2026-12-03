@@ -45,10 +45,10 @@ support matrix and artifact retention policy.
 
 ## Versioning
 
-The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.1-1`
+The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.1-2`
 gives you OpenSSL `3.1.1`. `bin/openssl-3.1.0` is retained as a fallback
 artifact. npm normalizes `+build` metadata to the base version on publish, so wrapper-only
-rebuilds use a prerelease suffix (for example `3.1.1-1`) and `publishConfig.tag`
+rebuilds use a prerelease suffix (for example `3.1.1-2`) and `publishConfig.tag`
 publishes it as `latest`. Users pinned to `^3.1.1` should install the explicit
 rebuild or update their range. `publishConfig.tag` publishes package releases as `latest`.
 
@@ -392,7 +392,7 @@ npm publish --dry-run
 ```
 
 The package uses `publishConfig.tag: "latest"`. The prepared wrapper version is
-`3.1.1-1`; registry `latest` remains `3.1.1` until it is published. Run
+`3.1.1-2`; registry `latest` remains `3.1.1` until it is published. Run
 `npm run preflight` before tagging; the `prepublishOnly` guard skips the Docker
 reproducibility gate by default. Follow
 [`docs/release-checklist.md`](docs/release-checklist.md) for the full sequence.
