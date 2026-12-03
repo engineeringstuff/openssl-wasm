@@ -7,6 +7,22 @@ const packageJson = JSON.parse(fs.readFileSync(path.join(here, "..", "package.js
 const target = path.resolve(
   process.argv[2] || path.join(here, "..", packageJson.main),
 );
+function expectedVersionForRef(ref) {
+  let match = ref.match(/^openssl-([0-9]+\.[0-9]+\.[0-9]+)$/);
+  if (match) return match[1];
+  match = ref.match(/^OpenSSL_([0-9]+)_([0-9]+)_([0-9]+)-stable$/);
+  if (match) return `${match[1]}.${match[2]}.${match[3]}`;
+  match = ref.match(/^OpenSSL_([0-9]+)_([0-9]+)_([0-9]+)([a-z]+)$/);
+  if (match) return `${match[1]}.${match[2]}.${match[3]}${match[4]}`;
+  return "";
+}
+let expected = process.env.OPENSSL_EXPECTED_VERSION || "";
+if (!expected) {
+  const buildJson = path.join(path.dirname(target), "build.json");
+  if (fs.existsSync(buildJson)) {
+    expected = expectedVersionForRef(JSON.parse(fs.readFileSync(buildJson, "utf8")).ref || "");
+  }
+}
 const imported = await import(pathToFileURL(target).href);
 const opensslWASM = imported.default ?? imported;
 const stdout = [];
@@ -18,7 +34,6 @@ const module = await opensslWASM({
 
 const code = module.callMain(["version"]);
 const text = stdout.join("\n").trim();
-const expected = process.env.OPENSSL_EXPECTED_VERSION || "";
 const prefix = `OpenSSL ${expected}`;
 const versionOk = expected
   ? text.startsWith(prefix) && !/[0-9]/.test(text.charAt(prefix.length))

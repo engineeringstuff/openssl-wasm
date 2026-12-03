@@ -51,6 +51,10 @@ earlier prereleases with subsets of these changes.
 - Added an optional GPG release-signing script and documented unsigned
   tags/npm provenance and Playwright browser-hash limitations.
 
+## 3.1.1 — 2026-12-03
+
+- Published the OpenSSL 3.1.1 package. Superseded by 3.1.2.
+
 ## 3.1.1-1 — 2026-12-03
 
 ### Fixed

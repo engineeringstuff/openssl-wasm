@@ -55,6 +55,7 @@
     "bin/openssl-3.1.2/build.json",
     "bin/openssl-3.1.2/provenance.json",
     "bin/openssl-3.1.2/sbom.json",
+    "bin/openssl-3.1.2/*.asc",
     "docs/",
     "index.d.ts",
     "LICENSE",

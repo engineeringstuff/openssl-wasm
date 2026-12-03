@@ -128,7 +128,7 @@ process_start() {
 }
 
 file_mtime() {
-    stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || date +%s
+    stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || date +%s
 }
 
 lock_is_stale() {
@@ -152,7 +152,16 @@ lock_is_stale() {
     fi
 
     pid="$(cat "$pid_file" 2>/dev/null || true)"
-    if [[ -z "$pid" ]] || ! kill -0 "$pid" 2>/dev/null; then
+    if [[ -z "$pid" ]]; then
+        if [[ -f "$created_file" ]]; then
+            age=$(( $(date +%s) - $(cat "$created_file" 2>/dev/null || echo 0) ))
+        else
+            age=$(( $(date +%s) - $(file_mtime "$lock_dir") ))
+        fi
+        (( age > ${LOCK_STALE_SECONDS:-86400} ))
+        return
+    fi
+    if ! kill -0 "$pid" 2>/dev/null; then
         return 0
     fi
 
@@ -212,14 +221,31 @@ cleanup_stale_locks() {
 cleanup_stale_temp() {
     local parent_dir="$1"
     local minutes="${TEMP_MAX_AGE_MINUTES:-1440}"
+    local entry
+    local base
+    local name
+    local lock_dir
 
     [[ "$minutes" =~ ^[0-9]+$ ]] || minutes=1440
     if (( minutes < 60 )); then
         minutes=60
     fi
-    find "$parent_dir" -maxdepth 1 -type d \
-        \( -name '.build-*' -o -name '.stage-*' -o -name '.failed-logs-*' \) \
-        -mmin +"$minutes" -exec rm -rf {} \; 2>/dev/null || true
+
+    while IFS= read -r entry; do
+        base="$(basename "$entry")"
+        case "$base" in
+            .build-*|.stage-*)
+                name="${base%.*}"
+                name="${name#.build-}"
+                name="${name#.stage-}"
+                lock_dir="$parent_dir/.lock-$name"
+                if [[ -d "$lock_dir" ]] && ! lock_is_stale "$lock_dir"; then
+                    continue
+                fi
+                ;;
+        esac
+        rm -rf "$entry"
+    done < <(find "$parent_dir" -maxdepth 1 -type d         \( -name '.build-*' -o -name '.stage-*' -o -name '.failed-logs-*' \)         -mmin +"$minutes" -print 2>/dev/null || true)
 }
 
 write_artifact_sbom() {
@@ -340,6 +366,20 @@ verify_artifact() {
     return 0
 }
 
+resolve_remote_commit() {
+    local ref="$1"
+    local remotes
+
+    remotes="$(git ls-remote https://github.com/openssl/openssl \
+        "refs/tags/$ref" "refs/tags/$ref^{}" "refs/heads/$ref" 2>/dev/null || true)"
+    printf '%s\n' "$remotes" | awk -v tag="refs/tags/$ref" -v peeled="refs/tags/$ref^{}" -v head="refs/heads/$ref" '
+        $2 == tag { direct = $1 }
+        $2 == peeled { tip = $1 }
+        $2 == head { branch = $1 }
+        END { print (tip != "" ? tip : (direct != "" ? direct : branch)) }
+    '
+}
+
 artifact_ref() {
     local dir="$1"
     [[ -f "$dir/build.json" ]] || return 1
@@ -421,6 +461,7 @@ verify_provenance() {
     wasm_sha="$(sed -n 's/.*"opensslWasmSha256": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1)"
 
     [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+    [[ -n "$build_ref" && -n "$build_commit" && "$build_commit" =~ ^[0-9a-f]{40,64}$ ]] || return 1
     [[ "$prov_ref" == "$build_ref" && "$prov_commit" == "$build_commit" && "$prov_variant" == "$build_variant" ]] || return 1
     [[ "$sbom_path" == "sbom.json" && "$sbom_sha" =~ ^[0-9a-f]{64}$ ]] || return 1
 

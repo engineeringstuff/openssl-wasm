@@ -256,7 +256,7 @@ node test/run.js bin/openssl-3.1.2-wasm2js
 npm run test:reproducibility    # two builds, compare artifacts + metadata
 npm run check:supply-chain      # snapshot/CA/SBOM/Playwright/audit checks
 npm run sbom                    # regenerate the CycloneDX document
-npm run preflight               # full pre-release gate
+npm run preflight               # tests/ESM/repro/supply gate
 ```
 
 WASM2JS is a verification-only artifact and is not part of the npm package. See

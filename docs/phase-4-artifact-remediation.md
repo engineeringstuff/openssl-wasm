@@ -54,18 +54,20 @@ Total size is roughly 15 MB including metadata.
 
 ## Verification
 
-- `npm test`: 27 build-system tests and 15 smoke checks pass.
+- `npm test`: 28 build-system tests and 15 smoke checks pass.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
   and passed the full smoke suite. The default selection contains 84 refs
   (73 tags + 11 branches); the full sweep has not been run.
 - Every retained artifact passes the smoke suite.
 - Example runner loads the 3.1.2 artifact.
-- The packed 3.1.1 package installed in a clean temporary project and passed its
+- The packed 3.1.2 package installed in a clean temporary project and passed its
   tests.
-- Reproducibility was re-verified for all six retained refs (`3.1.2`, `3.1.1`, `3.1.0`,
-  `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`) with the CA-bundle/emsdk-hash-hardened image: two consecutive builds of each produced byte-identical `openssl.js`,
-  `openssl.wasm`, `SHA256SUMS`, and `build.json`, and matched the checked-in
-  references. See `docs/reproducibility-evidence.json`.
+- Reproducibility was re-verified for all six retained refs (`3.1.2`, `3.1.1`,
+  `3.1.0`, `3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`) with the
+  CA-bundle/emsdk-hash-hardened image. Artifact bytes and `SHA256SUMS` matched
+  across builds; `build.json` was regenerated with the current generator, so its
+  historical hash is not the comparison key. See
+  `docs/reproducibility-evidence.json`.
 - `3.1.1` artifact hashes: `openssl.js`
   `997632167d414398ee3d6c9052e23a93cb72aacfd72c990310dd3a2267e09a4c`,
   `openssl.wasm`

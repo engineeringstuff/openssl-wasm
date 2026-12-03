@@ -38,5 +38,6 @@ for file in SHA256SUMS build.json provenance.json sbom.json; do
     fi
     gpg --batch --yes --armor --detach-sign --local-user "$key" \
         --output "$dir/$file.asc" "$dir/$file"
-    echo "Signed $dir/$file"
+    gpg --batch --verify "$dir/$file.asc" "$dir/$file" >/dev/null
+    echo "Signed and verified $dir/$file"
 done

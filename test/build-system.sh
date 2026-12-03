@@ -71,6 +71,17 @@ else
 fi
 rm -rf "$fresh_lock"
 
+# An empty pid file is a transient initialization state, not stale.
+empty_pid_lock="$tmp/lock-empty-pid"
+mkdir -p "$empty_pid_lock"
+: >"$empty_pid_lock/pid"
+if acquire_lock "$empty_pid_lock" 2>/dev/null; then
+    fail "empty-pid lock is not treated as stale"
+else
+    pass "empty-pid lock is not treated as stale"
+fi
+rm -rf "$empty_pid_lock"
+
 # A lock owned by a dead PID is stale.
 dead_lock="$tmp/lock-dead"
 mkdir -p "$dead_lock"
@@ -382,7 +393,7 @@ else
     fail "corrupt current artifact is recovered from backup"
 fi
 
-expected_tests="${EXPECTED_TESTS:-27}"
+expected_tests=28
 if (( passes != expected_tests )); then
     echo "error: expected $expected_tests build-system tests, ran $passes" >&2
     exit 1

@@ -116,9 +116,17 @@
   (async () => {
     try {
       await checkRun("version", ["version", "-a"], (runResult) => {
-        assert(runResult.stdout.includes(expectedVersion), `unexpected version: ${runResult.stdout}`);
+        const reported = (runResult.stdout.match(/OpenSSL\s+(\S+)/) || [])[1] || "";
+        assert(
+          reported === expectedVersion
+            || (reported.startsWith(expectedVersion) && /^[a-z]/.test(reported.charAt(expectedVersion.length))),
+          `unexpected version: ${runResult.stdout}`,
+        );
         assert(runResult.stdout.includes("platform: linux-generic32"), `unexpected platform: ${runResult.stdout}`);
-        assert(runResult.module.FS.analyzePath("/usr/local/ssl/openssl.cnf").exists, "embedded config missing");
+        const config = new TextDecoder().decode(
+          runResult.module.FS.readFile("/usr/local/ssl/openssl.cnf"),
+        );
+        assert(config.includes("[ req ]") && config.includes("distinguished_name"), "embedded config is invalid");
         record("platform", true, "linux-generic32");
         record("embedded config", true);
       });

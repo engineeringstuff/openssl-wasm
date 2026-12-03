@@ -16,8 +16,8 @@
 | Docker toolchain metadata | Image labels validated; image ID and SBOM reference recorded in `provenance.json` |
 | Browser tests | Playwright pinned exactly with lockfile |
 
-The image build refuses to proceed if an emsdk archive checksum is wrong or if a
-build image has missing or unexpected toolchain labels.
+The image build fails on an emsdk archive checksum mismatch. `build-tag.sh`
+refuses to proceed if the built image has missing or unexpected toolchain labels.
 
 ## Known limitations
 
@@ -34,11 +34,11 @@ build image has missing or unexpected toolchain labels.
 - **amd64 image coverage uses xz snapshot indexes.** The Dockerfile forces
   `Packages.xz` and retries transient snapshot errors; the amd64 image now
   builds. Arm64 remains the host used for the release artifacts.
-- **No release-artifact signature bundle is published.** Consumers can verify
-  the committed `SHA256SUMS`, `build.json`, `provenance.json`, and git tag, but
-  there is no independent signature over those files. Maintainers with a key can
-  run `RELEASE_SIGNING_KEY=<key> ./src/sign-release.sh <ref>` to create detached
-  GPG signatures.
+- **No release-artifact signature bundle is published yet.** Consumers can verify
+  the committed `SHA256SUMS`, `build.json`, `provenance.json`, `sbom.json`, and
+  git tag. Maintainers with a key can run
+  `RELEASE_SIGNING_KEY=<key> ./src/sign-release.sh <ref>`; signatures are
+  verified, git-trackable, and included in the npm package when present.
 
 ## Verification commands
 

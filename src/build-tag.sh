@@ -51,6 +51,10 @@ if [[ ! "$source_date_epoch" =~ ^[0-9]+$ ]]; then
     echo "error: SOURCE_DATE_EPOCH must be a Unix timestamp" >&2
     exit 2
 fi
+if [[ "$source_date_epoch" != "$expected_source_date_epoch" ]]; then
+    echo "error: effective SOURCE_DATE_EPOCH $source_date_epoch does not match expected $expected_source_date_epoch" >&2
+    exit 2
+fi
 
 if [[ "$emsdk_version" != "$expected_emsdk_version" \
     || "$emsdk_commit" != "$expected_emsdk_commit" \
@@ -180,6 +184,10 @@ if [[ "$variant" == "wasm" ]]; then
 fi
 chmod 0644 "$stage_dir/openssl.js"
 built_commit="${container_commit:-$expected_hash}"
+if [[ -z "$built_commit" ]]; then
+    echo "error: build.commit is missing and no expected hash was provided" >&2
+    exit 1
+fi
 
 write_artifact_metadata "$stage_dir" "$ref" "$built_commit" \
     "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" "$source_date_epoch" "$variant"

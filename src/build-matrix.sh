@@ -36,7 +36,13 @@ for ref in "${refs[@]}"; do
     validate_ref "$ref"
 
     echo "==> matrix: $ref"
-    if ! ./build-tag.sh "$ref"; then
+    expected_hash="${EXPECTED_HASH:-$(resolve_remote_commit "$ref")}"
+    if [[ -z "$expected_hash" ]]; then
+        echo "FAILED resolve: $ref" >&2
+        failures=$((failures + 1))
+        continue
+    fi
+    if ! EXPECTED_HASH="$expected_hash" ./build-tag.sh "$ref"; then
         echo "FAILED build: $ref" >&2
         failures=$((failures + 1))
         continue

@@ -30,7 +30,12 @@ fi
 
 for version in "${versions[@]}"; do
     validate_ref "$version"
-    ./build-tag.sh "$version"
+    expected_hash="${EXPECTED_HASH:-$(resolve_remote_commit "$version")}"
+    if [[ -z "$expected_hash" ]]; then
+        echo "error: unable to resolve $version on origin" >&2
+        exit 1
+    fi
+    EXPECTED_HASH="$expected_hash" ./build-tag.sh "$version"
 
     name="$(output_name "$version")"
     expected_version="${OPENSSL_EXPECTED_VERSION:-$(expected_version_for_ref "$version")}"

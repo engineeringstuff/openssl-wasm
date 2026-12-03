@@ -12,9 +12,22 @@ snapshot="$(node -e 'process.stdout.write(require(process.argv[1]).ubuntuSnapsho
 max_snapshot_days="${MAX_SNAPSHOT_AGE_DAYS:-180}"
 max_ca_days="${MAX_CA_AGE_DAYS:-365}"
 
+if ! verify_artifact "$artifact_dir"; then
+    echo "error: artifact verification failed: $artifact_dir" >&2
+    exit 1
+fi
+if ! verify_provenance "$artifact_dir"; then
+    echo "error: provenance verification failed: $artifact_dir" >&2
+    exit 1
+fi
+
 node - "$snapshot" "$max_snapshot_days" <<'EOF'
 const snapshot = process.argv[2];
 const maxDays = Number(process.argv[3]);
+if (!Number.isFinite(maxDays) || maxDays <= 0) {
+  console.error(`invalid MAX_SNAPSHOT_AGE_DAYS: ${process.argv[3]}`);
+  process.exit(1);
+}
 const match = snapshot.match(/^(\d{4})(\d{2})(\d{2})T/);
 if (!match) {
   console.error(`invalid snapshot timestamp: ${snapshot}`);
@@ -32,6 +45,10 @@ EOF
 if git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     ca_epoch="$(git -C "$repo" log -1 --format=%ct -- src/docker/cacert.pem 2>/dev/null || true)"
     if [[ -n "$ca_epoch" ]]; then
+        if ! [[ "$max_ca_days" =~ ^[0-9]+$ ]]; then
+            echo "error: MAX_CA_AGE_DAYS must be numeric" >&2
+            exit 1
+        fi
         ca_days=$(( ( $(date +%s) - ca_epoch ) / 86400 ))
         if (( ca_days > max_ca_days )); then
             echo "warning: committed CA bundle is ${ca_days} days old (limit ${max_ca_days})" >&2
@@ -42,31 +59,55 @@ if git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     fi
 fi
 
-if [[ ! -f "$repo/docs/sbom/openssl-wasm-$package_version.cdx.json" ]]; then
+sbom_file="$repo/docs/sbom/openssl-wasm-$package_version.cdx.json"
+if [[ ! -f "$sbom_file" ]]; then
     echo "warning: SBOM is missing for the current package version" >&2
     [[ "${STRICT_SUPPLY_CHAIN:-0}" == "1" ]] && exit 1
 else
-    echo "SBOM present"
+    build_json="$artifact_dir/build.json"
+    js_sha="$(sed -n 's/.*"opensslJsSha256": "\([^"]*\)".*/\1/p' "$build_json" | head -1)"
+    wasm_sha="$(sed -n 's/.*"opensslWasmSha256": "\([^"]*\)".*/\1/p' "$build_json" | head -1)"
+    ref="$(sed -n 's/.*"ref": "\([^"]*\)".*/\1/p' "$build_json" | head -1)"
+    commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$build_json" | head -1)"
+    if ! grep -q "$js_sha" "$sbom_file" || ! grep -q "$wasm_sha" "$sbom_file" \
+        || ! grep -q "$commit" "$sbom_file" || ! grep -q "$ref" "$sbom_file"; then
+        echo "error: docs SBOM does not match the current artifact" >&2
+        exit 1
+    fi
+    echo "SBOM present and bound to the artifact"
 fi
 
-node - "$repo/package.json" <<'EOF'
-const p = require(process.argv[2]);
+node - "$repo/package.json" "$repo/package-lock.json" <<'EOF'
+const fs = require("fs");
+const p = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const lock = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+const root = lock.packages && lock.packages[""];
 if (!p.devDependencies || p.devDependencies.playwright !== "1.65.2") {
-  console.error("Playwright is not pinned to 1.65.2");
+  console.error("Playwright is not pinned to 1.65.2 in package.json");
   process.exit(1);
 }
-console.log("Playwright pin: 1.65.2");
+if (!root || !root.devDependencies || root.devDependencies.playwright !== "1.65.2") {
+  console.error("Playwright is not pinned to 1.65.2 in package-lock.json");
+  process.exit(1);
+}
+console.log("Playwright pin: 1.65.2 (package + lock)");
 EOF
 
-if command -v npm >/dev/null 2>&1; then
+if command -v npm >/dev/null 2>&1 && [[ -f "$repo/package-lock.json" ]]; then
     audit_log="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-audit.XXXXXX")"
     if ! npm audit --omit=dev --audit-level=high >"$audit_log" 2>&1; then
-        echo "warning: npm audit reported a high-severity issue" >&2
-        [[ "${STRICT_SUPPLY_CHAIN:-0}" == "1" ]] && exit 1
+        if grep -q 'ENOLOCK' "$audit_log"; then
+            echo "npm audit: skipped (no lockfile in installed package)"
+        else
+            echo "warning: npm audit reported a high-severity issue" >&2
+            [[ "${STRICT_SUPPLY_CHAIN:-0}" == "1" ]] && { rm -f "$audit_log"; exit 1; }
+        fi
     else
         echo "npm audit: no high-severity runtime issues"
     fi
     rm -f "$audit_log"
+else
+    echo "npm audit: skipped (no package-lock.json)"
 fi
 
 echo "Supply-chain freshness checks passed"

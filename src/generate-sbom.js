@@ -12,6 +12,11 @@ const outDir = path.join(root, "docs", "sbom");
 const outFile = path.join(outDir, `openssl-wasm-${packageJson.version}.cdx.json`);
 
 fs.mkdirSync(outDir, { recursive: true });
+for (const file of fs.readdirSync(outDir)) {
+  if (file.startsWith("openssl-wasm-") && file.endsWith(".cdx.json") && file !== path.basename(outFile)) {
+    fs.unlinkSync(path.join(outDir, file));
+  }
+}
 
 const sbom = {
   bomFormat: "CycloneDX",

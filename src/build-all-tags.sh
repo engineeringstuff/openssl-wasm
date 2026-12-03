@@ -107,6 +107,8 @@ build_open() {
     mkdir -p "$out"
 
     if [[ -f "$marker" && "$(cat "$marker")" == "$hash" ]] \
+        && [[ "$(artifact_ref "$out")" == "$ref" ]] \
+        && [[ "$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$out/build.json" | head -n 1)" == "$hash" ]] \
         && verify_artifact "$out" \
         && verify_provenance "$out"; then
         echo "Skipping $ref (already built at $hash)"

@@ -6,8 +6,8 @@ workflow.
 ## 1. Confirm the release decision
 
 - [ ] Read `docs/supported-versions.md` and the current Phase 0 decision record.
-- [ ] Confirm the target package version. Preferred: a genuine OpenSSL release
-      version such as `3.1.2`; fallback: a rebuild with a higher patch version.
+- [ ] Confirm the target package version is higher than the published `latest`.
+      Prefer a genuine stable OpenSSL release such as `3.1.2`.
 - [ ] Confirm the retained artifact set contains no stale `linux-aarch64`
       binaries.
 
@@ -76,6 +76,11 @@ workflow.
 
 - [ ] Confirm `package.json` `version`, `main`, and `files` match the intended
       release artifact.
+- [ ] Regenerate the SBOM and update the support matrix before tagging:
+
+  ```bash
+  npm run sbom
+  ```
 - [ ] Pack the package to a temporary directory.
 - [ ] Install the tarball in a clean temporary project.
 - [ ] Run `npm test` from the installed package.
@@ -117,7 +122,7 @@ workflow.
 ## 6. Follow-up
 
 - [ ] Legacy artifact directories were removed in Phase 4; verify none remain.
-- [ ] Update `docs/supported-versions.md` with the published version.
+- [ ] Update `docs/supported-versions.md` before publishing, then confirm the packaged copy.
 - [ ] Record any version that remains unsupported.
 - [ ] Re-run browser/worker/WASM2JS verification when runtime targets change.
 

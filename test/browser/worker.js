@@ -20,7 +20,8 @@ importScripts(`${BASE}openssl.js`);
 
   const code = module.callMain(["version"]);
   const text = stdout.join("\n");
-  const versionOk = code === 0 && text.includes(expectedVersion);
+  const reported = (text.match(/OpenSSL\s+(\S+)/) || [])[1] || "";
+  const versionOk = code === 0 && (reported === expectedVersion || (reported.startsWith(expectedVersion) && /^[a-z]/.test(reported.charAt(expectedVersion.length))));
 
   const digestOut = [];
   const digestErr = [];
