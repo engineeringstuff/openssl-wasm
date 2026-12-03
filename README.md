@@ -248,7 +248,8 @@ Additional on-demand verification:
 npm run test:esm                  # CommonJS/ESM import interop
 npm ci
 npx playwright install chromium   # or use the installed Chrome channel
-npm run test:browser              # browser + web worker
+npm run test:browser              # Chromium browser + worker
+npm run test:browser:all          # Chromium, Firefox, and WebKit
 
 ./src/build-wasm2js.sh openssl-3.1.1
 node test/run.js bin/openssl-3.1.1-wasm2js
@@ -323,8 +324,13 @@ SHA-256-verified before use.
 | `IMAGE_NAME` | build scripts | Docker image tag; default `openssl-wasm` |
 | `PULL` | `build-image.sh` | `1` passes `--pull` |
 | `NO_CACHE` | `build-image.sh` | `1` passes `--no-cache` |
-| `EMSDK_VERSION` | `build-image.sh` | emsdk version override |
+| `EMSDK_VERSION` | `build-image.sh` | emsdk version override; non-default versions require the hash variables below |
 | `EMSDK_COMMIT` | `build-image.sh` | emsdk commit override; requires `EMSDK_VERSION` |
+| `EMSDK_RELEASE_HASH` | `build-image.sh` | emsdk release hash for non-default versions |
+| `EMSDK_BINARIES_SHA256_ARM64` / `_X64` | `build-image.sh` | wasm-binaries archive hashes |
+| `EMSDK_NODE_SHA256_ARM64` / `_X64` | `build-image.sh` | Node archive hashes |
+| `EXPECTED_EMSDK_VERSION` / `EXPECTED_EMSDK_COMMIT` | `build-tag.sh` | allow a deliberately different image toolchain |
+| `EXPECTED_UBUNTU_SNAPSHOT` / `EXPECTED_SOURCE_DATE_EPOCH` | `build-tag.sh` | expected image labels |
 | `UBUNTU_IMAGE` | `build-image.sh` | base image override |
 | `UBUNTU_SNAPSHOT` | `build-image.sh` | Ubuntu snapshot timestamp override |
 | `SOURCE_DATE_EPOCH` | build scripts | deterministic build date; default `1796083200` |
@@ -338,7 +344,8 @@ SHA-256-verified before use.
 | `SKIP_IMAGE` | `ci.sh`, `build-matrix.sh`, `build-all-tags.sh` | `1` reuses the existing image |
 | `OPENSSL_EXPECTED_VERSION` | `ci.sh`, `build-matrix.sh`, `test/run.js` | expected version assertion |
 | `SMOKE_TIMEOUT_MS` | `test/run.js` | smoke-suite timeout; default `120000` |
-| `TEMP_MAX_AGE_MINUTES` | build scripts | stale temp cleanup age; default `1440` |
+| `OUTPUT_ROOT` | build-tag/build-all | alternate artifact output root |
+| `TEMP_MAX_AGE_MINUTES` | build scripts | stale temp cleanup age; default `1440`; minimum `60` |
 | `LOCK_STALE_SECONDS` | build scripts | stale lock timeout when no PID is available; default `86400` |
 
 ## Output layout
@@ -351,9 +358,14 @@ bin/
     SHA256SUMS       checksums for both artifacts
     build.json       ref/commit, variant/platform/config, toolchain, source date, and hashes
     provenance.json  image ID and SBOM reference
-    build.hash       completion marker used by build-all-tags.sh
-    output-*.txt     build logs
+    sbom.json        artifact-bound CycloneDX SBOM
+    build.hash       build-all completion marker (repository only)
+    output-*.txt     build logs (repository only)
 ```
+
+The npm package ships only the runtime, checksums, build metadata, provenance,
+and SBOM; completion markers and logs stay in the repository. Add `OUTPUT_ROOT`
+to point bulk builds at a different output root.
 
 Temporary build directories and lock directories are hidden and removed
 automatically. Promotion uses a staged directory swap with a backup and recovery;
@@ -391,10 +403,10 @@ npm test
 npm publish --dry-run
 ```
 
-The package uses `publishConfig.tag: "latest"`. The prepared wrapper version is
-`3.1.1-2`; registry `latest` remains `3.1.1` until it is published. Run
-`npm run preflight` before tagging; the `prepublishOnly` guard skips the Docker
-reproducibility gate by default. Follow
+The package uses `publishConfig.tag: "latest"`. The current wrapper version is
+`3.1.1-2`, and registry `latest` is `3.1.1-2`. Run `npm run preflight` before
+tagging; the `prepublishOnly` guard skips the Docker reproducibility gate by
+default. Follow
 [`docs/release-checklist.md`](docs/release-checklist.md) for the full sequence.
 
 ## License

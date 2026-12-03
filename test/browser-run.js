@@ -40,22 +40,34 @@ function serveFile(request, response) {
     return;
   }
 
+  const segments = pathname.split("/");
+  if (segments.includes("..") || segments.includes(".")) {
+    response.writeHead(403);
+    response.end("forbidden");
+    return;
+  }
+
   let file;
+  let allowedDir;
   if (pathname === "/test/browser/glue/openssl.js") {
     file = path.join(artifactDir, "openssl.js");
+    allowedDir = artifactDir;
   } else if (pathname === "/test/browser/") {
     file = path.join(root, "test", "browser", "index.html");
+    allowedDir = path.join(root, "test", "browser");
   } else if (pathname.startsWith("/test/browser/")) {
     file = path.resolve(root, pathname.replace(/^\/+/, ""));
+    allowedDir = path.join(root, "test", "browser");
   } else if (pathname.startsWith(artifactBase)) {
     file = path.resolve(root, pathname.replace(/^\/+/, ""));
+    allowedDir = artifactDir;
   } else {
     response.writeHead(404);
     response.end("not found");
     return;
   }
 
-  if (!file.startsWith(`${root}${path.sep}`)) {
+  if (!file.startsWith(`${allowedDir}${path.sep}`) && file !== allowedDir) {
     response.writeHead(403);
     response.end("forbidden");
     return;

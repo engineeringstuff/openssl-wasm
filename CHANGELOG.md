@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## 3.1.1-2 — 2026-12-03
 
+This section covers the `3.1.1-2` prerelease; `3.1.1-1` was an earlier
+prerelease with a subset of these changes.
+
 ### Fixed
 
 - Release guard skips the Docker reproducibility gate by default; run
@@ -19,8 +22,6 @@ All notable changes to this project are documented here.
 - Added an explicit security-support/EOL disclaimer for retained OpenSSL
   versions.
 - Pinned Playwright to `1.65.2` and added a lockfile.
-- Added a prepublish release guard and documented build-metadata versioning for
-  wrapper-only rebuilds.
 - Known historical issue: the immutable published 3.1.0 tarball says `ISC` in
   package metadata while its `LICENSE` file is MIT. It is deprecated and cannot
   be overwritten.
@@ -31,9 +32,9 @@ All notable changes to this project are documented here.
   the `locateFile` check meaningful.
 - Added platform, embedded-config, and exact-version assertions to the smoke
   suite and tightened the expected-version boundary.
-- Added a reproducible WASM2JS check script.
-- Added a prepublish release guard and shipped artifact metadata/docs in the npm
-  package.
+- Added a WASM2JS build-and-smoke verification script.
+- Added a prepublish release guard, prerelease versioning guidance, and shipped
+  artifact metadata/docs in the npm package.
 - Normalized WASM file modes to `0644`, added `engines`, and clarified
   `builtAt` and metadata semantics.
 - Replaced the live CA bootstrap with a committed CA bundle; all apt packages,
@@ -124,7 +125,7 @@ All notable changes to this project are documented here.
 - Rebuilt and tested `openssl-3.1.1`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
   `OpenSSL_1_1_1-stable`; retained `openssl-3.1.0` as a fallback.
 - Removed 61 legacy directories and all 1.0.x artifacts.
-- `bin/` now contains four retained artifacts with checksums and metadata.
+- `bin/` now contains five retained artifacts with checksums and metadata.
 
 ### Known issues
 

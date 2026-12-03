@@ -67,7 +67,7 @@ Do not introduce Git LFS until the supported set exceeds roughly 20 MB.
 
 ### 5. Runtime and CI targets
 
-- Node.js 18 or newer.
+- Node.js 20 or newer.
 - Current evergreen browsers with WebAssembly BigInt support.
 - Web workers and WASM2JS are verification targets, not current release gates.
 - CI remains on demand. No GitHub Actions workflow will be added.
@@ -116,15 +116,17 @@ See [`../phase-3-reproducibility.md`](../phase-3-reproducibility.md).
 
 Phase 4 applied the retention policy:
 
-- Rebuilt `openssl-3.1.1`, `openssl-3.0.8`, and `OpenSSL_1_1_1-stable` with the
-  hardened pipeline; all pass the 13-check smoke suite.
+- Rebuilt `openssl-3.1.1`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
+  `OpenSSL_1_1_1-stable` with the hardened pipeline; all pass the 15-check smoke
+  suite (1.1.1 skips the OpenSSL-3-only provider check).
 - Retained `openssl-3.1.0` as the fallback artifact.
 - `OpenSSL_1_0_2u` compiled, but the resulting module was not modularized and
   failed the factory API check. It is unsupported and was removed with the rest
   of 1.0.x.
 - Removed 61 legacy artifact directories.
-- Switched the package to `3.1.1` with `bin/openssl-3.1.1` as `main`.
+- Switched the package to `3.1.1-2` with `bin/openssl-3.1.1` as `main`.
 
 Final supported set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
 `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The `w` tag is the 1.1.1 release;
-the stable branch remains a development artifact.
+the stable branch remains a development artifact. The package version is
+`3.1.1-2`.

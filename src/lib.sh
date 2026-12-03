@@ -214,9 +214,33 @@ cleanup_stale_temp() {
     local minutes="${TEMP_MAX_AGE_MINUTES:-1440}"
 
     [[ "$minutes" =~ ^[0-9]+$ ]] || minutes=1440
+    if (( minutes < 60 )); then
+        minutes=60
+    fi
     find "$parent_dir" -maxdepth 1 -type d \
         \( -name '.build-*' -o -name '.stage-*' -o -name '.failed-logs-*' \) \
         -mmin +"$minutes" -exec rm -rf {} \; 2>/dev/null || true
+}
+
+write_artifact_sbom() {
+    local dir="$1"
+    local ref="$2"
+    local commit="${3:-}"
+    local variant="${4:-wasm}"
+    local js_sha="$5"
+    local wasm_sha="${6:-}"
+    local platform="${7:-linux-generic32}"
+    local config="${8:-/usr/local/ssl/openssl.cnf}"
+    local hashes
+
+    if [[ -n "$wasm_sha" ]]; then
+        hashes="{\"alg\": \"SHA-256\", \"content\": \"$js_sha\"}, {\"alg\": \"SHA-256\", \"content\": \"$wasm_sha\"}"
+    else
+        hashes="{\"alg\": \"SHA-256\", \"content\": \"$js_sha\"}"
+    fi
+
+    printf '{\n  "bomFormat": "CycloneDX",\n  "specVersion": "1.5",\n  "version": 1,\n  "metadata": {\n    "component": {\n      "type": "application",\n      "name": "openssl-wasm",\n      "version": "%s"\n    }\n  },\n  "components": [\n    {\n      "type": "library",\n      "name": "openssl",\n      "version": "%s",\n      "hashes": [%s],\n      "properties": [\n        { "name": "openssl:commit", "value": "%s" },\n        { "name": "openssl:variant", "value": "%s" },\n        { "name": "openssl:platform", "value": "%s" },\n        { "name": "openssl:config", "value": "%s" }\n      ]\n    }\n  ]\n}\n' \
+        "$ref" "$ref" "$hashes" "$commit" "$variant" "$platform" "$config" >"$dir/sbom.json"
 }
 
 write_artifact_metadata() {
@@ -259,6 +283,8 @@ write_artifact_metadata() {
     printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "platform": "%s",\n  "config": "%s",\n  "emsdkVersion": "%s",\n  "emsdkCommit": "%s",\n  "ubuntuSnapshot": "%s",\n  "sourceDateEpoch": "%s",\n  "builtAt": "%s",\n  "opensslJsSha256": "%s",\n  "opensslWasmSha256": "%s"\n}\n' \
         "$ref" "$commit" "$variant" "$platform" "$config" "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" \
         "$source_date_epoch" "$built_at" "$js_sha" "$wasm_sha" >"$dir/build.json"
+
+    write_artifact_sbom "$dir" "$ref" "$commit" "$variant" "$js_sha" "$wasm_sha" "$platform" "$config"
 }
 
 verify_artifact() {
@@ -320,44 +346,78 @@ recover_artifact() {
     local name="$3"
     local variant="${4:-wasm}"
     local backup
+    local restored=0
 
     if [[ ! -e "$out_dir" ]] || ! verify_artifact "$out_dir" "$variant"; then
-        backup="$(ls -1dt "$parent_dir"/.old-"$name"-* 2>/dev/null | head -n 1 || true)"
-        if [[ -n "$backup" ]]; then
-            echo "warning: restoring $out_dir from $backup" >&2
-            rm -rf "$out_dir"
-            mv "$backup" "$out_dir"
-        fi
+        while IFS= read -r backup; do
+            if verify_artifact "$backup" "$variant"; then
+                echo "warning: restoring $out_dir from $backup" >&2
+                rm -rf "$out_dir"
+                mv "$backup" "$out_dir"
+                restored=1
+                break
+            fi
+        done < <(ls -1dt "$parent_dir"/.old-"$name"-* 2>/dev/null || true)
     fi
 
-    find "$parent_dir" -maxdepth 1 -type d \
-        \( -name ".stage-$name-*" -o -name ".old-$name-*" \) \
-        -exec rm -rf {} \; 2>/dev/null || true
+    find "$parent_dir" -maxdepth 1 -type d -name ".stage-$name-*" -exec rm -rf {} \; 2>/dev/null || true
+
+    if [[ "$restored" == "1" ]] || verify_artifact "$out_dir" "$variant"; then
+        find "$parent_dir" -maxdepth 1 -type d -name ".old-$name-*" -exec rm -rf {} \; 2>/dev/null || true
+    else
+        echo "warning: no valid artifact or backup found for $out_dir" >&2
+        find "$parent_dir" -maxdepth 1 -type d -name ".old-$name-*" -print >&2 || true
+    fi
 }
 
 verify_provenance() {
     local dir="$1"
-    local root
     local image_id
     local sbom_path
     local sbom_sha
     local actual
+    local build_ref
+    local build_commit
+    local build_variant
+    local js_sha
+    local wasm_sha
+    local prov_ref
+    local prov_commit
+    local prov_variant
+    local sbom_file
 
-    if [[ ! -f "$dir/provenance.json" ]]; then
+    if [[ ! -f "$dir/provenance.json" || ! -f "$dir/build.json" || ! -f "$dir/sbom.json" ]]; then
         return 1
     fi
 
     image_id="$(sed -n 's/.*"imageId": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
     sbom_path="$(sed -n 's/.*"sbom": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
     sbom_sha="$(sed -n 's/.*"sbomSha256": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+    prov_ref="$(sed -n 's/.*"ref": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+    prov_commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+    prov_variant="$(sed -n 's/.*"variant": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+
+    build_ref="$(sed -n 's/.*"ref": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1)"
+    build_commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1)"
+    build_variant="$(sed -n 's/.*"variant": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1)"
+    js_sha="$(sed -n 's/.*"opensslJsSha256": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1)"
+    wasm_sha="$(sed -n 's/.*"opensslWasmSha256": "\([^"]*\)".*/\1/p' "$dir/build.json" | head -n 1)"
 
     [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
-    [[ -n "$sbom_path" && "$sbom_sha" =~ ^[0-9a-f]{64}$ ]] || return 1
+    [[ "$prov_ref" == "$build_ref" && "$prov_commit" == "$build_commit" && "$prov_variant" == "$build_variant" ]] || return 1
+    [[ "$sbom_path" == "sbom.json" && "$sbom_sha" =~ ^[0-9a-f]{64}$ ]] || return 1
 
-    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-    [[ -f "$root/$sbom_path" ]] || return 1
-    actual="$(sha256_file "$root/$sbom_path")" || return 1
-    [[ "$actual" == "$sbom_sha" ]]
+    sbom_file="$dir/$sbom_path"
+    [[ -f "$sbom_file" ]] || return 1
+    actual="$(sha256_file "$sbom_file")" || return 1
+    [[ "$actual" == "$sbom_sha" ]] || return 1
+
+    grep -q "\"$js_sha\"" "$sbom_file" || return 1
+    if [[ -n "$wasm_sha" ]]; then
+        grep -q "\"$wasm_sha\"" "$sbom_file" || return 1
+    fi
+    grep -q "\"$build_ref\"" "$sbom_file" || return 1
+    grep -q "\"$build_commit\"" "$sbom_file" || return 1
 }
 
 promote_artifact() {

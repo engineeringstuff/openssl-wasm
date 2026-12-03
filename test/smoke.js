@@ -35,16 +35,20 @@ try {
 }
 
 let failures = 0;
+let checks = 0;
 
 function pass(name, detail) {
+  checks += 1;
   console.log(detail ? `PASS ${name}: ${detail}` : `PASS ${name}`);
 }
 
 function skip(name, reason) {
+  checks += 1;
   console.log(`SKIP ${name} (${reason})`);
 }
 
 function fail(name, detail) {
+  checks += 1;
   failures += 1;
   console.error(`FAIL ${name}`);
   if (detail) {
@@ -53,6 +57,10 @@ function fail(name, detail) {
 }
 
 function finish() {
+  if (checks !== 15) {
+    failures += 1;
+    console.error(`expected 15 checks, ran ${checks}`);
+  }
   if (failures > 0) {
     console.error(`${failures} smoke test(s) failed for ${moduleDir}`);
     process.exitCode = 1;

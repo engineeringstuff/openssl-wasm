@@ -74,28 +74,31 @@ workflow.
 
 ## 3. Validate packaging
 
-- [ ] Confirm `package.json` `version` is `3.1.1-2`, `main` points at
-      `bin/openssl-3.1.1/openssl.js`, and `files` includes that artifact.
+- [ ] Confirm `package.json` `version`, `main`, and `files` match the intended
+      release artifact.
 - [ ] Pack the package to a temporary directory.
 - [ ] Install the tarball in a clean temporary project.
 - [ ] Run `npm test` from the installed package.
 - [ ] Confirm the tarball contains the intended files and no stale artifacts.
-- [ ] Run `npm publish --dry-run`.
 
 ## 4. Publish
 
 - [ ] Tag the repository before publishing; `prepublishOnly` requires a clean
       tree and `v<package-version>` on `HEAD`.
+- [ ] Create an annotated tag for the next release (`git tag -a v<version>`);
+      recent `v3.1.1-1`/`v3.1.1-2` tags are lightweight.
+- [ ] Run `npm publish --dry-run` after tagging to validate the `prepublishOnly`
+      guard and package contents.
 - [ ] Do not rely on `prepublishOnly` for reproducibility; that gate is skipped by
       default. Run `npm run preflight` first.
 - [ ] Never reuse a published version or tag. Bump the package version for a new
       release.
-- [ ] Note: tags are annotated but unsigned, and npm provenance attestation is
-      not configured. If a signing key is available, create a signed tag
+- [ ] Note: tags are annotated only when created with `-a`/`-s`; npm provenance
+      attestation is not configured. If a signing key is available, create a signed tag
       (`git tag -s`); if an approved OIDC provider exists, publish with
       `npm publish --provenance`. This project does not use GitHub Actions.
 - [ ] Publish with the intended tag. `publishConfig.tag` defaults to `latest`.
-- [ ] Deprecate the broken published version:
+- [ ] If not already done, deprecate the broken published version:
 
   ```bash
   npm deprecate openssl-wasm@3.1.0 "Broken key generation; use the current release"
@@ -113,7 +116,7 @@ workflow.
 
 ## 6. Follow-up
 
-- [ ] Remove the legacy artifact directories approved for deletion in Phase 4.
+- [ ] Legacy artifact directories were removed in Phase 4; verify none remain.
 - [ ] Update `docs/supported-versions.md` with the published version.
 - [ ] Record any version that remains unsupported.
 - [ ] Re-run browser/worker/WASM2JS verification when runtime targets change.

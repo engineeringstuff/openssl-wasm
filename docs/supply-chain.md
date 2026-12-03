@@ -12,7 +12,7 @@
 | emsdk Node runtime | SHA-256 of the linux archive |
 | OpenSSL source | Resolved ref/commit; expected hash support |
 | Build timestamp | `SOURCE_DATE_EPOCH` |
-| Artifact integrity | `SHA256SUMS` + `build.json` + `provenance.json` |
+| Artifact integrity | `SHA256SUMS` + `build.json` + `provenance.json` + `sbom.json` |
 | Docker toolchain metadata | Image labels validated; image ID and SBOM reference recorded in `provenance.json` |
 | Browser tests | Playwright pinned exactly with lockfile |
 
@@ -21,9 +21,9 @@ build image has missing or unexpected toolchain labels.
 
 ## Known limitations
 
-- **Git tags are annotated but unsigned.** A signing key is not configured in
-  this environment. Sign future release tags with `git tag -s` when a signing
-  identity is available.
+- **Git tags are annotated only when created with `-a`/`-s`.** The recent
+  `v3.1.1-1`/`v3.1.1-2` tags are lightweight; use `git tag -a` or `git tag -s`
+  for future releases. A signing key is not configured here.
 - **npm provenance attestation is not configured.** It requires an OIDC-capable
   CI provider, and this project intentionally has no GitHub Actions workflow. Use
   `npm publish --provenance` only from an approved OIDC provider if that policy

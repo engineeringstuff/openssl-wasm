@@ -14,9 +14,10 @@
     "test:wasm": "node test/run.js",
     "test:esm": "node test/esm-run.mjs",
     "test:browser": "node test/browser-run.js",
+    "test:browser:all": "./test/browser-all.sh",
     "test:reproducibility": "./src/check-reproducibility.sh",
     "test:wasm2js": "./src/check-wasm2js.sh",
-    "preflight": "npm test && npm run test:esm && npm run test:reproducibility",
+    "preflight": "npm test && npm run test:esm && npm run test:reproducibility && STRICT_SUPPLY_CHAIN=1 npm run check:supply-chain",
     "sbom": "node src/generate-sbom.js",
     "check:supply-chain": "./src/check-supply-chain.sh",
     "list:refs": "LIST_ONLY=1 ./src/build-all-tags.sh",
@@ -38,7 +39,7 @@
   "author": "Matt Johnson",
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "bugs": {
     "url": "https://github.com/engineeringstuff/openssl-wasm/issues"
@@ -53,6 +54,7 @@
     "bin/openssl-3.1.1/SHA256SUMS",
     "bin/openssl-3.1.1/build.json",
     "bin/openssl-3.1.1/provenance.json",
+    "bin/openssl-3.1.1/sbom.json",
     "docs/",
     "index.d.ts",
     "LICENSE",

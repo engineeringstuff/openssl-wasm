@@ -10,3 +10,4 @@ bin/**/.old-*
 bin/*-wasm2js/
 bin/.repro-*
 bin/.e2e-*
+bin/**/*.asc

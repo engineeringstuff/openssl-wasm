@@ -1,0 +1,26 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "openssl-wasm",
+      "version": "openssl-3.0.8"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "openssl",
+      "version": "openssl-3.0.8",
+      "hashes": [{"alg": "SHA-256", "content": "bc1dd41cc8902080723045e50f5cc6c4c4e0623c71fb23b25918b8d625296d00"}, {"alg": "SHA-256", "content": "f6176bad0e9c93f29255ae26aeba2a278efff23a54f180d3760bbf40cddc8bcb"}],
+      "properties": [
+        { "name": "openssl:commit", "value": "31157bc0b46e04227b8468d3e6915e4d0332777c" },
+        { "name": "openssl:variant", "value": "wasm" },
+        { "name": "openssl:platform", "value": "linux-generic32" },
+        { "name": "openssl:config", "value": "/usr/local/ssl/openssl.cnf" }
+      ]
+    }
+  ]
+}

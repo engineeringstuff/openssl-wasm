@@ -9,7 +9,7 @@ bash "$repo/test/build-system.sh"
 require_docker
 versions=("$@")
 if (( ${#versions[@]} == 0 )); then
-    package_version="$(node -p 'require("./package.json").version')"
+    package_version="$(node -p 'require(process.argv[1]).version' "$repo/package.json")"
     package_version="${package_version%%+*}"
     package_version="${package_version%%-*}"
     versions=("openssl-$package_version")

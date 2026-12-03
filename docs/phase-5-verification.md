@@ -49,7 +49,7 @@ PASS web worker: OpenSSL 3.1.1; digest ok
 All browser tests passed
 ```
 
-Run a specific engine with `BROWSER=chromium|firefox|webkit npm run test:browser`.
+Run all engines with `npm run test:browser:all`, or a specific engine with `BROWSER=chromium|firefox|webkit npm run test:browser`.
 The Safari application has a separate manual checklist in `test/browser/safari.md`.
 
 ## Node ESM interop
@@ -101,7 +101,7 @@ used through the factory API. It remains unsupported, as decided in Phase 4.
 
 | Runtime | Status |
 | --- | --- |
-| Node.js 18+ | Verified with the checked-in 3.1.1 artifact |
+| Node.js 20+ | Verified with the checked-in 3.1.1 artifact |
 | Node ESM default import | Verified |
 | Chromium / Chrome | Verified |
 | Firefox | Verified |

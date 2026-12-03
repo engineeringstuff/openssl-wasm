@@ -236,7 +236,10 @@
       const workerResult = await runWorker();
       record("web worker", workerResult.ok, workerResult.error || workerResult.detail || "");
 
-      result.ok = result.checks.every((check) => check.ok);
+      result.ok = result.checks.length === 15 && result.checks.every((check) => check.ok);
+      if (result.checks.length !== 15) {
+        result.errors.push(`expected 15 checks, ran ${result.checks.length}`);
+      }
     } catch (error) {
       result.errors.push(error instanceof Error ? error.message : String(error));
     } finally {

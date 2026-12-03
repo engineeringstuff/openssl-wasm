@@ -5,6 +5,12 @@ cd "$(dirname "$0")"
 source ./lib.sh
 require_docker
 
+repo_dir="$(cd .. && pwd)"
+if ! command -v node >/dev/null 2>&1; then
+    echo "error: node is required for pre-promotion smoke verification" >&2
+    exit 1
+fi
+
 ref="${1:-}"
 validate_ref "$ref"
 
@@ -41,6 +47,10 @@ expected_source_date_epoch="${EXPECTED_SOURCE_DATE_EPOCH:-1796083200}"
 image_source_date_epoch="$(image_label "$image" org.openssl-wasm.source-date-epoch)"
 source_date_epoch="${SOURCE_DATE_EPOCH:-$image_source_date_epoch}"
 source_date_epoch="${source_date_epoch:-$expected_source_date_epoch}"
+if [[ ! "$source_date_epoch" =~ ^[0-9]+$ ]]; then
+    echo "error: SOURCE_DATE_EPOCH must be a Unix timestamp" >&2
+    exit 2
+fi
 
 if [[ "$emsdk_version" != "$expected_emsdk_version" \
     || "$emsdk_commit" != "$expected_emsdk_commit" \
@@ -174,18 +184,19 @@ built_commit="${container_commit:-$expected_hash}"
 write_artifact_metadata "$stage_dir" "$ref" "$built_commit" \
     "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" "$source_date_epoch" "$variant"
 
-repo_dir="$(cd .. && pwd)"
-package_version="$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' "$repo_dir/package.json" | head -n 1)"
-sbom_ref="docs/sbom/openssl-wasm-${package_version:-unknown}.cdx.json"
-sbom_sha=""
-if [[ -f "$repo_dir/$sbom_ref" ]]; then
-    sbom_sha="$(sha256_file "$repo_dir/$sbom_ref")"
-fi
+sbom_ref="sbom.json"
+sbom_sha="$(sha256_file "$stage_dir/$sbom_ref")"
 image_id="$(docker image inspect "$image" --format '{{.Id}}')"
 printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "image": "%s",\n  "imageId": "%s",\n  "sbom": "%s",\n  "sbomSha256": "%s"\n}\n' \
     "$ref" "$built_commit" "$variant" "$image" "$image_id" "$sbom_ref" "$sbom_sha" >"$stage_dir/provenance.json"
 if ! verify_provenance "$stage_dir"; then
     echo "error: staged provenance verification failed" >&2
+    exit 1
+fi
+
+expected_version="$(expected_version_for_ref "$ref")"
+if ! OPENSSL_EXPECTED_VERSION="$expected_version" node "$repo_dir/test/run.js" "$stage_dir"; then
+    echo "error: pre-promotion smoke verification failed for $ref" >&2
     exit 1
 fi
 

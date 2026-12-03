@@ -42,7 +42,7 @@ in the npm package through the `docs/` entry.
 
 ## Release identity
 
-- Tags are annotated, not signed, unless a maintainer supplies a signing key.
+- Tags are annotated only when created with `-a`; recent release tags are lightweight. Use `git tag -a` for new releases and `git tag -s` when a signing key is supplied.
 - npm provenance is not generated because no OIDC-capable CI provider is in use.
 - Detached artifact signatures can be created with
   `RELEASE_SIGNING_KEY=<key> ./src/sign-release.sh <ref>`.

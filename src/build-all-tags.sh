@@ -164,8 +164,13 @@ reap_one() {
     local ref="${pid_refs[0]}"
 
     record_failure "$pid" "$ref"
-    pids=("${pids[@]:1}")
-    pid_refs=("${pid_refs[@]:1}")
+    if (( ${#pids[@]} > 1 )); then
+        pids=("${pids[@]:1}")
+        pid_refs=("${pid_refs[@]:1}")
+    else
+        pids=()
+        pid_refs=()
+    fi
 }
 
 run_refs() {
@@ -176,6 +181,7 @@ run_refs() {
     while IFS=$'\t' read -r hash ref; do
         [[ -n "$ref" ]] || continue
         launch "$hash" "$ref"
+        launched=$((launched + 1))
     done <<<"$refs"
 }
 
@@ -191,6 +197,11 @@ done
 if [[ -s "$failure_file" ]]; then
     echo "Builds failed for:" >&2
     cat "$failure_file" >&2
+    exit 1
+fi
+
+if (( launched == 0 )); then
+    echo "error: no refs matched the filters; nothing was built" >&2
     exit 1
 fi
 

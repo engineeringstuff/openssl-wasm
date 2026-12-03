@@ -18,7 +18,7 @@ Baseline details and methodology are in
 
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
-| Prepared package (pinned) | `openssl-3.1.1-2` (OpenSSL 3.1.1 artifact) | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| Published package (pinned) | `openssl-3.1.1-2` (OpenSSL 3.1.1 artifact) | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Pinned 1.1.1 release (EOL upstream) | `OpenSSL_1_1_1w` | `1.1.1w`, 14 pass + 1 skip | Keep |
@@ -28,13 +28,12 @@ Baseline details and methodology are in
 
 ## Versioning decision
 
-The prepared package version is `3.1.1-2`; registry `latest` remains `3.1.1` until it is published. Deprecate `openssl-wasm@3.1.0` when
-the fixed package is published. `3.1.0-1` was an intermediate prerelease and is
-not the final release.
+The current package version is `3.1.1-2`, and registry `latest` is `3.1.1-2`.
+`openssl-wasm@3.1.0` is deprecated. `3.1.0-1` was an intermediate prerelease.
 
 ## Artifact retention
 
-- Keep the four retained artifacts in git.
+- Keep the five retained artifacts in git.
 - The 61 superseded/legacy directories have been removed.
 - Do not introduce Git LFS at this stage. Revisit if the retained artifact set
   grows beyond roughly 20 MB.
@@ -43,7 +42,7 @@ not the final release.
 
 ## Runtime and CI targets
 
-- Node.js 18 or newer for the smoke suite and package usage.
+- Node.js 20 or newer for the smoke suite and package usage.
 - Chromium/Chrome, Firefox, and WebKit (Playwright) with WebAssembly BigInt
   support are verified. The Safari application has a manual checklist but is not automated.
 - Web workers and WASM2JS are verified on demand but are not release gates.

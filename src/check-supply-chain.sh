@@ -6,9 +6,8 @@ source ./lib.sh
 
 repo="$(cd .. && pwd)"
 package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo/package.json")"
-base_version="${package_version%%+*}"
-base_version="${base_version%%-*}"
-artifact_dir="$repo/bin/openssl-$base_version"
+package_main="$(node -e 'process.stdout.write(require(process.argv[1]).main)' "$repo/package.json")"
+artifact_dir="$(cd "$repo" && cd "$(dirname "$package_main")" && pwd)"
 snapshot="$(node -e 'process.stdout.write(require(process.argv[1]).ubuntuSnapshot)' "$artifact_dir/build.json")"
 max_snapshot_days="${MAX_SNAPSHOT_AGE_DAYS:-180}"
 max_ca_days="${MAX_CA_AGE_DAYS:-365}"
@@ -60,12 +59,14 @@ console.log("Playwright pin: 1.65.2");
 EOF
 
 if command -v npm >/dev/null 2>&1; then
-    if ! npm audit --omit=dev --audit-level=high >/tmp/openssl-wasm-audit.log 2>&1; then
+    audit_log="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-audit.XXXXXX")"
+    if ! npm audit --omit=dev --audit-level=high >"$audit_log" 2>&1; then
         echo "warning: npm audit reported a high-severity issue" >&2
         [[ "${STRICT_SUPPLY_CHAIN:-0}" == "1" ]] && exit 1
     else
         echo "npm audit: no high-severity runtime issues"
     fi
+    rm -f "$audit_log"
 fi
 
 echo "Supply-chain freshness checks passed"

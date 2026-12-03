@@ -19,6 +19,15 @@ fi
 
 # Keep the emsdk version and commit in sync. A version alone is resolved to
 # its tag commit; a commit alone is refused because it has no version marker.
+if [[ -n "${EMSDK_VERSION:-}" && "$EMSDK_VERSION" != "3.1.74" ]]; then
+    for required in EMSDK_RELEASE_HASH EMSDK_BINARIES_SHA256_ARM64 EMSDK_BINARIES_SHA256_X64 EMSDK_NODE_SHA256_ARM64 EMSDK_NODE_SHA256_X64; do
+        if [[ -z "${!required:-}" ]]; then
+            echo "error: overriding EMSDK_VERSION requires $required" >&2
+            exit 2
+        fi
+    done
+fi
+
 if [[ -n "${EMSDK_VERSION:-}" && -z "${EMSDK_COMMIT:-}" ]]; then
     EMSDK_COMMIT="$(git ls-remote https://github.com/emscripten-core/emsdk "refs/tags/${EMSDK_VERSION}" "refs/tags/${EMSDK_VERSION}^{}" | awk 'END { if (NF) print $1 }')"
     if [[ -z "$EMSDK_COMMIT" ]]; then

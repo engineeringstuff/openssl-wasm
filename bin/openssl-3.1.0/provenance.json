@@ -4,6 +4,6 @@
   "variant": "wasm",
   "image": "openssl-wasm",
   "imageId": "sha256:70f27cbac17da365274d196c03974e5507372684b86c40a5d4de54b88a2d49fa",
-  "sbom": "docs/sbom/openssl-wasm-3.1.1.cdx.json",
-  "sbomSha256": "543116794d7ca1078d4fdff51b4ae97c6fcc1fcd6fb9c5f55cefe362ed1aaf07"
+  "sbom": "sbom.json",
+  "sbomSha256": "1d891b76c9cc69cb725b453cd543c48dffdf5e7fb73ec35ef55ce30f681aad9d"
 }

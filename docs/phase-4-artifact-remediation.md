@@ -31,26 +31,28 @@ embedded config path, and artifact hashes. `provenance.json` records the Docker 
 
 ```text
 OpenSSL_1_1_1-stable/
+OpenSSL_1_1_1w/
 openssl-3.0.8/
 openssl-3.1.0/
 openssl-3.1.1/
 ```
 
-Total size is roughly 10 MB including metadata.
+Total size is roughly 12 MB including metadata.
 
 ## Package changes
 
-- `package.json` version: `3.1.1`
+- `package.json` version: `3.1.1-2`
 - `main`: `bin/openssl-3.1.1/openssl.js`
-- npm `files`: `bin/openssl-3.1.1/openssl.js` and `.wasm`
+- npm `files`: the 3.1.1 artifact plus `SHA256SUMS`, `build.json`,
+  `provenance.json`, `sbom.json`, docs, src, and tests
 - Default smoke-test artifact: `bin/openssl-3.1.1`
 - Default `ci.sh` ref: `openssl-3.1.1`
 - Default matrix: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`,
-  `OpenSSL_1_1_1-stable`
+  `OpenSSL_1_1_1w`, `OpenSSL_1_1_1-stable`
 
 ## Verification
 
-- `npm test`: 25 build-system tests and 15 smoke checks pass.
+- `npm test`: 26 build-system tests and 15 smoke checks pass.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
   and passed the full smoke suite. The default selection contains 84 refs
   (73 tags + 11 branches); the full sweep has not been run.

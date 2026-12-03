@@ -8,9 +8,8 @@ source ./lib.sh
 
 package_json="$(cd .. && pwd)/package.json"
 version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$package_json")"
-base_version="${version%%+*}"
-base_version="${base_version%%-*}"
-name="openssl-$base_version"
+package_main="$(node -e 'process.stdout.write(require(process.argv[1]).main)' "$package_json")"
+name="$(basename "$(dirname "$package_main")")"
 
 if [[ -n "$(git status --porcelain)" ]]; then
     echo "error: working tree is not clean; commit before publishing" >&2
@@ -22,18 +21,32 @@ if ! git tag --points-at HEAD | grep -qx "v$version"; then
     exit 1
 fi
 
-verify_artifact "../bin/$name"
+if ! verify_artifact "../bin/$name"; then
+    echo "error: artifact verification failed for $name" >&2
+    exit 1
+fi
 if ! verify_provenance "../bin/$name"; then
     echo "error: provenance verification failed for $name" >&2
     exit 1
 fi
 
+build_ref="$(sed -n 's/.*"ref": "\([^"]*\)".*/\1/p' "../bin/$name/build.json" | head -n 1)"
+if [[ "$build_ref" != "$name" ]]; then
+    echo "error: build.json ref $build_ref does not match package artifact $name" >&2
+    exit 1
+fi
+expected_version="$(expected_version_for_ref "$name")"
+if [[ -z "$expected_version" ]]; then
+    echo "error: no expected OpenSSL version for $name" >&2
+    exit 1
+fi
+
 repo_dir="$(cd .. && pwd)"
 echo "==> release guard tests"
-(cd "$repo_dir" && npm test)
+(cd "$repo_dir" && OPENSSL_EXPECTED_VERSION="$expected_version" npm test)
 
 echo "==> release guard ESM: $name"
-node "$(cd .. && pwd)/test/esm-run.mjs" "../bin/$name/openssl.js"
+OPENSSL_EXPECTED_VERSION="$expected_version" node "$(cd .. && pwd)/test/esm-run.mjs" "../bin/$name/openssl.js"
 
 if [[ "${RELEASE_GUARD_REPRO:-0}" == "1" ]]; then
     echo "==> release guard reproducibility: $name"
@@ -51,6 +64,6 @@ cd "$guard_tmp/install"
 npm init -y >/dev/null 2>&1
 npm install "$guard_tmp/openssl-wasm-$version.tgz" >/dev/null 2>&1
 cd node_modules/openssl-wasm
-npm test
+OPENSSL_EXPECTED_VERSION="$expected_version" npm test
 
 echo "Release guard passed for $version"

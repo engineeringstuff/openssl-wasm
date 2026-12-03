@@ -114,7 +114,7 @@ mkdir -p "$gc_dir/.build-old" "$gc_dir/.stage-old" "$gc_dir/.failed-logs-old" \
 touch -t 202001010000 \
     "$gc_dir/.build-old" "$gc_dir/.stage-old" \
     "$gc_dir/.failed-logs-old" "$gc_dir/.old-backup"
-TEMP_MAX_AGE_MINUTES=1 cleanup_stale_temp "$gc_dir"
+TEMP_MAX_AGE_MINUTES=60 cleanup_stale_temp "$gc_dir"
 if [[ ! -e "$gc_dir/.build-old" \
     && ! -e "$gc_dir/.stage-old" \
     && ! -e "$gc_dir/.failed-logs-old" \
@@ -245,6 +245,27 @@ else
     fail "crash recovery restores a missing artifact"
 fi
 
+# A corrupt newest backup must not replace a valid older backup.
+recover2_parent="$tmp/recover-corrupt-newest"
+recover2_out="$recover2_parent/ref"
+recover2_new="$recover2_parent/.old-ref-999"
+recover2_old="$recover2_parent/.old-ref-111"
+mkdir -p "$recover2_new" "$recover2_old"
+printf 'corrupt-js\n' >"$recover2_new/openssl.js"
+printf 'corrupt-wasm\n' >"$recover2_new/openssl.wasm"
+write_artifact_metadata "$recover2_new" "corrupt-ref" "corrupt-commit"
+printf 'valid-js\n' >"$recover2_old/openssl.js"
+printf 'valid-wasm\n' >"$recover2_old/openssl.wasm"
+write_artifact_metadata "$recover2_old" "valid-ref" "valid-commit"
+printf 'corrupt\n' >"$recover2_new/openssl.wasm"
+recover_artifact "$recover2_out" "$recover2_parent" "ref"
+if [[ "$(cat "$recover2_out/openssl.js")" == "valid-js" \
+    && "$(cat "$recover2_out/openssl.wasm")" == "valid-wasm" ]]; then
+    pass "corrupt newest backup is skipped"
+else
+    fail "corrupt newest backup is skipped"
+fi
+
 # A failure during the final promotion rename restores the previous artifact.
 rollback_parent="$tmp/rollback"
 rollback_out="$rollback_parent/ref"
@@ -257,6 +278,7 @@ write_artifact_metadata "$rollback_out" "old-ref" "old-commit"
 printf 'new-js\n' >"$rollback_stage/openssl.js"
 printf 'new-wasm\n' >"$rollback_stage/openssl.wasm"
 write_artifact_metadata "$rollback_stage" "new-ref" "new-commit"
+real_mv="$(command -v mv)"
 cat >"$fake_bin/mv" <<'EOF'
 #!/bin/sh
 count_file="${MV_COUNT_FILE:?}"
@@ -266,10 +288,10 @@ printf '%s\n' "$count" >"$count_file"
 if [ "$count" = "2" ]; then
     exit 1
 fi
-exec /bin/mv "$@"
+exec "${REAL_MV:?}" "$@"
 EOF
 chmod +x "$fake_bin/mv"
-if PATH="$fake_bin:$PATH" MV_COUNT_FILE="$tmp/mv-count" \
+if PATH="$fake_bin:$PATH" REAL_MV="$real_mv" MV_COUNT_FILE="$tmp/mv-count" \
     promote_artifact "$rollback_stage" "$rollback_out" "$rollback_parent" "ref"; then
     fail "failed promotion rolls back"
 else
@@ -294,13 +316,14 @@ write_artifact_metadata "$checksum_out" "old-ref" "old-commit"
 printf 'new-js\n' >"$checksum_stage/openssl.js"
 printf 'new-wasm\n' >"$checksum_stage/openssl.wasm"
 write_artifact_metadata "$checksum_stage" "new-ref" "new-commit"
+real_mv="$(command -v mv)"
 cat >"$checksum_bin/mv" <<'EOF'
 #!/bin/sh
 count_file="${MV_COUNT_FILE:?}"
 count="$(cat "$count_file" 2>/dev/null || echo 0)"
 count=$((count + 1))
 printf '%s\n' "$count" >"$count_file"
-/bin/mv "$@"
+"${REAL_MV:?}" "$@"
 rc=$?
 if [ "$count" = "2" ] && [ -d "$2" ]; then
     printf 'corrupt\n' >"$2/openssl.wasm"
@@ -308,7 +331,7 @@ fi
 exit "$rc"
 EOF
 chmod +x "$checksum_bin/mv"
-if PATH="$checksum_bin:$PATH" MV_COUNT_FILE="$tmp/checksum-mv-count" \
+if PATH="$checksum_bin:$PATH" REAL_MV="$real_mv" MV_COUNT_FILE="$tmp/checksum-mv-count" \
     promote_artifact "$checksum_stage" "$checksum_out" "$checksum_parent" "ref"; then
     fail "post-promotion checksum failure rolls back"
 else
@@ -339,6 +362,12 @@ if [[ "$(cat "$corrupt_out/openssl.js")" == "good-js" \
     pass "corrupt current artifact is recovered from backup"
 else
     fail "corrupt current artifact is recovered from backup"
+fi
+
+expected_tests="${EXPECTED_TESTS:-26}"
+if (( passes != expected_tests )); then
+    echo "error: expected $expected_tests build-system tests, ran $passes" >&2
+    exit 1
 fi
 
 if (( failures > 0 )); then

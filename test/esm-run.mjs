@@ -18,7 +18,12 @@ const module = await opensslWASM({
 
 const code = module.callMain(["version"]);
 const text = stdout.join("\n").trim();
-if (code !== 0 || !/OpenSSL\s+\d+\.\d+\.\d+/.test(text)) {
+const expected = process.env.OPENSSL_EXPECTED_VERSION || "";
+const prefix = `OpenSSL ${expected}`;
+const versionOk = expected
+  ? text.startsWith(prefix) && !/[0-9]/.test(text.charAt(prefix.length))
+  : /OpenSSL\s+\d+\.\d+\.\d+/.test(text);
+if (code !== 0 || !versionOk) {
   console.error(`ESM import failed: exit ${code}${text ? `: ${text}` : ""}${stderr.join("\n")}`);
   process.exit(1);
 }
