@@ -16,6 +16,7 @@
     "test:browser": "node test/browser-run.js",
     "test:reproducibility": "./src/check-reproducibility.sh",
     "test:wasm2js": "./src/check-wasm2js.sh",
+    "preflight": "npm test && npm run test:esm && npm run test:reproducibility",
     "sbom": "node src/generate-sbom.js",
     "check:supply-chain": "./src/check-supply-chain.sh",
     "list:refs": "LIST_ONLY=1 ./src/build-all-tags.sh",

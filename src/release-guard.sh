@@ -35,9 +35,11 @@ echo "==> release guard tests"
 echo "==> release guard ESM: $name"
 node "$(cd .. && pwd)/test/esm-run.mjs" "../bin/$name/openssl.js"
 
-if [[ "${RELEASE_GUARD_REPRO:-1}" == "1" ]]; then
+if [[ "${RELEASE_GUARD_REPRO:-0}" == "1" ]]; then
     echo "==> release guard reproducibility: $name"
     ./check-reproducibility.sh "$name"
+else
+    echo "==> reproducibility gate skipped (run 'npm run preflight' before release)"
 fi
 
 echo "==> release guard package install"

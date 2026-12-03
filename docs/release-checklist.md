@@ -62,11 +62,15 @@ workflow.
   npm run test:wasm2js -- openssl-3.1.1
   ```
 
-- [ ] Run the two-build reproducibility gate:
+- [ ] Run the full pre-release gate before tagging or publishing:
 
   ```bash
-  ./src/check-reproducibility.sh openssl-3.1.1
+  npm run preflight
   ```
+
+  This runs the build-system/smoke tests, ESM test, and the two-build
+  reproducibility gate. The reproducibility gate needs Docker and is intentionally
+  separate from `prepublishOnly`.
 
 ## 3. Validate packaging
 
@@ -82,6 +86,8 @@ workflow.
 
 - [ ] Tag the repository before publishing; `prepublishOnly` requires a clean
       tree and `v<package-version>` on `HEAD`.
+- [ ] Do not rely on `prepublishOnly` for reproducibility; that gate is skipped by
+      default. Run `npm run preflight` first.
 - [ ] Never reuse a published version or tag. Bump the package version for a new
       release.
 - [ ] Note: tags are annotated but unsigned, and npm provenance attestation is

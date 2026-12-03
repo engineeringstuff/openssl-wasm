@@ -392,8 +392,10 @@ npm publish --dry-run
 ```
 
 The package uses `publishConfig.tag: "latest"`. The prepared wrapper version is
-`3.1.1-1`; registry `latest` remains `3.1.1` until it is published. Follow [`docs/release-checklist.md`](docs/release-checklist.md) for
-the full release sequence.
+`3.1.1-1`; registry `latest` remains `3.1.1` until it is published. Run
+`npm run preflight` before tagging; the `prepublishOnly` guard skips the Docker
+reproducibility gate by default. Follow
+[`docs/release-checklist.md`](docs/release-checklist.md) for the full sequence.
 
 ## License
 

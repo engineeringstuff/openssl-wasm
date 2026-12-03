@@ -6,6 +6,9 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Release guard skips the Docker reproducibility gate by default; run
+  `npm run preflight` explicitly before tagging/publishing.
+
 - Regenerated retained-artifact `build.json` files with the current metadata
   generator, including the `variant` field.
 - Added `src/check-reproducibility.sh` for a two-build artifact/metadata
