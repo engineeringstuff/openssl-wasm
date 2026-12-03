@@ -175,7 +175,7 @@ write_artifact_metadata "$stage_dir" "$ref" "$built_commit" \
     "$emsdk_version" "$emsdk_commit" "$ubuntu_snapshot" "$source_date_epoch" "$variant"
 
 repo_dir="$(cd .. && pwd)"
-package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_dir/package.json" 2>/dev/null || true)"
+package_version="$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' "$repo_dir/package.json" | head -n 1)"
 sbom_ref="docs/sbom/openssl-wasm-${package_version:-unknown}.cdx.json"
 sbom_sha=""
 if [[ -f "$repo_dir/$sbom_ref" ]]; then
@@ -184,6 +184,10 @@ fi
 image_id="$(docker image inspect "$image" --format '{{.Id}}')"
 printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "image": "%s",\n  "imageId": "%s",\n  "sbom": "%s",\n  "sbomSha256": "%s"\n}\n' \
     "$ref" "$built_commit" "$variant" "$image" "$image_id" "$sbom_ref" "$sbom_sha" >"$stage_dir/provenance.json"
+if ! verify_provenance "$stage_dir"; then
+    echo "error: staged provenance verification failed" >&2
+    exit 1
+fi
 
 if ! promote_artifact "$stage_dir" "$out_dir" "$parent_dir" "$name" "$variant"; then
     echo "error: failed to promote artifact for $ref" >&2

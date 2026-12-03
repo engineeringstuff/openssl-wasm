@@ -18,7 +18,7 @@ Baseline details and methodology are in
 
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
-| Published package (pinned) | `openssl-3.1.1` | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| Prepared package (pinned) | `openssl-3.1.1-1` (OpenSSL 3.1.1 artifact) | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass | Keep |
 | Pinned 1.1.1 release (EOL upstream) | `OpenSSL_1_1_1w` | `1.1.1w`, 14 pass + 1 skip | Keep |
@@ -28,7 +28,7 @@ Baseline details and methodology are in
 
 ## Versioning decision
 
-The current package version is `3.1.1`. Deprecate `openssl-wasm@3.1.0` when
+The prepared package version is `3.1.1-1`; registry `latest` remains `3.1.1` until it is published. Deprecate `openssl-wasm@3.1.0` when
 the fixed package is published. `3.1.0-1` was an intermediate prerelease and is
 not the final release.
 

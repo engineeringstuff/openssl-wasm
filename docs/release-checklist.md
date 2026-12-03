@@ -70,7 +70,7 @@ workflow.
 
 ## 3. Validate packaging
 
-- [ ] Confirm `package.json` `version` is `3.1.1`, `main` points at
+- [ ] Confirm `package.json` `version` is `3.1.1-1`, `main` points at
       `bin/openssl-3.1.1/openssl.js`, and `files` includes that artifact.
 - [ ] Pack the package to a temporary directory.
 - [ ] Install the tarball in a clean temporary project.

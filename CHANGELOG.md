@@ -45,7 +45,7 @@ All notable changes to this project are documented here.
 - Added an optional GPG release-signing script and documented unsigned
   tags/npm provenance and Playwright browser-hash limitations.
 
-## 3.1.1 — 2026-12-03
+## 3.1.1-1 — 2026-12-03
 
 ### Fixed
 
@@ -109,7 +109,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- Package version is `3.1.1` with `main` pointing at `bin/openssl-3.1.1` and
+- Package version is `3.1.1-1` with `main` pointing at `bin/openssl-3.1.1` and
   `publishConfig.tag: "latest"`.
 - The npm package now includes `src/` and `test/` so its scripts work after
   installation.

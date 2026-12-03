@@ -6,7 +6,7 @@
     "emsdkCommit": "3d6d8ee910466516a53e665b86458faa81dae9ba",
     "sourceDateEpoch": "1796083200"
   },
-  "note": "Artifact bytes were reproducible before metadata gained variant/platform/config fields. build.json was later regenerated with the current generator; JS/WASM/SHA256SUMS hashes are unchanged. Re-verified after the CA-bundle and emsdk archive-hash hardening.",
+  "note": "Artifact bytes were reproducible before metadata gained variant/platform/config fields. build.json was later regenerated with the current generator; JS/WASM/SHA256SUMS hashes are unchanged. Re-verified after the CA-bundle and emsdk archive-hash hardening. Provenance image IDs are validated separately and are not required to match across different images.",
   "openssl-3.1.0": {
     "commit": "a92271e03a8d0dee507b6f1e7f49512568b2c7ad",
     "reproducibilityBuilds": [

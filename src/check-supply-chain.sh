@@ -5,7 +5,11 @@ cd "$(dirname "$0")"
 source ./lib.sh
 
 repo="$(cd .. && pwd)"
-snapshot="$(node -e 'process.stdout.write(require(process.argv[1]).ubuntuSnapshot)' "$repo/bin/openssl-3.1.1/build.json")"
+package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo/package.json")"
+base_version="${package_version%%+*}"
+base_version="${base_version%%-*}"
+artifact_dir="$repo/bin/openssl-$base_version"
+snapshot="$(node -e 'process.stdout.write(require(process.argv[1]).ubuntuSnapshot)' "$artifact_dir/build.json")"
 max_snapshot_days="${MAX_SNAPSHOT_AGE_DAYS:-180}"
 max_ca_days="${MAX_CA_AGE_DAYS:-365}"
 
@@ -39,7 +43,6 @@ if git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     fi
 fi
 
-package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo/package.json")"
 if [[ ! -f "$repo/docs/sbom/openssl-wasm-$package_version.cdx.json" ]]; then
     echo "warning: SBOM is missing for the current package version" >&2
     [[ "${STRICT_SUPPLY_CHAIN:-0}" == "1" ]] && exit 1

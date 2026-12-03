@@ -3,7 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 source ./lib.sh
-require_docker
 
 repo="$(cd .. && pwd)"
 if ! command -v node >/dev/null 2>&1; then
@@ -28,6 +27,47 @@ if [[ -n "${TAG_INCLUDE+x}" ]]; then tag_include="$TAG_INCLUDE"; else tag_includ
 if [[ -n "${TAG_EXCLUDE+x}" ]]; then tag_exclude="$TAG_EXCLUDE"; else tag_exclude=''; fi
 if [[ -n "${BRANCH_INCLUDE+x}" ]]; then branch_include="$BRANCH_INCLUDE"; else branch_include='^(master|openssl-[0-9]+\.[0-9]+|OpenSSL_1_1_1-stable)$'; fi
 if [[ -n "${BRANCH_EXCLUDE+x}" ]]; then branch_exclude="$BRANCH_EXCLUDE"; else branch_exclude='^(dependabot/|OpenSSL-fips|OpenSSL-engine|SSLeay)'; fi
+
+tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk -v include="$tag_include" -v exclude="$tag_exclude" '
+    {
+        ref = $2
+        hash = $1
+        if (ref ~ /\^\{\}$/) {
+            sub(/\^\{\}$/, "", ref)
+            peeled[ref] = hash
+        } else {
+            direct[ref] = hash
+        }
+    }
+    END {
+        for (ref in direct) {
+            name = ref
+            sub("refs/tags/", "", name)
+            if (include != "" && name !~ include) continue
+            if (exclude != "" && name ~ exclude) continue
+            print ((ref in peeled) ? peeled[ref] : direct[ref]) "\t" name
+        }
+    }
+')"
+heads="$(git ls-remote --heads https://github.com/openssl/openssl | awk -v include="$branch_include" -v exclude="$branch_exclude" '
+    {
+        name = $2
+        sub("refs/heads/", "", name)
+        if (include != "" && name !~ include) next
+        if (exclude != "" && name ~ exclude) next
+        print $1 "\t" name
+    }
+')"
+
+if [[ "${LIST_ONLY:-0}" == "1" ]]; then
+    echo "Tags:"
+    printf '%s\n' "$tags" | awk -F '\t' 'NF >= 2 { print "  " $2 }'
+    echo "Branches:"
+    printf '%s\n' "$heads" | awk -F '\t' 'NF >= 2 { print "  " $2 }'
+    exit 0
+fi
+
+require_docker
 
 if [[ "${SKIP_IMAGE:-0}" != "1" ]]; then
     ./build-image.sh
@@ -66,7 +106,8 @@ build_open() {
     mkdir -p "$out"
 
     if [[ -f "$marker" && "$(cat "$marker")" == "$hash" ]] \
-        && verify_artifact "$out"; then
+        && verify_artifact "$out" \
+        && verify_provenance "$out"; then
         echo "Skipping $ref (already built at $hash)"
         return 0
     fi
@@ -77,8 +118,8 @@ build_open() {
     echo "Building $ref ($hash)"
     OUTPUT_ROOT="$output_root" EXPECTED_HASH="$hash" JOBS="${JOBS:-2}" ./build-tag.sh "$ref"
 
-    if ! verify_artifact "$out"; then
-        echo "ERROR: artifact verification failed for $ref" >&2
+    if ! verify_artifact "$out" || ! verify_provenance "$out"; then
+        echo "ERROR: artifact/provenance verification failed for $ref" >&2
         return 1
     fi
 
@@ -140,37 +181,6 @@ run_refs() {
 
 # Include every tag and branch. For annotated tags, prefer the peeled commit
 # hash so the marker matches the commit that emscripten.sh will check out.
-tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk -v include="$tag_include" -v exclude="$tag_exclude" '
-    {
-        ref = $2
-        hash = $1
-        if (ref ~ /\^\{\}$/) {
-            sub(/\^\{\}$/, "", ref)
-            peeled[ref] = hash
-        } else {
-            direct[ref] = hash
-        }
-    }
-    END {
-        for (ref in direct) {
-            name = ref
-            sub("refs/tags/", "", name)
-            if (include != "" && name !~ include) continue
-            if (exclude != "" && name ~ exclude) continue
-            print ((ref in peeled) ? peeled[ref] : direct[ref]) "\t" name
-        }
-    }
-')"
-heads="$(git ls-remote --heads https://github.com/openssl/openssl | awk -v include="$branch_include" -v exclude="$branch_exclude" '
-    {
-        name = $2
-        sub("refs/heads/", "", name)
-        if (include != "" && name !~ include) next
-        if (exclude != "" && name ~ exclude) next
-        print $1 "\t" name
-    }
-')"
-
 run_refs "$tags"
 run_refs "$heads"
 

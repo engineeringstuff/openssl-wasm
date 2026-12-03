@@ -1,6 +1,6 @@
 {
   "name": "openssl-wasm",
-  "version": "3.1.1",
+  "version": "3.1.1-1",
   "description": "WebAssembly (WASM) builds of OpenSSL",
   "main": "bin/openssl-3.1.1/openssl.js",
   "types": "index.d.ts",
@@ -18,6 +18,7 @@
     "test:wasm2js": "./src/check-wasm2js.sh",
     "sbom": "node src/generate-sbom.js",
     "check:supply-chain": "./src/check-supply-chain.sh",
+    "list:refs": "LIST_ONLY=1 ./src/build-all-tags.sh",
     "prepublishOnly": "./src/release-guard.sh",
     "ci": "./src/ci.sh",
     "build:image": "./src/build-image.sh",

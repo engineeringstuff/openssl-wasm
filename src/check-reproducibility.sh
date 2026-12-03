@@ -29,6 +29,15 @@ OUTPUT_ROOT="$tmp_root/one" ./build-tag.sh "$ref"
 echo "==> reproducibility build 2: $ref"
 OUTPUT_ROOT="$tmp_root/two" ./build-tag.sh "$ref"
 
+verify_provenance "$tmp_root/one/$name" || {
+    echo "error: first build provenance is invalid" >&2
+    exit 1
+}
+verify_provenance "$tmp_root/two/$name" || {
+    echo "error: second build provenance is invalid" >&2
+    exit 1
+}
+
 for file in openssl.js openssl.wasm build.json SHA256SUMS; do
     if ! cmp -s "$tmp_root/one/$name/$file" "$tmp_root/two/$name/$file"; then
         echo "error: $file differs between reproducibility builds" >&2

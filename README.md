@@ -45,11 +45,12 @@ support matrix and artifact retention policy.
 
 ## Versioning
 
-The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.1`
+The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.1.1-1`
 gives you OpenSSL `3.1.1`. `bin/openssl-3.1.0` is retained as a fallback
-artifact. Wrapper-only rebuilds should use build metadata (for example
-`3.1.1+rebuild.1`) rather than a prerelease suffix, so `^3.1.1` ranges still
-match. `publishConfig.tag` publishes package releases as `latest`.
+artifact. npm normalizes `+build` metadata to the base version on publish, so wrapper-only
+rebuilds use a prerelease suffix (for example `3.1.1-1`) and `publishConfig.tag`
+publishes it as `latest`. Users pinned to `^3.1.1` should install the explicit
+rebuild or update their range. `publishConfig.tag` publishes package releases as `latest`.
 
 ## Install and use
 
@@ -202,6 +203,7 @@ active release branches (`master`, `openssl-<major>.<minor>`, and
 - `N` controls concurrent containers (default `8`).
 - `JOBS` controls make parallelism (default `2` in batch mode).
 - `SKIP_IMAGE=1` reuses an existing `openssl-wasm` image.
+- `LIST_ONLY=1` (or `npm run list:refs`) prints the selected refs without building.
 - `TAG_INCLUDE` / `TAG_EXCLUDE` and `BRANCH_INCLUDE` / `BRANCH_EXCLUDE` are
   awk regex filters.
 - `./src/build-matrix.sh` rebuilds and smoke-tests the default supported set:
@@ -389,8 +391,8 @@ npm test
 npm publish --dry-run
 ```
 
-The package uses `publishConfig.tag: "latest"`; the current wrapper version is
-`3.1.1`. Follow [`docs/release-checklist.md`](docs/release-checklist.md) for
+The package uses `publishConfig.tag: "latest"`. The prepared wrapper version is
+`3.1.1-1`; registry `latest` remains `3.1.1` until it is published. Follow [`docs/release-checklist.md`](docs/release-checklist.md) for
 the full release sequence.
 
 ## License

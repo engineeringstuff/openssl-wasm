@@ -2,6 +2,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+# A parent `npm publish --dry-run` exports this; internal pack/install must be real.
+unset npm_config_dry_run
 source ./lib.sh
 
 package_json="$(cd .. && pwd)/package.json"
@@ -21,8 +23,8 @@ if ! git tag --points-at HEAD | grep -qx "v$version"; then
 fi
 
 verify_artifact "../bin/$name"
-if [[ ! -f "../bin/$name/provenance.json" ]]; then
-    echo "error: provenance.json is missing for $name" >&2
+if ! verify_provenance "../bin/$name"; then
+    echo "error: provenance verification failed for $name" >&2
     exit 1
 fi
 

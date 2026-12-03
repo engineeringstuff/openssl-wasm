@@ -335,6 +335,31 @@ recover_artifact() {
         -exec rm -rf {} \; 2>/dev/null || true
 }
 
+verify_provenance() {
+    local dir="$1"
+    local root
+    local image_id
+    local sbom_path
+    local sbom_sha
+    local actual
+
+    if [[ ! -f "$dir/provenance.json" ]]; then
+        return 1
+    fi
+
+    image_id="$(sed -n 's/.*"imageId": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+    sbom_path="$(sed -n 's/.*"sbom": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+    sbom_sha="$(sed -n 's/.*"sbomSha256": "\([^"]*\)".*/\1/p' "$dir/provenance.json" | head -n 1)"
+
+    [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+    [[ -n "$sbom_path" && "$sbom_sha" =~ ^[0-9a-f]{64}$ ]] || return 1
+
+    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    [[ -f "$root/$sbom_path" ]] || return 1
+    actual="$(sha256_file "$root/$sbom_path")" || return 1
+    [[ "$actual" == "$sbom_sha" ]]
+}
+
 promote_artifact() {
     local stage_dir="$1"
     local out_dir="$2"

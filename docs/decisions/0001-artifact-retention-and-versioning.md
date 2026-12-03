@@ -54,10 +54,11 @@ gives a clean semver bump and fixes users pinned to `^3.1.0`.
 If `3.1.1` is not feasible:
 
 - Publish a non-prerelease rebuild, or
-- Use build metadata such as `3.1.0+rebuild.1` so `^3.1.0` ranges still match.
+- Use a prerelease suffix such as `3.1.1-1` and publish it as `latest`.
 
-Prerelease suffixes such as `3.1.0-1` do not satisfy normal `^3.1.0` ranges and
-are not the preferred final state.
+npm normalizes `+build` metadata to the base version, so build metadata cannot
+create a distinct npm release. Prerelease ranges do not satisfy `^3.1.1`; users
+should install the explicit rebuild or update the range.
 
 ### 4. Artifact storage
 

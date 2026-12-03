@@ -52,7 +52,8 @@ Total size is roughly 10 MB including metadata.
 
 - `npm test`: 25 build-system tests and 15 smoke checks pass.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
-  and passed the full smoke suite.
+  and passed the full smoke suite. The default selection contains 84 refs
+  (73 tags + 11 branches); the full sweep has not been run.
 - Every retained artifact passes the smoke suite.
 - Example runner loads the 3.1.1 artifact.
 - The packed 3.1.1 package installed in a clean temporary project and passed its
