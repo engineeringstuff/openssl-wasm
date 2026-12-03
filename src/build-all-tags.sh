@@ -16,8 +16,11 @@ if (( N < 1 )); then
     exit 2
 fi
 
-# CI-only and historical branches are skipped by default. Set
-# BRANCH_EXCLUDE='' to build every branch, or provide another awk regexp.
+# CI-only and historical branches are skipped by default. Set the include or
+# exclude regex to override the selection.
+tag_include="${TAG_INCLUDE-}"
+tag_exclude="${TAG_EXCLUDE-}"
+branch_include="${BRANCH_INCLUDE-}"
 branch_exclude="${BRANCH_EXCLUDE-^(dependabot/|OpenSSL-fips|OpenSSL-engine|SSLeay)}"
 
 if [[ "${SKIP_IMAGE:-0}" != "1" ]]; then
@@ -25,6 +28,8 @@ if [[ "${SKIP_IMAGE:-0}" != "1" ]]; then
 fi
 
 mkdir -p ../bin
+cleanup_stale_locks ../bin
+cleanup_stale_temp ../bin
 
 failure_file="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-failures.XXXXXX")"
 pids=()
@@ -53,20 +58,22 @@ build_open() {
 
     mkdir -p "$out"
 
-    if [[ -f "$marker" \
-        && "$(cat "$marker")" == "$hash" \
-        && -s "$out/openssl.js" \
-        && -s "$out/openssl.wasm" ]]; then
+    if [[ -f "$marker" && "$(cat "$marker")" == "$hash" ]] \
+        && verify_artifact "$out"; then
         echo "Skipping $ref (already built at $hash)"
         return 0
     fi
 
-    # A stale marker, or a marker without both artifacts, is a failed/partial
-    # build and must be retried.
+    # A stale marker, a bad checksum, or a partial artifact must be retried.
     rm -f "$marker"
 
     echo "Building $ref ($hash)"
     EXPECTED_HASH="$hash" JOBS="${JOBS:-2}" ./build-tag.sh "$ref"
+
+    if ! verify_artifact "$out"; then
+        echo "ERROR: artifact verification failed for $ref" >&2
+        return 1
+    fi
 
     printf '%s\n' "$hash" >"$marker.tmp"
     mv -f "$marker.tmp" "$marker"
@@ -120,7 +127,7 @@ run_refs() {
 
 # Include every tag and branch. For annotated tags, prefer the peeled commit
 # hash so the marker matches the commit that emscripten.sh will check out.
-tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk '
+tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk -v include="$tag_include" -v exclude="$tag_exclude" '
     {
         ref = $2
         hash = $1
@@ -135,17 +142,19 @@ tags="$(git ls-remote --tags https://github.com/openssl/openssl | awk '
         for (ref in direct) {
             name = ref
             sub("refs/tags/", "", name)
+            if (include != "" && name !~ include) continue
+            if (exclude != "" && name ~ exclude) continue
             print ((ref in peeled) ? peeled[ref] : direct[ref]) "\t" name
         }
     }
 ')"
-heads="$(git ls-remote --heads https://github.com/openssl/openssl | awk -v exclude="$branch_exclude" '
+heads="$(git ls-remote --heads https://github.com/openssl/openssl | awk -v include="$branch_include" -v exclude="$branch_exclude" '
     {
         name = $2
         sub("refs/heads/", "", name)
-        if (exclude == "" || name !~ exclude) {
-            print $1 "\t" name
-        }
+        if (include != "" && name !~ include) next
+        if (exclude != "" && name ~ exclude) next
+        print $1 "\t" name
     }
 ')"
 

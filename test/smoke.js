@@ -2,13 +2,27 @@
 "use strict";
 
 const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
 
 const moduleDir = path.resolve(
-  process.argv[2] || path.join(__dirname, "..", "bin", "openssl-3.1.0"),
+  process.argv[2] || path.join(__dirname, "..", "bin", "openssl-3.1.1"),
 );
 const modulePath = path.join(moduleDir, "openssl.js");
 const expectedVersion = process.env.OPENSSL_EXPECTED_VERSION || "";
+
+let source;
+try {
+  source = fs.readFileSync(modulePath, "utf8");
+} catch (error) {
+  console.error(`Unable to read ${modulePath}:`, error);
+  process.exit(2);
+}
+
+if (!/module\.exports\s*=\s*Module/.test(source)) {
+  console.error(`FAIL module export: ${modulePath} is not modularized`);
+  process.exit(2);
+}
 
 let factory;
 try {

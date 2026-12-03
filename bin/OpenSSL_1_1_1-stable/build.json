@@ -1,0 +1,11 @@
+{
+  "ref": "OpenSSL_1_1_1-stable",
+  "commit": "b372b1f76450acdfed1e2301a39810146e28b02c",
+  "emsdkVersion": "3.1.74",
+  "emsdkCommit": "3d6d8ee910466516a53e665b86458faa81dae9ba",
+  "ubuntuSnapshot": "20261201T000000Z",
+  "sourceDateEpoch": "1796083200",
+  "builtAt": "2026-12-01T00:00:00Z",
+  "opensslJsSha256": "a22bbe777a724fbb0bfcefb4791ad002175cee306c25cd0d842262eec01f2754",
+  "opensslWasmSha256": "80f370c8d51c54630cdb869e94f09e8dc2dff10314efb3e82536cf6fdf254ac9"
+}

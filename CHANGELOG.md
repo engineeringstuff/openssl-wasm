@@ -2,12 +2,13 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased — package 3.1.0-1
+## 3.1.1 — 2026-12-03
 
 ### Fixed
 
-- Rebuilt `openssl-3.1.0` and `OpenSSL_1_1_1-stable` with `linux-generic32`, the
-  target that matches wasm32 BIGNUM assumptions.
+- Rebuilt `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
+  `OpenSSL_1_1_1-stable` with `linux-generic32`, the target that matches wasm32
+  BIGNUM assumptions.
 - RSA/EC key generation and self-signed certificate creation now work in the
   rebuilt artifacts.
 - Added the embedded OpenSSL configuration at `/usr/local/ssl/openssl.cnf`.
@@ -17,6 +18,43 @@ All notable changes to this project are documented here.
   directories and atomic replacement.
 - Added per-ref locks, signal cleanup, and Docker daemon detection.
 - Added branch/tag filtering to avoid noisy historical builds.
+
+### Hardened
+
+- Locks now record the owning PID and process start time; dead/PID-reused locks
+  are reclaimed and stale locks can be cleaned in bulk.
+- Temporary, staging, and failed-log directories are garbage-collected by age.
+- Artifact replacement uses a staged directory promotion with rollback and
+  crash recovery instead of two independent file renames.
+- Artifacts include `SHA256SUMS` and `build.json`; completion markers require
+  checksum verification.
+- Sanitized output names include a short ref hash when needed to prevent
+  collisions.
+- Added tag/branch include-exclude filters and `src/build-matrix.sh`.
+- Added `test/build-system.sh` for lock, cleanup, checksum, promotion, and
+  recovery regression tests.
+
+### Reproducibility
+
+- Ubuntu packages now come from the `20261201T000000Z` apt snapshot.
+- Added pinned `SOURCE_DATE_EPOCH=1796083200` for deterministic OpenSSL build
+  timestamps.
+- `build.json` records the resolved OpenSSL commit, emsdk version/commit, Ubuntu
+  snapshot, source date, timestamp, and artifact hashes.
+- Verified consecutive `openssl-3.1.0` and `openssl-3.1.1` builds produced
+  identical artifacts and metadata; see `docs/phase-3-reproducibility.md` and
+  `docs/phase-4-artifact-remediation.md`.
+
+### Verification
+
+- Added an on-demand Playwright browser harness covering version, `locateFile`,
+  filesystem writes, digest, encryption/decryption, RSA/EC keygen, and a web
+  worker. Verified with Chrome/headless Chrome.
+- Added `test/esm-run.mjs` for CommonJS/ESM interop.
+- Added `src/build-wasm2js.sh` and verified the WASM2JS artifact with the full
+  smoke suite under Node.
+- Added `npm run test:esm`, `npm run test:browser`, and
+  `npm run build:wasm2js`.
 
 ### Added
 
@@ -28,19 +66,31 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- Package version is `3.1.0-1` with `publishConfig.tag: "latest"`.
+- Package version is `3.1.1` with `main` pointing at `bin/openssl-3.1.1` and
+  `publishConfig.tag: "latest"`.
 - The npm package now includes `src/` and `test/` so its scripts work after
   installation.
 - License metadata is MIT for the wrapper; the bundled OpenSSL artifact remains
   under its own license.
 
+### Artifacts
+
+- Rebuilt and tested `openssl-3.1.1`, `openssl-3.0.8`, and
+  `OpenSSL_1_1_1-stable`; retained `openssl-3.1.0` as a fallback.
+- Removed 61 legacy directories and all 1.0.x artifacts.
+- `bin/` now contains four supported artifacts with checksums and metadata.
+
 ### Known issues
 
-- 61 historical artifact directories under `bin/` are not rebuilt with the
-  current toolchain. They are documented in `docs/supported-versions.md` and are
-  planned for removal or replacement in Phase 4.
+- 61 legacy artifact directories have been removed. The supported set is
+  `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
+  `OpenSSL_1_1_1-stable`.
+- OpenSSL 1.0.x is unsupported: `OpenSSL_1_0_2u` produced a non-modularized
+  artifact.
 - `OpenSSL_1_1_1-stable` reports `1.1.1x-dev`; build a release tag before
   publishing a 1.1.1 package.
-- Browser, web-worker, and WASM2JS verification are planned for Phase 5.
-- Byte-for-byte reproducibility is not yet guaranteed; apt packages and upstream
-  refs still resolve at build time.
+- Firefox and WebKit/Safari are not yet verified.
+- WASM2JS is verification-only and is not shipped in the npm package.
+- Cross-architecture reproducibility and full Docker image-layer reproducibility
+  are not yet verified.
+- The pinned apt snapshot is slow on arm64 for the first image build.

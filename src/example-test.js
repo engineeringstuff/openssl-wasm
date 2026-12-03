@@ -1,6 +1,6 @@
 const path = require("path");
 const opensslWASM = require(
-  path.join(__dirname, "..", "bin", "openssl-3.1.0", "openssl.js"),
+  path.join(__dirname, "..", "bin", "openssl-3.1.1", "openssl.js"),
 );
 
 // See https://emscripten.org/docs/api_reference/module.html

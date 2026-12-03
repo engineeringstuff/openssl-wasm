@@ -75,7 +75,7 @@ Do not introduce Git LFS until the supported set exceeds roughly 20 MB.
 
 The base image and emsdk are pinned. Apt packages and the selected upstream ref
 still resolve at build time. Byte-for-byte reproducibility is a Phase 3 goal, not
-a current guarantee.
+a current guarantee. (Superseded by the Phase 3 update below.)
 
 ## Consequences
 
@@ -97,3 +97,32 @@ These are Phase 4 checks, not blockers to the policy decision:
 - Decide whether `3.0.8` remains the supported 3.0 artifact or should be
   replaced by a newer 3.0 patch.
 - Confirm the selected `3.1.1` tag builds and passes all smoke checks.
+
+## Phase 3 update
+
+Phase 3 supersedes the earlier partial-reproducibility statement:
+
+- Ubuntu packages now come from the `20261201T000000Z` snapshot.
+- `SOURCE_DATE_EPOCH=1796083200` is set for OpenSSL builds and metadata.
+- Two `openssl-3.1.0` rebuilds produced identical `openssl.js`,
+  `openssl.wasm`, `SHA256SUMS`, and `build.json` hashes.
+- Cross-architecture reproducibility and full Docker image-layer reproducibility
+  remain unverified.
+
+See [`../phase-3-reproducibility.md`](../phase-3-reproducibility.md).
+
+## Phase 4 update
+
+Phase 4 applied the retention policy:
+
+- Rebuilt `openssl-3.1.1`, `openssl-3.0.8`, and `OpenSSL_1_1_1-stable` with the
+  hardened pipeline; all pass the 13-check smoke suite.
+- Retained `openssl-3.1.0` as the fallback artifact.
+- `OpenSSL_1_0_2u` compiled, but the resulting module was not modularized and
+  failed the factory API check. It is unsupported and was removed with the rest
+  of 1.0.x.
+- Removed 61 legacy artifact directories.
+- Switched the package to `3.1.1` with `bin/openssl-3.1.1` as `main`.
+
+Final supported set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
+`OpenSSL_1_1_1-stable`.

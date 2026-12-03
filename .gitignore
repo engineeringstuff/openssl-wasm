@@ -4,3 +4,7 @@ bin/**/*.txt
 bin/**/example-test.js
 bin/**/.build-*
 bin/**/.lock-*
+bin/**/.failed-logs-*
+bin/**/.stage-*
+bin/**/.old-*
+bin/*-wasm2js/

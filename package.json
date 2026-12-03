@@ -1,18 +1,23 @@
 {
   "name": "openssl-wasm",
-  "version": "3.1.0-1",
+  "version": "3.1.1",
   "description": "WebAssembly (WASM) builds of OpenSSL",
-  "main": "bin/openssl-3.1.0/openssl.js",
+  "main": "bin/openssl-3.1.1/openssl.js",
   "types": "index.d.ts",
   "publishConfig": {
     "tag": "latest"
   },
   "scripts": {
-    "test": "node test/run.js",
-    "test:wasm": "node test/run.js bin/openssl-3.1.0",
+    "test": "npm run test:build-system && node test/run.js",
+    "test:build-system": "bash test/build-system.sh",
+    "test:smoke": "node test/run.js",
+    "test:wasm": "node test/run.js bin/openssl-3.1.1",
+    "test:esm": "node test/esm-run.mjs",
+    "test:browser": "node test/browser-run.js",
     "ci": "./src/ci.sh",
     "build:image": "./src/build-image.sh",
-    "build:tag": "./src/build-tag.sh"
+    "build:tag": "./src/build-tag.sh",
+    "build:wasm2js": "./src/build-wasm2js.sh"
   },
   "repository": {
     "type": "git",
@@ -29,9 +34,12 @@
     "url": "https://github.com/engineeringstuff/openssl-wasm/issues"
   },
   "homepage": "https://github.com/engineeringstuff/openssl-wasm#readme",
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  },
   "files": [
-    "bin/openssl-3.1.0/openssl.js",
-    "bin/openssl-3.1.0/openssl.wasm",
+    "bin/openssl-3.1.1/openssl.js",
+    "bin/openssl-3.1.1/openssl.wasm",
     "index.d.ts",
     "LICENSE",
     "LICENSE-OpenSSL",

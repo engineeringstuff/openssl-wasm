@@ -42,5 +42,11 @@ fi
 if [[ -n "${OPENSSL_REPO:-}" ]]; then
     build_args+=(--build-arg "OPENSSL_REPO=$OPENSSL_REPO")
 fi
+if [[ -n "${UBUNTU_SNAPSHOT:-}" ]]; then
+    build_args+=(--build-arg "UBUNTU_SNAPSHOT=$UBUNTU_SNAPSHOT")
+fi
+if [[ -n "${SOURCE_DATE_EPOCH:-}" ]]; then
+    build_args+=(--build-arg "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH")
+fi
 
 docker "${build_args[@]}" .

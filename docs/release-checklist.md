@@ -19,23 +19,54 @@ workflow.
   ./src/ci.sh openssl-3.1.1
   ```
 
-- [ ] Verify the artifact reports `linux-generic32` and has embedded config.
+- [ ] Verify the artifact reports `linux-generic32`, has embedded config, and
+      contains `SHA256SUMS` / `build.json`.
+- [ ] Verify `build.json` records the expected commit, emsdk version/commit,
+      Ubuntu snapshot, `SOURCE_DATE_EPOCH`, and artifact hashes.
+- [ ] For the release artifact, rebuild once more and confirm `openssl.js`,
+      `openssl.wasm`, `SHA256SUMS`, and `build.json` are byte-identical.
 - [ ] Run the full smoke suite against every retained artifact:
 
   ```bash
   node test/run.js bin/openssl-3.1.1
   ```
 
-- [ ] Run the package tests:
+- [ ] Run the supported matrix:
+
+  ```bash
+  ./src/build-matrix.sh
+  ```
+
+- [ ] Run the package tests (hardening plus smoke):
 
   ```bash
   npm test
   ```
 
+- [ ] Run only the build-system regression tests when changing build code:
+
+  ```bash
+  npm run test:build-system
+  ```
+
+- [ ] Run ESM and browser/worker verification when changing the glue or build:
+
+  ```bash
+  npm run test:esm
+  npm run test:browser
+  ```
+
+- [ ] Optionally build and smoke-test WASM2JS:
+
+  ```bash
+  ./src/build-wasm2js.sh openssl-3.1.1
+  node test/run.js bin/openssl-3.1.1-wasm2js
+  ```
+
 ## 3. Validate packaging
 
-- [ ] Update `package.json` `version`, `main`, and `files` if the target artifact
-      is not `3.1.0`.
+- [ ] Confirm `package.json` `version` is `3.1.1`, `main` points at
+      `bin/openssl-3.1.1/openssl.js`, and `files` includes that artifact.
 - [ ] Pack the package to a temporary directory.
 - [ ] Install the tarball in a clean temporary project.
 - [ ] Run `npm test` from the installed package.
@@ -67,7 +98,7 @@ workflow.
 - [ ] Remove the legacy artifact directories approved for deletion in Phase 4.
 - [ ] Update `docs/supported-versions.md` with the published version.
 - [ ] Record any version that remains unsupported.
-- [ ] Schedule Phase 5 browser/worker/WASM2JS verification.
+- [ ] Re-run browser/worker/WASM2JS verification when runtime targets change.
 
 ## Rollback
 

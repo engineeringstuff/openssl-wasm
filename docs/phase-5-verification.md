@@ -1,0 +1,103 @@
+# Phase 5 verification
+
+Date: 2026-12-03
+
+## Browser test harness
+
+Added `test/browser/` and `test/browser-run.js`:
+
+- Serves the repository over HTTP with the correct `application/wasm` MIME type.
+- Loads `bin/openssl-3.1.1/openssl.js` as a classic browser script.
+- Passes a custom `locateFile()` so the WASM binary is fetched from the artifact
+  directory.
+- Exercises version, digest, encryption/decryption, RSA/EC key generation and
+  validation.
+- Starts a web worker that loads the same module and runs `version`.
+
+Run on demand:
+
+```bash
+npm install
+npx playwright install chromium    # or use the installed Chrome channel
+npm run test:browser
+```
+
+The runner falls back to `channel: "chrome"` when the bundled Chromium is not
+installed.
+
+### Result
+
+Verified with Playwright 1.65.2 using the installed Chrome channel:
+
+```text
+PASS version
+PASS locateFile: /bin/openssl-3.1.1/
+PASS digest
+PASS encryption
+PASS decryption
+PASS RSA key generation
+PASS RSA key validation
+PASS EC key generation
+PASS EC key validation
+PASS web worker: OpenSSL 3.1.1 30 May 2023
+All browser tests passed
+```
+
+Firefox and WebKit were not run in this environment.
+
+## Node ESM interop
+
+`test/esm-run.mjs` imports the CommonJS factory as an ESM default import:
+
+```bash
+npm run test:esm
+```
+
+Result:
+
+```text
+ESM import passed: OpenSSL 3.1.1 30 May 2023 (Library: OpenSSL 3.1.1 30 May 2023)
+```
+
+## WASM2JS
+
+Added `src/build-wasm2js.sh` and a `wasm2js` build variant:
+
+```bash
+./src/build-wasm2js.sh openssl-3.1.1
+node test/run.js bin/openssl-3.1.1-wasm2js
+```
+
+The build uses `-s WASM=0` and produces a single `openssl.js` artifact. It is a
+verification-only artifact and is not part of the npm package.
+
+Result:
+
+- OpenSSL 3.1.1 commit `2cf4e90eaaf7402bf038b158dbdacd0a15561fb7`
+- `openssl.js` size: approximately 5.0 MB
+- SHA-256: `85e8ab6b2e687a8c5f13ea0e60d09e828b81d5da087a716b9ff57feb439cf022`
+- All 13 smoke checks passed under Node.
+
+The generated WASM2JS directory was removed after verification so the supported
+`bin/` set stays limited to the release artifacts. Rebuild it on demand with the
+command above.
+
+## OpenSSL 1.0.x
+
+`OpenSSL_1_0_2u` compiled, but the output was not modularized and could not be
+used through the factory API. It remains unsupported, as decided in Phase 4.
+
+## Supported runtime matrix
+
+| Runtime | Status |
+| --- | --- |
+| Node.js 18+ | Verified with the checked-in 3.1.1 artifact |
+| Node ESM default import | Verified |
+| Chrome / headless Chrome | Verified |
+| Web worker | Verified |
+| WASM2JS under Node | Verified |
+| Firefox | Not verified |
+| WebKit/Safari | Not verified |
+| OpenSSL 1.0.x | Unsupported |
+
+No GitHub Actions workflow was added. All checks remain on-demand.

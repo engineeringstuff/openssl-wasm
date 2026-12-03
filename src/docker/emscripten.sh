@@ -3,6 +3,7 @@ set -euo pipefail
 
 target_ref="${1:-}"
 expected_hash="${EXPECTED_HASH:-}"
+wasm2js="${WASM2JS:-0}"
 
 if [[ -z "$target_ref" ]]; then
     echo "usage: emscripten.sh <openssl-tag-or-branch>" >&2
@@ -29,7 +30,7 @@ fix_output_owner() {
     fi
 
     local path
-    for path in /WASM/openssl.js /WASM/openssl.wasm "$log_dir"/*.txt; do
+    for path in /WASM/openssl.js /WASM/openssl.wasm /WASM/build.commit "$log_dir"/*.txt; do
         [[ -e "$path" ]] || continue
         if ! chown "$HOST_UID:$HOST_GID" "$path"; then
             echo "warning: unable to change ownership of $path" >&2
@@ -102,6 +103,9 @@ if [[ "$actual_hash" != "$commit" ]]; then
     exit 1
 fi
 
+printf '%s\n' "$actual_hash" >/WASM/build.commit
+chmod 0644 /WASM/build.commit
+
 # Some OpenSSL versions pass -m486, which is invalid for wasm32.
 sed -i 's/-m486 //g' Configure
 
@@ -110,6 +114,12 @@ set +u
 # shellcheck disable=SC1091
 source /emsdk/emsdk_env.sh
 set -u
+
+if [[ "$wasm2js" == "1" ]]; then
+    wasm_flags="-s WASM=0"
+else
+    wasm_flags="-s WASM_BIGINT=1 -s MAYBE_WASM2JS=1"
+fi
 
 ldflags="\
 -s FILESYSTEM=1 \
@@ -123,8 +133,7 @@ ldflags="\
 -s INITIAL_MEMORY=33554432 \
 -s STACK_SIZE=5242880 \
 -s MALLOC=dlmalloc \
--s WASM_BIGINT=1 \
--s MAYBE_WASM2JS=1 \
+$wasm_flags \
 --embed-file /opt/openssl-wasm.cnf@/usr/local/ssl/openssl.cnf \
 "
 export LDFLAGS="$ldflags"
@@ -160,20 +169,36 @@ fi
 # Emscripten targets wasm32. Without an explicit target, OpenSSL's ./config
 # uses the host architecture (for example linux-aarch64), which selects
 # 64-bit BIGNUM assumptions that do not match wasm32 and break key generation.
-run_logged configure emconfigure ./Configure linux-generic32 "${config_opts[@]}"
+# OpenSSL 1.0.x ships a non-executable Configure; newer branches ship an
+# executable wrapper.
+if [[ "$(head -c 2 Configure)" == "#!" ]]; then
+    configure_cmd=(./Configure)
+else
+    configure_cmd=(perl ./Configure)
+fi
+
+run_logged configure emconfigure "${configure_cmd[@]}" linux-generic32 "${config_opts[@]}"
 sed -i 's/$(CROSS_COMPILE)//' Makefile
 
 run_logged depend make depend
 run_logged make emmake make -j"${JOBS:-$(nproc)}"
 
-if [[ ! -s apps/openssl || ! -s apps/openssl.wasm ]]; then
-    echo "error: build did not produce apps/openssl and apps/openssl.wasm" >&2
-    exit 1
+if [[ "$wasm2js" == "1" ]]; then
+    if [[ ! -s apps/openssl ]]; then
+        echo "error: wasm2js build did not produce apps/openssl" >&2
+        exit 1
+    fi
+    mv apps/openssl /WASM/openssl.js
+    chmod 0644 /WASM/openssl.js
+else
+    if [[ ! -s apps/openssl || ! -s apps/openssl.wasm ]]; then
+        echo "error: build did not produce apps/openssl and apps/openssl.wasm" >&2
+        exit 1
+    fi
+    mv apps/openssl /WASM/openssl.js
+    mv apps/openssl.wasm /WASM/openssl.wasm
+    chmod 0644 /WASM/openssl.js
+    chmod 0755 /WASM/openssl.wasm
 fi
-
-mv apps/openssl /WASM/openssl.js
-mv apps/openssl.wasm /WASM/openssl.wasm
-chmod 0644 /WASM/openssl.js
-chmod 0755 /WASM/openssl.wasm
 
 echo "==> build successful: $target_ref"

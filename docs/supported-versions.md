@@ -1,7 +1,8 @@
 # Supported versions and artifact policy
 
-This document is the Phase 0 support matrix for the checked-in artifacts in
-`bin/`. It records the current state and the retention/rebuild decisions.
+This document records the Phase 0 inventory and the current support policy
+after the Phase 4 rebuild. The inventory table below is historical; the current
+artifact set is summarized at the end of this document.
 
 Baseline details and methodology are in
 [`phase-0-baseline.md`](./phase-0-baseline.md). Raw probe data is in
@@ -11,28 +12,23 @@ Baseline details and methodology are in
 
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
-| Current package | `openssl-3.1.0` | `linux-generic32`, 13/13 smoke checks pass | Keep |
-| Current 1.1.1 branch | `OpenSSL_1_1_1-stable` | `1.1.1x-dev`, 13/13 smoke checks pass | Keep for now; rebuild a release tag before publishing a 1.1.1 package |
-| Supported 3.0 | `openssl-3.0.8` | old `linux-aarch64`, RSA/config fail | Rebuild |
-| Candidate 1.0.2 | `OpenSSL_1_0_2u` | non-modularized legacy | Rebuild only if 1.0.2 support is required; otherwise remove |
-| Planned | `openssl-3.1.1` | not present | Build as the next package release |
-| Legacy | all other directories | non-modularized or old `linux-aarch64` | Remove or archive |
+| Current package | `openssl-3.1.1` | `linux-generic32`, 13/13 smoke checks pass | Keep and publish |
+| Fallback | `openssl-3.1.0` | `linux-generic32`, 13/13 smoke checks pass | Keep |
+| Supported 3.0 | `openssl-3.0.8` | `linux-generic32`, 13/13 smoke checks pass | Keep |
+| Current 1.1.1 branch | `OpenSSL_1_1_1-stable` | `1.1.1x-dev`, 13/13 smoke checks pass | Keep; release tag preferred before publishing 1.1.1 |
+| Removed | `OpenSSL_1_0_2u` | rebuilt but not modularized | Unsupported; removed |
+| Legacy | all other directories | non-modularized or old `linux-aarch64` | Removed |
 
 ## Versioning decision
 
-The next package release should be a non-prerelease version:
-
-1. Preferred: build `openssl-3.1.1` and publish the package as `3.1.1`.
-2. If that is not possible, publish a non-prerelease rebuild and deprecate
-   `openssl-wasm@3.1.0`.
-
-`3.1.0-1` is a prerelease and does not satisfy `^3.1.0`; it should not be the
-only fix published for users pinned to the `3.1.x` range.
+The current package version is `3.1.1`. Deprecate `openssl-wasm@3.1.0` when
+the fixed package is published. `3.1.0-1` was an intermediate prerelease and is
+not the final release.
 
 ## Artifact retention
 
-- Keep the supported artifacts in git for now.
-- Remove or archive the 61 superseded/legacy directories.
+- Keep the four supported artifacts in git.
+- The 61 superseded/legacy directories have been removed.
 - Do not introduce Git LFS at this stage. Revisit if the supported artifact set
   grows beyond roughly 20 MB.
 - Do not keep branch artifacts (`openssl-3.0`, `openssl-3.1`) as release
@@ -41,12 +37,13 @@ only fix published for users pinned to the `3.1.x` range.
 ## Runtime and CI targets
 
 - Node.js 18 or newer for the smoke suite and package usage.
-- Current evergreen browsers with WebAssembly BigInt support.
-- Web workers and WASM2JS are verification targets, not yet release gates.
+- Chrome/headless Chrome with WebAssembly BigInt support is verified; Firefox
+  and WebKit are not yet verified.
+- Web workers and WASM2JS are verified on demand but are not release gates.
 - CI remains on demand; no GitHub Actions workflow will be added.
-- Byte-for-byte reproducibility is a goal in Phase 3, not a current guarantee.
-  The base image and emsdk are pinned; apt packages and upstream refs still
-  resolve at build time.
+- Artifact reproducibility is verified for a fixed snapshot/toolchain/ref; see
+  `docs/phase-3-reproducibility.md`. The base image, apt snapshot, emsdk, and
+  source date are pinned.
 
 ## Inventory
 
@@ -121,18 +118,18 @@ were not probeable through the factory API.
 | `openssl-3.0.7` | 3.0.7 | modular | linux-aarch64 | no | fail | 2.6 MB | Remove (superseded by 3.0.8) |
 | `openssl-3.0.8` | 3.0.8 | modular | linux-aarch64 | no | fail | 2.6 MB | Rebuild (supported 3.0) |
 | `openssl-3.1` | 3.1.1-dev | modular | linux-aarch64 | no | fail | 2.6 MB | Remove (branch artifact; use tags) |
-| `openssl-3.1.0` | 3.1.0 | modular | linux-generic32 | yes | pass | 2.6 MB | Keep (current package) |
+| `openssl-3.1.0` | 3.1.0 | modular | linux-generic32 | yes | pass | 2.6 MB | Keep (fallback) |
 
-## Resulting artifact set
+## Phase 4 result
 
-After cleanup and the Phase 4 rebuild, the intended set is:
-
-| Ref | Purpose |
+| Ref | Result |
 | --- | --- |
-| `openssl-3.1.0` | Current package fallback |
-| `openssl-3.1.1` | Next package release (planned) |
-| `openssl-3.0.8` | Supported 3.0 artifact |
-| `OpenSSL_1_1_1-stable` | Current 1.1.1 branch; replace with a release tag before publishing 1.1.1 |
-| `OpenSSL_1_0_2u` | Optional 1.0.2 support, only if it rebuilds and passes smoke tests |
+| `openssl-3.1.1` | Rebuilt, metadata recorded, 13/13 smoke checks pass; package main |
+| `openssl-3.1.0` | Retained fallback; 13/13 smoke checks pass |
+| `openssl-3.0.8` | Rebuilt, metadata recorded, 13/13 smoke checks pass |
+| `OpenSSL_1_1_1-stable` | Rebuilt, metadata recorded, 13/13 smoke checks pass |
+| `OpenSSL_1_0_2u` | Build succeeded but output was not modularized; removed and unsupported |
+| Legacy set | 61 directories removed |
 
-The legacy removals reduce `bin/` from roughly 126 MB to roughly 9 MB.
+Final `bin/` set: `openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, and
+`OpenSSL_1_1_1-stable`. The directory is roughly 10 MB including metadata.
