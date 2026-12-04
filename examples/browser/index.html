@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>openssl-wasm browser example</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 70ch; }
+    pre { background: #f4f4f4; padding: 1rem; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>openssl-wasm browser example</h1>
+  <p>This page runs OpenSSL in the browser and starts a Web Worker copy.</p>
+  <pre id="output">loading…</pre>
+
+  <script>
+    window.OPENSSL_ARTIFACT_BASE = new URL("../../bin/openssl-3.5.10/", window.location.href).href;
+  </script>
+  <script src="../../bin/openssl-3.5.10/openssl.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

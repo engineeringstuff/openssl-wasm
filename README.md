@@ -108,9 +108,11 @@ for each command. The smoke tests follow this model.
 
 The generated Emscripten glue is CommonJS (`EXPORT_ES6=0`). Use it through a
 bundler that handles CommonJS, or load the factory with your bundler's CJS
-interop. The browser harness in `test/browser/` verifies classic script loading,
-`locateFile`, the filesystem, key generation, certificates, and a web worker in
-Chromium, Firefox, and WebKit. If
+interop. A standalone example is in [`examples/browser/`](examples/browser/):
+serve the repository root and open `/examples/browser/`. It covers classic
+script loading, `locateFile`, the filesystem, digest, and a Web Worker. The
+browser harness in `test/browser/` additionally verifies key generation,
+certificates, and all three browser engines. If
 `openssl.wasm` is not served beside `openssl.js`, tell the module where to find
 it:
 
@@ -275,6 +277,7 @@ npm run test:esm                  # CommonJS/ESM import interop
 npm ci
 npx playwright install chromium   # or use the installed Chrome channel
 npm run test:browser              # Chromium browser + worker
+npm run test:browser:example      # standalone examples/browser/ page
 npm run test:browser:all          # Chromium, Firefox, and WebKit
 
 ./src/build-wasm2js.sh openssl-3.5.10

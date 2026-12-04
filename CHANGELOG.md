@@ -13,6 +13,9 @@ All notable changes to this project are documented here.
   dist-tag pointing to `3.5.10`.
 - Added PQC regression coverage for ML-KEM/ML-DSA algorithm availability and
   key generation, plus `docs/post-quantum.md` migration guidance.
+- Added standalone `examples/browser/` classic-script and Web Worker examples,
+  fixed the stale Safari manual page, and verified the examples in Chromium,
+  Firefox, and WebKit.
 - Created the project release key
   `B2F8DF290EC002EAF073BA0A32499492B4926B1A`, signed `v3.5.10` artifact metadata,
   and published the public key and a `v3.5.10-signed` pointer.

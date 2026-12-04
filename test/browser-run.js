@@ -61,6 +61,12 @@ function serveFile(request, response) {
   } else if (pathname.startsWith("/test/browser/")) {
     file = path.resolve(root, pathname.replace(/^\/+/, ""));
     allowedDir = path.join(root, "test", "browser");
+  } else if (pathname === "/examples/browser/") {
+    file = path.join(root, "examples", "browser", "index.html");
+    allowedDir = path.join(root, "examples", "browser");
+  } else if (pathname.startsWith("/examples/browser/")) {
+    file = path.resolve(root, pathname.replace(/^\/+/, ""));
+    allowedDir = path.join(root, "examples", "browser");
   } else if (pathname.startsWith(artifactBase)) {
     file = path.resolve(root, pathname.replace(/^\/+/, ""));
     allowedDir = artifactDir;
