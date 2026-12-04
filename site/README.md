@@ -21,12 +21,23 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory site/dist
 
 Open `http://127.0.0.1:8080/`.
 
+## Workflows
+
+The sidebar runs complete local sequences for:
+
+- ML-KEM and ML-DSA key generation, signing, and verification.
+- CSR creation, self-signed certificate generation, and X.509 inspection.
+- PEM/DER/PKCS#12 conversion and inspection.
+- SHA-256 digest plus ML-DSA sign/verify.
+- Certificate-chain verification.
+
 ## Scope
 
 The console runs a single OpenSSL command per worker request. Commands that
 need sockets, engines, hardware tokens, or an interactive TTY are unsupported.
 Files are held in memory and are cleared on reload; download anything you need
-to keep.
+to keep. PQC is presented as a readiness and interoperability workflow, not as
+a claim of quantum resistance.
 
 ## Deployment
 

@@ -116,6 +116,9 @@ button.danger { color: var(--danger); }
 .tools { padding: 1rem; }
 .hint { color: var(--muted); font-size: .8rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.workflow-grid { display: grid; gap: .5rem; margin-bottom: 1rem; }
+.workflow-grid button { text-align: left; }
+.workflow-grid button[data-workflow="pqc"] { border-color: #2f5d52; color: var(--accent); }
 
 #file-list {
   list-style: none;

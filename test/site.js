@@ -53,10 +53,12 @@ function serve(request, response) {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const pageErrors = [];
+  const requestOrigins = new Set();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") pageErrors.push(message.text());
   });
+  page.on("request", (request) => requestOrigins.add(new URL(request.url()).origin));
 
   try {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
@@ -76,6 +78,17 @@ function serve(request, response) {
     await page.evaluate(() => window.__CONSOLE_RUN__("ls"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("mlkem.pem"));
 
+    for (const workflow of ["pqc", "csr", "convert", "sign", "chain"]) {
+      await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
+      const text = await page.textContent("#terminal");
+      if (!text.includes(`--- ${workflow} workflow ---`)) {
+        throw new Error(`workflow ${workflow} did not start`);
+      }
+      if (text.includes("exit code: 1")) {
+        throw new Error(`workflow ${workflow} contained a failed command`);
+      }
+    }
+
     const serviceWorker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unavailable";
       const registration = await navigator.serviceWorker.ready;
@@ -84,7 +97,10 @@ function serve(request, response) {
 
     if (pageErrors.length) throw new Error(pageErrors.join("\n"));
     if (serviceWorker !== "active") throw new Error(`service worker ${serviceWorker}`);
-    console.log("Site console passed: version, upload, PQC keygen, file listing, service worker");
+    if ([...requestOrigins].some((origin) => origin !== `http://127.0.0.1:${port}`)) {
+      throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
+    }
+    console.log("Site console passed: version, upload, PQC keygen, five workflows, local-only requests, service worker");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

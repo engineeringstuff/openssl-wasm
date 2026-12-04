@@ -30,6 +30,16 @@
     </section>
 
     <aside class="tools">
+      <h2>PQC readiness workflows</h2>
+      <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
+      <div class="workflow-grid">
+        <button type="button" data-workflow="pqc">ML-KEM + ML-DSA</button>
+        <button type="button" data-workflow="csr">CSR + certificate</button>
+        <button type="button" data-workflow="convert">PEM / DER / PKCS#12</button>
+        <button type="button" data-workflow="sign">Digest + sign/verify</button>
+        <button type="button" data-workflow="chain">Certificate chain verify</button>
+      </div>
+
       <h2>Files</h2>
       <p class="hint">Files live in this tab. Download anything you want to keep.</p>
       <div class="buttons">
@@ -54,7 +64,7 @@ help</pre>
   </main>
 
   <footer>
-    <span>Files and keys stay in this browser tab; refreshing clears them.</span>
+    <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
     <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
   </footer>
 

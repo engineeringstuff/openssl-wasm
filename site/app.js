@@ -10,6 +10,7 @@
   const downloadButton = document.getElementById("download-button");
   const resetButton = document.getElementById("reset-button");
   const fileInput = document.getElementById("file-input");
+  const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
   const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
 
   const files = new Map();
@@ -36,6 +37,7 @@
     uploadButton.disabled = value;
     downloadButton.disabled = value;
     resetButton.disabled = value;
+    for (const button of workflowButtons) button.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
     if (!value) input.focus();
   }
@@ -149,8 +151,8 @@
     pending.clear();
   };
 
-  async function openSSL(args) {
-    setRunning(true);
+  async function openSSL(args, options = {}) {
+    if (!options.keepRunning) setRunning(true);
     try {
       const result = await runOpenSSL(args);
       if (result.stdout) append(result.stdout);
@@ -162,6 +164,60 @@
       renderFiles();
     } catch (error) {
       append(`error: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      if (!options.keepRunning) setRunning(false);
+    }
+  }
+
+  async function runWorkflow(name) {
+    if (running) return;
+    const workflows = {
+      pqc: [
+        "genpkey -algorithm ML-KEM-768 -out mlkem.pem",
+        "genpkey -algorithm ML-DSA-65 -out mldsa.pem",
+        "pkey -in mlkem.pem -pubout -out mlkem.pub",
+        "pkey -in mldsa.pem -pubout -out mldsa.pub",
+        "pkey -in mlkem.pem -text -noout",
+        "pkeyutl -sign -inkey mldsa.pem -in message.txt -out message.sig",
+        "pkeyutl -verify -pubin -inkey mldsa.pub -in message.txt -sigfile message.sig",
+      ],
+      csr: [
+        "genpkey -algorithm ML-DSA-65 -out mldsa.pem",
+        "req -new -key mldsa.pem -subj /CN=example.test -out request.csr",
+        "x509 -req -in request.csr -signkey mldsa.pem -days 1 -out cert.pem",
+        "x509 -in cert.pem -text -noout",
+      ],
+      convert: [
+        "genpkey -algorithm ML-DSA-65 -out mldsa.pem",
+        "req -new -key mldsa.pem -subj /CN=example.test -out request.csr",
+        "x509 -req -in request.csr -signkey mldsa.pem -days 1 -out cert.pem",
+        "x509 -in cert.pem -outform DER -out cert.der",
+        "x509 -inform DER -in cert.der -text -noout",
+        "pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout pass:test",
+        "pkcs12 -in bundle.p12 -info -noout -passin pass:test",
+      ],
+      sign: [
+        "dgst -sha256 message.txt",
+        "genpkey -algorithm ML-DSA-65 -out mldsa.pem",
+        "pkey -in mldsa.pem -pubout -out mldsa.pub",
+        "pkeyutl -sign -inkey mldsa.pem -in message.txt -out message.sig",
+        "pkeyutl -verify -pubin -inkey mldsa.pub -in message.txt -sigfile message.sig",
+      ],
+      chain: [
+        "genpkey -algorithm ML-DSA-65 -out mldsa.pem",
+        "req -new -key mldsa.pem -subj /CN=example.test -out request.csr",
+        "x509 -req -in request.csr -signkey mldsa.pem -days 1 -out cert.pem",
+        "verify -CAfile cert.pem cert.pem",
+      ],
+    };
+    const commands = workflows[name];
+    if (!commands) return;
+    setRunning(true);
+    append(`--- ${name} workflow ---`);
+    try {
+      for (const command of commands) {
+        await runLine(command, { keepRunning: true });
+      }
     } finally {
       setRunning(false);
     }
@@ -187,7 +243,7 @@
     ].join("\n"));
   }
 
-  async function runLine(rawLine) {
+  async function runLine(rawLine, options = {}) {
     const line = rawLine.trim();
     if (!line) return;
     append(line, "command");
@@ -250,7 +306,7 @@
       append("Removed all virtual files");
       return;
     }
-    await openSSL(tokens);
+    await openSSL(tokens, options);
   }
 
   async function submit(line) {
@@ -285,6 +341,10 @@
     }
   });
 
+  for (const button of workflowButtons) {
+    button.addEventListener("click", () => void runWorkflow(button.dataset.workflow));
+  }
+
   uploadButton.addEventListener("click", () => fileInput.click());
   downloadButton.addEventListener("click", () => {
     if (files.size === 1) downloadFile([...files.keys()][0]);
@@ -312,10 +372,12 @@
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 
+  writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
   renderFiles();
   append("OpenSSL 3.5.10 LTS command console.");
   append("Type `help` for commands. Files stay in this tab; refreshing clears them.");
   window.__CONSOLE_READY__ = true;
   window.__CONSOLE_RUN__ = runLine;
+  window.__CONSOLE_WORKFLOW__ = runWorkflow;
   input.focus();
 })();
