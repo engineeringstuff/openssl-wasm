@@ -103,6 +103,7 @@ const expected = [
   "docs/phase-6-3.5.10.md",
   "docs/release-checklist.md",
   "docs/release-policy.md",
+  "docs/release-signing.md",
   "docs/reproducibility-evidence.json",
   `docs/sbom/openssl-wasm-${pkg.version}.cdx.json`,
   "docs/supply-chain.md",

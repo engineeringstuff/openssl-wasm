@@ -60,10 +60,21 @@ in the npm package through the `docs/` entry.
 Both arm64 and amd64 image paths are verified. The build forces `Packages.xz`
 and retries transient snapshot.ubuntu.com errors.
 
-## CVE monitoring
+## CVE and upstream release monitoring
 
 There is currently no automated CVE feed or scanner integration. Before release,
 check the upstream OpenSSL security page and the release notes for the pinned
 version. Security reports follow `SECURITY.md`; never disclose exploit details in
-a public issue. If automated monitoring is required, add it as an on-demand script
-or an approved external scanner; do not add a GitHub Actions workflow.
+a public issue.
+
+Cadence:
+
+- Check OpenSSL release announcements monthly.
+- Start a rebuild within one week of an OpenSSL 3.5.x security advisory.
+- Rebuild and publish a patch wrapper for each security-relevant 3.5.x update.
+- Review the Ubuntu snapshot and committed CA bundle quarterly.
+- Keep `3.1.2` and older artifacts marked historical/EOL; do not advertise them
+  as security-supported.
+
+If automated monitoring is required, add it as an on-demand script or an approved
+external scanner; do not add a GitHub Actions workflow.

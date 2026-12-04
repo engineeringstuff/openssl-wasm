@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Added
+
+- Added `docs/release-signing.md`, a `sign:release` script alias, and an explicit
+  OpenSSL 3.5.x security-release monitoring cadence.
+
 ## 3.5.10 — 2026-12-04
 
 ### Changed

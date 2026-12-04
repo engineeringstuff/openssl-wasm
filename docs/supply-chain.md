@@ -24,8 +24,8 @@ refuses to proceed if the built image has missing or unexpected toolchain labels
 - **Release tags and signatures are not fully verifiable here.** Release tags are
   annotated, but a maintainer signing key is not configured. `v3.1.2` was moved
   after its original target; the original commit is preserved by the
-  `v3.1.2-pre-tests` alias. Follow `docs/release-policy.md`; never force-move a
-  published tag again.
+  `v3.1.2-pre-tests` alias. Follow `docs/release-policy.md` and `docs/release-signing.md`; never
+  force-move a published tag again.
 - **npm provenance attestation is not configured.** It requires an OIDC-capable
   CI provider, and this project intentionally has no GitHub Actions workflow. Use
   `npm publish --provenance` only from an approved OIDC provider if that policy

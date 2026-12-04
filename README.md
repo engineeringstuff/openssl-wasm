@@ -37,7 +37,7 @@ for OpenSSL tags and branches.
 - `bin/` — generated WASM artifacts and build logs.
 - `src/` — Docker image, build scripts, embedded config, and a runnable example.
 - `test/` — on-demand smoke, browser, worker, ESM, build, package, release, and supply-chain tests.
-- `docs/` — support matrix, release policy, Phase 0 baseline, and decision records.
+- `docs/` — support matrix, release policy, signing guide, Phase 0 baseline, and decision records.
 - `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` — project governance.
 - `.github/` — issue/PR templates and maintainer ownership.
 - `index.d.ts` — TypeScript declarations.

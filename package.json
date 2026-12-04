@@ -24,6 +24,7 @@
     "test:wasm2js": "./src/check-wasm2js.sh",
     "preflight": "npm test && npm run test:esm && npm run test:reproducibility && STRICT_SUPPLY_CHAIN=1 npm run check:supply-chain",
     "sbom": "node src/generate-sbom.js",
+    "sign:release": "./src/sign-release.sh",
     "check:supply-chain": "./src/check-supply-chain.sh",
     "list:refs": "LIST_ONLY=1 ./src/build-all-tags.sh",
     "prepublishOnly": "./src/release-guard.sh",
