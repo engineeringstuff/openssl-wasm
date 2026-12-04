@@ -42,6 +42,7 @@
   const exportWorkspaceButton = document.getElementById("export-workspace");
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
+  const fileResult = document.getElementById("file-result");
   const mapSelects = [...document.querySelectorAll("[data-map]")];
   const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => {
     element.removeAttribute("role");
@@ -80,7 +81,7 @@
   let sequence = 0;
   let running = false;
   const pending = new Map();
-  const worker = new Worker(`./worker.js?base=${encodeURIComponent(base)}`);
+  let worker = new Worker("./worker.js");
 
   function append(text, kind = "output") {
     const value = kind === "command"
@@ -110,7 +111,8 @@
 
   function readinessFor(name) {
     const hasCertificate = [...files.entries()].some(([file, bytes]) => ["certificate", "der"].includes(fileKind(file, bytes)));
-    if (name === "tls") return files.has("cert.pem") && files.has("key.pem") && files.has("chain.pem") ? null : "Needs leaf, key, and chain";
+    if (name === "tls") return files.has("cert.pem") && files.has("key.pem") && (files.has("root.pem") || files.has("chain.pem")) ? null : "Needs leaf, key, and root/chain";
+    if (name === "convert" && !passwordInput.value.trim()) return "Needs bundle password";
     if (name === "inventory") return hasCertificate ? null : "Needs a certificate";
     if (name === "chain-builder") return files.has("cert.pem") && (files.has("root.pem") || files.has("chain.pem") || files.has("intermediate.pem")) ? null : "Needs leaf and chain/root";
     if (name === "csr-sign") {
@@ -140,16 +142,22 @@
     if (announcer) announcer.textContent = text;
   }
 
+  function isMappedSource(name) {
+    return [...mappedFrom.values()].includes(name);
+  }
+
   function isInternal(name) {
-    return internalFiles.has(name) || name.endsWith(".old") || /^\d+\.pem$/.test(name) || /^(serial|crlnumber|index\.txt)/.test(name);
+    return internalFiles.has(name) || name.startsWith("__") || name.endsWith(".old") || /^\d+\.pem$/.test(name) || /^(serial|crlnumber|index\.txt)/.test(name);
   }
 
   function invalidateResults(reason) {
     resultPanel.hidden = true;
     resultBody.textContent = "";
+    fileResult.hidden = true;
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     workflowResult.textContent = "";
     workflowResult.className = "workflow-result";
+    fileResult.hidden = true;
     if (reason) announce(reason);
   }
 
@@ -194,6 +202,8 @@
   function beginWorkflow(name, label) {
     resultPanel.hidden = true;
     resultBody.textContent = "";
+    fileResult.hidden = true;
+    fileResult.hidden = true;
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     setCardStatus(name, "running", `Running ${label}…`);
   }
@@ -213,6 +223,12 @@
     }
     resultPanel.scrollIntoView({ block: "nearest" });
     resultPanel.focus({ preventScroll: true });
+  }
+
+  function showFileResult(message) {
+    fileResult.textContent = message;
+    fileResult.hidden = false;
+    announce(message);
   }
 
   function checksContent(checks) {
@@ -333,7 +349,7 @@
       select.appendChild(empty);
       const allowed = mapKinds[select.dataset.map] || [];
       for (const name of [...files.keys()].sort()) {
-        if (isInternal(name)) continue;
+        if (isInternal(name) || isMappedSource(name)) continue;
         if (!allowed.includes(fileKind(name, files.get(name)))) continue;
         const option = document.createElement("option");
         option.value = name;
@@ -346,7 +362,7 @@
 
   function renderFiles() {
     fileList.textContent = "";
-    const names = [...files.keys()].filter((name) => !isInternal(name)).sort();
+    const names = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).sort();
     const visibleTotal = names.reduce((sum, name) => sum + files.get(name).byteLength, 0);
     fileSummary.textContent = `${names.length} visible file${names.length === 1 ? "" : "s"} · ${formatBytes(visibleTotal)} · limit 25 MB`;
     if (names.length === 0) {
@@ -453,7 +469,7 @@
       append(`No such file: ${name}`);
       return;
     }
-    if (fileKind(safe, files.get(safe)) === "key" &&
+    if (["key", "pkcs12"].includes(fileKind(safe, files.get(safe))) &&
         !window.confirm("This file contains private key material. Download it anyway?")) return;
     const blob = new Blob([files.get(safe)], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
@@ -484,6 +500,12 @@
         continue;
       }
       files.set(name, new Uint8Array(await file.arrayBuffer()));
+      for (const [target, source] of mappedFrom) {
+        if (source === name) {
+          files.set(target, files.get(name));
+          append(`Updated mapped ${target} from ${name}`);
+        }
+      }
       total = nextTotal;
       append(`Opened ${name}`);
     }
@@ -751,31 +773,53 @@
     return tokens;
   }
 
+  function resetWorker() {
+    try {
+      worker.terminate();
+    } catch {
+      // ignore worker teardown errors
+    }
+    worker = new Worker("./worker.js");
+    attachWorker(worker);
+  }
+
+  function attachWorker(target) {
+    target.onmessage = (event) => {
+      const entry = pending.get(event.data.id);
+      if (!entry) return;
+      clearTimeout(entry.timer);
+      pending.delete(event.data.id);
+      entry.resolve(event.data);
+    };
+    target.onerror = (event) => {
+      for (const entry of pending.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error(event.message || "worker error"));
+      }
+      pending.clear();
+    };
+  }
+
   function runOpenSSL(args) {
     return new Promise((resolve, reject) => {
       const id = ++sequence;
-      pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!pending.has(id)) return;
+        pending.delete(id);
+        resetWorker();
+        reject(new Error("OpenSSL worker timed out; the UI has been reset"));
+      }, 120000);
+      pending.set(id, { resolve, reject, timer });
       worker.postMessage({
         id,
+        base,
         args,
         files: [...files.entries()].map(([name, data]) => ({ name, data })),
       });
     });
   }
 
-  worker.onmessage = (event) => {
-    const entry = pending.get(event.data.id);
-    if (!entry) return;
-    pending.delete(event.data.id);
-    entry.resolve(event.data);
-  };
-
-  worker.onerror = (event) => {
-    for (const entry of pending.values()) {
-      entry.reject(new Error(event.message || "worker error"));
-    }
-    pending.clear();
-  };
+  attachWorker(worker);
 
   async function openSSL(args, options = {}) {
     if (!options.keepRunning) setRunning(true);
@@ -786,9 +830,11 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
-      files.clear();
-      for (const file of result.files || []) writeLocalFile(file.name, file.data);
-      renderFiles();
+      if (!result.error) {
+        files.clear();
+        for (const file of result.files || []) writeLocalFile(file.name, file.data);
+        renderFiles();
+      }
       return result;
     } catch (error) {
       append(`error: ${error instanceof Error ? error.message : String(error)}`);
@@ -800,6 +846,12 @@
 
   async function runWorkflow(name) {
     if (running) return;
+    const focusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    for (const [target, source] of mappedFrom) {
+      if (["cert.pem", "key.pem", "chain.pem", "root.pem", "message.txt"].includes(target)) {
+        append(`Warning: this workflow may overwrite mapped ${target} (from ${source}).`, "error");
+      }
+    }
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
       writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
     }
@@ -982,6 +1034,7 @@
       finishWorkflow(name, false, workflowResult.textContent);
     } finally {
       setRunning(false);
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
     }
   }
 
@@ -1033,33 +1086,70 @@
       if (files.get(rootName).every((byte, index) => byte === files.get("cert.pem")[index]) && files.get(rootName).byteLength === files.get("cert.pem").byteLength) {
         throw new Error("mapped root/chain is the leaf certificate; map a CA root");
       }
-      const rootIdentity = await runOpenSSL(["x509", "-in", rootName, "-noout", "-subject", "-issuer"]);
-      if (!rootIdentity || rootIdentity.code !== 0) throw new Error("could not parse root certificate");
-      const rootSubject = (/^subject=(.+)$/m.exec(rootIdentity.stdout) || [])[1] || "";
-      const rootIssuer = (/^issuer=(.+)$/m.exec(rootIdentity.stdout) || [])[1] || "";
+      const rootBlocks = splitPemCertificates(files.get(rootName));
+      if (rootBlocks.length === 0) throw new Error("root/chain contains no PEM certificates");
+      const rootIdentities = [];
+      for (let index = 0; index < rootBlocks.length; index += 1) {
+        const identity = await certificateIdentity(rootBlocks[index], `tls-root-${index}`);
+        if (identity) rootIdentities.push(identity);
+      }
+      const rootEntry = rootIdentities.find((entry) => entry.subject === entry.issuer) || rootIdentities[0];
+      if (!rootEntry) throw new Error("could not parse root/chain certificates");
+      const untrustedParts = rootIdentities
+        .filter((entry) => entry !== rootEntry)
+        .map((entry) => entry.bytes);
+      if (files.has("intermediate.pem")) untrustedParts.push(...splitPemCertificates(files.get("intermediate.pem")));
+      const leafBlocks = splitPemCertificates(files.get("cert.pem"));
+      if (leafBlocks.length === 0) throw new Error("leaf certificate is not PEM");
+      const rootTemp = "__tls-root.pem";
+      const leafTemp = "__tls-leaf.pem";
+      const untrustedTemp = "__tls-untrusted.pem";
+      files.set(rootTemp, rootEntry.bytes);
+      files.set(leafTemp, leafBlocks[0]);
+      const tempFiles = [rootTemp, leafTemp];
+      if (untrustedParts.length) {
+        const untrusted = new Uint8Array(untrustedParts.reduce((sum, part) => sum + part.byteLength, 0));
+        let offset = 0;
+        for (const part of untrustedParts) {
+          untrusted.set(part, offset);
+          offset += part.byteLength;
+        }
+        files.set(untrustedTemp, untrusted);
+        tempFiles.push(untrustedTemp);
+      }
+      const rootSubject = rootEntry.subject;
+      const rootIssuer = rootEntry.issuer;
       checks.push({ name: "Root is self-signed", ok: rootSubject === rootIssuer, detail: rootSubject });
       const certPublic = await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]);
       const keyPublic = await runOpenSSL(["pkey", "-in", "key.pem", "-pubout"]);
       const inspect = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-subject", "-issuer", "-dates"]);
+      const text = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-text"]);
       const san = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-ext", "subjectAltName"]);
       const eku = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-ext", "extendedKeyUsage"]);
-      const verifyArgs = ["verify", "-CAfile", rootName];
-      if (files.has("intermediate.pem")) verifyArgs.push("-untrusted", "intermediate.pem");
+      const verifyArgs = ["verify", "-CAfile", rootTemp];
+      if (untrustedParts.length) verifyArgs.push("-untrusted", untrustedTemp);
       if (files.has("ca.crl")) verifyArgs.push("-CRLfile", "ca.crl", "-crl_check");
-      verifyArgs.push("cert.pem");
+      verifyArgs.push(leafTemp);
       const chain = await runOpenSSL(verifyArgs);
+      for (const name of tempFiles) files.delete(name);
       if (!certPublic || !keyPublic || certPublic.code !== 0 || keyPublic.code !== 0) {
         throw new Error("unable to read certificate/key public material");
       }
       const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
       checks.push({ name: "Certificate and key match", ok: normalize(certPublic.stdout) === normalize(keyPublic.stdout) });
-      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0), detail: files.has("ca.crl") ? "CRL checked" : "CRL not supplied" });
+      const chainDetail = chain && chain.code !== 0
+        ? (/revoked/i.test(chain.stderr) ? "revoked by ca.crl" : "verification failed")
+        : (files.has("ca.crl") ? "CRL checked" : "CRL not supplied");
+      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0), detail: chainDetail });
       checks.push({ name: "Subject Alternative Name present", ok: Boolean(san && san.code === 0 && /DNS:|IP Address:/.test(san.stdout)), detail: "SAN" });
       checks.push({ name: "Extended Key Usage present", ok: Boolean(eku && eku.code === 0 && /TLS Web Server Authentication|serverAuth/.test(eku.stdout)), detail: "serverAuth" });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
+      const notBefore = /notBefore=(.+)/.exec(inspect.stdout);
       const notAfter = /notAfter=(.+)/.exec(inspect.stdout);
+      const starts = notBefore ? Date.parse(notBefore[1]) : NaN;
       const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
-      checks.push({ name: "Certificate is not expired", ok: Number.isFinite(expires) && expires > Date.now(), detail: notAfter ? notAfter[1] : "unknown" });
+      checks.push({ name: "Certificate is within validity", ok: Number.isFinite(starts) && Number.isFinite(expires) && starts <= Date.now() && expires > Date.now(), detail: notAfter ? `until ${notAfter[1]}` : "unknown" });
+      checks.push({ name: "Certificate is not a CA", ok: Boolean(text && text.code === 0 && /CA:FALSE/.test(text.stdout)), detail: "basicConstraints" });
       showResult("TLS readiness", checksContent(checks), "tls");
       const failures = checks.filter((check) => !check.ok);
       if (failures.length) throw new Error(failures.map((check) => check.name).join(", "));
@@ -1180,6 +1270,7 @@
     workflowResult.className = "workflow-result";
     resultPanel.hidden = true;
     resultBody.textContent = "";
+    fileResult.hidden = true;
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     renderFiles();
     append("Removed all files and cleared the terminal.");
@@ -1290,9 +1381,9 @@
         data: bytesToBase64(encrypted),
       };
       downloadBlob(new Blob([JSON.stringify(payload)], { type: "application/json" }), "openssl-workspace.json");
-      showResult("Workspace export", document.createTextNode("Encrypted workspace exported. Store the password separately."));
+      showFileResult("Encrypted workspace exported. Store the password separately.");
     } catch (error) {
-      showResult("Workspace export", document.createTextNode(error instanceof Error ? error.message : String(error)));
+      showFileResult(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -1330,9 +1421,9 @@
       for (const [name, bytes] of imported) files.set(name, bytes);
       invalidateResults("Workspace imported; previous results cleared.");
       renderFiles();
-      showResult("Workspace import", document.createTextNode(`Imported ${files.size} file(s). Treat the contents as sensitive.`));
+      showFileResult(`Imported ${files.size} file(s). Treat the contents as sensitive.`);
     } catch (error) {
-      showResult("Workspace import", document.createTextNode(error instanceof Error ? error.message : String(error)));
+      showFileResult(error instanceof Error ? error.message : String(error));
     }
   }
 

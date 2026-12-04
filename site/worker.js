@@ -1,12 +1,15 @@
 "use strict";
 
-const params = new URLSearchParams(self.location.search);
-const base = params.get("base");
-if (!base) {
-  throw new Error("worker base URL was not provided");
-}
+let base = "";
+let glueLoaded = false;
 
-importScripts(`${base}openssl.js`);
+function ensureGlue() {
+  if (!base) throw new Error("worker base URL was not provided");
+  if (!glueLoaded) {
+    importScripts(`${base}openssl.js`);
+    glueLoaded = true;
+  }
+}
 
 function collectFiles(FS, dir, prefix) {
   const output = [];
@@ -32,10 +35,12 @@ function safeName(name) {
 }
 
 self.onmessage = async (event) => {
-  const { id, args, files } = event.data;
+  const { id, base: requestBase, args, files } = event.data;
+  if (requestBase) base = requestBase;
   const stdout = [];
   const stderr = [];
   try {
+    ensureGlue();
     const module = await self.Module({
       locateFile: (file) => `${base}${file}`,
       print: (text) => stdout.push(text),

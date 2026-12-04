@@ -33,7 +33,7 @@ The sidebar runs complete local sequences for:
 - **ML-KEM encap/decap:** generate an ML-KEM keypair, encapsulate a secret, decapsulate it, and compare both digests.
 - **CMS sign + verify:** sign a message with a certificate, verify the CMS envelope, and compare the recovered content.
 - **Local CA + CRL:** create a local CA, issue a leaf certificate with SAN/EKU, verify the chain, and generate a CRL.
-- **TLS readiness check:** use `cert.pem`, `key.pem`, and a required root/chain file to check key match, certificate fields, and chain verification.
+- **TLS readiness check:** use `cert.pem`, `key.pem`, and a required root/chain file; CA CRLs are checked when present to check key match, certificate fields, and chain verification.
 - **Certificate inventory:** inspect all uploaded certificates and export CSV metadata.
 - **Chain builder:** combine mapped leaf, intermediate, and root files, verify the chain, and export `chain-built.pem`.
 - **Sign uploaded CSR:** sign a mapped CSR with a mapped CA certificate/key and verify `signed.pem`.

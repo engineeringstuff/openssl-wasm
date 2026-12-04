@@ -35,7 +35,7 @@ body {
   min-height: 100vh;
 }
 
-header, main, footer, .workflows-panel {
+header, main, footer {
   width: min(1100px, calc(100% - 2rem));
   margin: 0 auto;
 }
@@ -66,6 +66,7 @@ h2 { margin-top: 0; font-size: 1rem; }
 .jump-links { display: flex; gap: .75rem; align-items: center; margin-top: .6rem; font-size: .8rem; }
 .jump-links a { color: var(--accent); }
 
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .badge {
   border: 1px solid #2f5d52;
   background: #0f2b26;
@@ -81,17 +82,16 @@ main {
   grid-template-columns: minmax(0, 1fr) 280px;
   grid-template-areas:
     "console files"
-    "workflows files"
-    "results files";
-  grid-template-rows: auto auto auto;
+    "workflows workflows";
+  grid-template-rows: auto auto;
   gap: 1rem;
   align-items: start;
 }
 
 .terminal-shell { grid-area: console; }
-.tools { grid-area: files; max-height: calc(100vh - 2rem); overflow-y: auto; }
-.workflows-panel { grid-area: workflows; }
-.result-panel { grid-area: results; grid-column: 1 / -1; }
+.tools { grid-area: files; grid-row: 1; max-height: 420px; overflow-y: auto; }
+.workflows-panel { grid-area: workflows; width: 100%; }
+.result-panel { width: 100%; grid-column: 1 / -1; }
 
 .terminal-shell, .tools {
   border: 1px solid var(--border);
@@ -215,6 +215,7 @@ button.danger { color: var(--danger); }
   border-radius: 8px;
   font-size: .78rem;
 }
+.file-result { color: var(--accent); font-size: .8rem; margin: .5rem 0; }
 .workflows-panel {
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -233,7 +234,7 @@ button.danger { color: var(--danger); }
 .section-heading h2 { margin: 0; }
 .workflow-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .65rem;
 }
 .workflow-card {
@@ -362,11 +363,10 @@ body.dragging::after {
     grid-template-areas:
       "console"
       "workflows"
-      "results"
       "files";
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: auto auto auto;
   }
-  .tools { max-height: none; overflow: visible; }
+  .tools { max-height: none; overflow: visible; grid-row: auto; }
   .result-panel, .workflows-panel { grid-column: 1; }
   #file-list li { flex-direction: column; }
   #file-list .file-actions { width: 100%; }
