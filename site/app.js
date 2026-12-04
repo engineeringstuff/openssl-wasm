@@ -736,6 +736,7 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
+      if (!options.keepRunning && failed) announce(`Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.`);
       files.clear();
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
@@ -834,6 +835,7 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
+      if (!options.keepRunning && failed) announce(`Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.`);
       if (!result.error) {
         files.clear();
         for (const file of result.files || []) writeLocalFile(file.name, file.data);
@@ -1396,7 +1398,9 @@
       const plaintext = JSON.stringify({
         version: 2,
         exportedAt: new Date().toISOString(),
-        files: [...files.entries()].map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
+        files: [...files.entries()]
+          .filter(([name]) => !isInternal(name) && !isMappedSource(name))
+          .map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
       });
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
