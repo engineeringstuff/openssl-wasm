@@ -191,6 +191,14 @@
     return null;
   }
 
+  function updateInputsSummary() {
+    const summary = document.querySelector("#inputs-details summary");
+    if (!summary) return;
+    const ready = workflowButtons.filter((button) => !button.dataset.blocked).length;
+    const missing = workflowButtons.length - ready;
+    summary.textContent = `Workflow inputs · ${ready} workflows ready${missing ? ` · ${missing} need setup` : ""}${passwordInput.value.trim() ? " · password set" : ""}`;
+  }
+
   function updateReadiness() {
     for (const button of workflowButtons) {
       const name = button.dataset.workflow;
@@ -1884,6 +1892,14 @@
   groupWorkflows();
   syncWorkflowMetadata();
   compactCards();
+  for (const button of document.querySelectorAll("[data-quick]")) {
+    button.addEventListener("click", () => {
+      const card = document.querySelector(`[data-workflow="${button.dataset.quick}"]`)?.closest(".workflow-card");
+      if (!card) return;
+      card.scrollIntoView({ block: "center" });
+      card.querySelector("[data-workflow]")?.focus({ preventScroll: true });
+    });
+  }
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {

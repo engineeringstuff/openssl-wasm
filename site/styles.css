@@ -93,7 +93,7 @@ main {
 }
 
 .terminal-shell { grid-area: console; }
-.tools { grid-area: files; grid-row: 1; max-height: calc(100vh - 12rem); overflow-y: auto; position: sticky; top: 1rem; }
+.tools { grid-area: files; grid-row: 1; max-height: 420px; overflow-y: auto; position: static; }
 .workflows-panel { grid-area: workflows; width: 100%; }
 .result-panel { width: 100%; grid-column: 1 / -1; }
 
@@ -120,9 +120,9 @@ main {
 .terminal-bar div { display: flex; gap: .35rem; }
 .terminal-bar button { min-height: 44px; padding: .45rem .7rem; font-size: .78rem; }
 #terminal {
-  min-height: 220px;
-  height: clamp(220px, 34vh, 420px);
-  max-height: 40vh;
+  min-height: 180px;
+  height: clamp(180px, 28vh, 320px);
+  max-height: 32vh;
   overflow: auto;
   margin: 0;
   padding: 1rem;
@@ -226,6 +226,19 @@ summary { min-height: 44px; display: flex; align-items: center; }
 }
 .file-result { color: var(--accent); font-size: .8rem; margin: .5rem 0; }
 .file-result.error { color: var(--danger); }
+.quick-launcher {
+  width: min(1100px, calc(100% - 2rem));
+  margin: 0 auto 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0d1728;
+  padding: .75rem;
+}
+.quick-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.quick-heading h2 { margin: 0; font-size: .9rem; }
+.quick-heading a { color: var(--accent); font-size: .8rem; }
+.quick-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.quick-links button { min-height: 44px; }
 .workflows-panel {
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 92%, transparent);
