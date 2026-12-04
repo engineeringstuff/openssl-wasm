@@ -126,8 +126,10 @@ commands in the current tab, and a service worker for offline reloads. Open or
 drag in local certificate, CSR, key, DER, and PKCS#12 files for inspection and
 conversion; files remain in the tab and are not uploaded. The guided workflows cover PQC key generation and signing, ML-KEM encapsulation,
 CSR/certificate issuance, PEM/DER/PKCS#12 conversion, CMS signing, local CA
-issuance, TLS readiness checks, certificate inventory, chain building, CMS
-encryption, digest/file signing, and certificate-chain validation. The [deployed console](https://engineeringstuff.github.io/openssl-wasm/)
+issuance, uploaded-CSR signing, TLS readiness checks, certificate inventory,
+chain building, CMS encryption, digest/file signing, and certificate-chain
+validation. Workflow results can be inspected in structured checks/tables, and
+files can be exported as a TAR archive or an explicit workspace JSON. The [deployed console](https://engineeringstuff.github.io/openssl-wasm/)
 is the same static build. The
 browser harness in `test/browser/` additionally verifies key generation,
 certificates, and all three browser engines. If

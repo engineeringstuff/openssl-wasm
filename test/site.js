@@ -87,6 +87,7 @@ function serve(request, response) {
       kem: "ML-KEM encap/decap",
       cms: "CMS sign + verify",
       ca: "Local CA issuance",
+      "csr-sign": "Sign uploaded CSR",
       tls: "TLS readiness check",
       inventory: "Certificate inventory",
       "chain-builder": "Chain builder",
@@ -104,6 +105,7 @@ function serve(request, response) {
       }
     }
 
+    if (await page.isHidden("#result-panel")) throw new Error("structured result panel was not shown");
     const filesText = await page.textContent("#file-list");
     for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {
       if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);
@@ -142,7 +144,7 @@ function serve(request, response) {
     if ([...requestOrigins].some((origin) => origin !== `http://127.0.0.1:${port}`)) {
       throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
     }
-    console.log("Site console passed: version, upload, PQC keygen, twelve workflows, local-only requests, service worker");
+    console.log("Site console passed: version, upload, PQC keygen, thirteen workflows, local-only requests, service worker");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

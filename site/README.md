@@ -35,10 +35,13 @@ The sidebar runs complete local sequences for:
 - **Local CA + CRL:** create a local CA, issue a leaf certificate with SAN/EKU, verify the chain, and generate a CRL.
 - **TLS readiness check:** use `cert.pem`, `key.pem`, and optional `chain.pem` to check key match, certificate fields, and chain verification.
 - **Certificate inventory:** inspect all uploaded certificates and export CSV metadata.
-- **Chain builder:** combine a mapped leaf and chain, verify it, and export `chain-built.pem`.
+- **Chain builder:** combine mapped leaf, intermediate, and root files, verify the chain, and export `chain-built.pem`.
+- **Sign uploaded CSR:** sign a mapped CSR with a mapped CA certificate/key and verify `signed.pem`.
 - **CMS encrypt/decrypt:** encrypt a message for a certificate, decrypt it with the matching key, and compare digests.
 
-Workflow inputs can be mapped to uploaded files from the **Workflow inputs** selectors. The canonical names are `cert.pem`, `key.pem`, `chain.pem`, and `message.txt`.
+Workflow inputs can be mapped to uploaded files from the **Workflow inputs** selectors. The canonical names are `cert.pem`, `key.pem`, `intermediate.pem`, `root.pem`, `chain.pem`, `request.csr`, and `message.txt`.
+
+Results are shown in a structured panel where workflows produce checks or tables. **Download all (.tar)**, **Export workspace**, and **Import workspace** are explicit actions; exported and archived data can contain private keys, so they require confirmation and must be stored securely.
 
 ## Local files
 

@@ -75,6 +75,12 @@
         <button type="button" data-workflow="ca" aria-label="Run local CA issuance workflow">Run workflow</button>
       </article>
       <article class="workflow-card">
+        <h3>Sign uploaded CSR</h3>
+        <p>Sign a mapped CSR with a mapped CA certificate and key, apply SAN/EKU policy, and verify the result.</p>
+        <p class="outputs">Uses <code>request.csr</code>, <code>root.pem</code>, and <code>key.pem</code>; outputs <code>signed.pem</code>.</p>
+        <button type="button" data-workflow="csr-sign" aria-label="Run uploaded CSR signing workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
         <h3>TLS readiness check</h3>
         <p>Check a certificate, private key, and chain for key match, validity, SANs, EKU, and chain verification.</p>
         <p class="outputs">Uses <code>cert.pem</code>, <code>key.pem</code>, and optional <code>chain.pem</code>.</p>
@@ -102,6 +108,11 @@
     <p id="workflow-result" class="workflow-result" role="status"></p>
   </section>
 
+  <section id="result-panel" class="result-panel" aria-labelledby="result-title" hidden>
+    <h2 id="result-title">Result</h2>
+    <div id="result-body"></div>
+  </section>
+
   <main>
     <section class="terminal-shell" aria-label="OpenSSL command console">
       <div class="terminal-bar">
@@ -127,19 +138,29 @@
         <button id="upload-button" type="button">Open files</button>
         <button id="download-button" type="button">Download</button>
         <button id="reset-button" type="button" class="danger">Reset</button>
+        <button id="download-all" type="button">Download all (.tar)</button>
+        <button id="export-workspace" type="button">Export workspace</button>
+        <button id="import-workspace" type="button">Import workspace</button>
       </div>
+      <input id="workspace-input" type="file" accept="application/json" hidden>
       <p class="hint">Drop files here or open them from disk. Files are read into this tab and never sent to a server.</p>
       <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
       <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
       <div class="mapping">
         <h2>Workflow inputs</h2>
         <p class="hint">Map uploaded files to the names used by workflows.</p>
-        <label for="map-cert">Certificate</label>
+        <label for="map-cert">Leaf certificate</label>
         <select id="map-cert" data-map="cert"></select>
         <label for="map-key">Private key</label>
         <select id="map-key" data-map="key"></select>
-        <label for="map-chain">Chain / CA bundle</label>
+        <label for="map-intermediate">Intermediate</label>
+        <select id="map-intermediate" data-map="intermediate"></select>
+        <label for="map-root">Root / CA certificate</label>
+        <select id="map-root" data-map="root"></select>
+        <label for="map-chain">Chain bundle</label>
         <select id="map-chain" data-map="chain"></select>
+        <label for="map-csr">CSR</label>
+        <select id="map-csr" data-map="csr"></select>
         <label for="map-message">Message</label>
         <select id="map-message" data-map="message"></select>
       </div>

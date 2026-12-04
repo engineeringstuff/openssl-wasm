@@ -224,6 +224,25 @@ button.danger { color: var(--danger); }
 .workflow-card button { width: 100%; min-height: 36px; margin-top: .15rem; }
 .workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
 .workflow-result.error { color: var(--danger); }
+.result-panel {
+  width: min(1100px, calc(100% - 2rem));
+  margin: 0 auto 1rem;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border-radius: 14px;
+  padding: 1rem;
+}
+.result-panel h2 { margin: 0 0 .6rem; }
+.result-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.result-check { display: flex; gap: .5rem; align-items: baseline; font-size: .84rem; }
+.result-check .status { font-weight: 700; }
+.result-check .status.ok { color: var(--accent); }
+.result-check .status.fail { color: var(--danger); }
+.result-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.result-table th, .result-table td { text-align: left; padding: .4rem .45rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.result-table th { color: var(--muted); font-weight: 600; }
+.result-table td { overflow-wrap: anywhere; }
+.result-note { color: var(--muted); font-size: .8rem; margin: .6rem 0 0; }
 
 #file-list {
   list-style: none;

@@ -18,8 +18,23 @@
   const downloadLogButton = document.getElementById("download-log");
   const installButton = document.getElementById("install-button");
   const offlineStatus = document.getElementById("offline-status");
+  const resultPanel = document.getElementById("result-panel");
+  const resultTitle = document.getElementById("result-title");
+  const resultBody = document.getElementById("result-body");
+  const downloadAllButton = document.getElementById("download-all");
+  const exportWorkspaceButton = document.getElementById("export-workspace");
+  const importWorkspaceButton = document.getElementById("import-workspace");
+  const workspaceInput = document.getElementById("workspace-input");
   const mapSelects = [...document.querySelectorAll("[data-map]")];
-  const mapTargets = { cert: "cert.pem", key: "key.pem", chain: "chain.pem", message: "message.txt" };
+  const mapTargets = {
+    cert: "cert.pem",
+    key: "key.pem",
+    intermediate: "intermediate.pem",
+    root: "root.pem",
+    chain: "chain.pem",
+    csr: "request.csr",
+    message: "message.txt",
+  };
   const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
   const maxFileBytes = 10 * 1024 * 1024;
   const maxTotalBytes = 25 * 1024 * 1024;
@@ -49,6 +64,55 @@
 
   function focusCommand() {
     if (window.matchMedia("(min-width: 801px)").matches) input.focus({ preventScroll: true });
+  }
+
+  function showResult(title, content) {
+    resultPanel.hidden = false;
+    resultTitle.textContent = title;
+    resultBody.textContent = "";
+    if (content) resultBody.appendChild(content);
+  }
+
+  function checksContent(checks) {
+    const list = document.createElement("ul");
+    list.className = "result-checks";
+    for (const check of checks) {
+      const item = document.createElement("li");
+      item.className = "result-check";
+      const status = document.createElement("span");
+      status.className = `status ${check.ok ? "ok" : "fail"}`;
+      status.textContent = check.ok ? "PASS" : "FAIL";
+      const text = document.createElement("span");
+      text.textContent = `${check.name}${check.detail ? ` — ${check.detail}` : ""}`;
+      item.append(status, text);
+      list.appendChild(item);
+    }
+    return list;
+  }
+
+  function tableContent(headers, rows) {
+    const table = document.createElement("table");
+    table.className = "result-table";
+    const head = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    for (const header of headers) {
+      const cell = document.createElement("th");
+      cell.textContent = header;
+      headRow.appendChild(cell);
+    }
+    head.appendChild(headRow);
+    const body = document.createElement("tbody");
+    for (const row of rows) {
+      const tr = document.createElement("tr");
+      for (const value of row) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        tr.appendChild(cell);
+      }
+      body.appendChild(tr);
+    }
+    table.append(head, body);
+    return table;
   }
 
   function setRunning(value) {
@@ -262,6 +326,7 @@
       const csv = rows.map((row) => row.map(escape).join(",")).join("\n") + "\n";
       files.set("inventory.csv", new TextEncoder().encode(csv));
       renderFiles();
+      showResult("Certificate inventory", tableContent(rows[0], rows.slice(1)));
       append(`Created inventory.csv with ${certificates.length} certificate(s).`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = `Certificate inventory finished: ${certificates.length} certificate(s), inventory.csv.`;
@@ -279,14 +344,32 @@
     workflowResult.textContent = "Building certificate chain…";
     append("--- Chain builder workflow ---");
     try {
-      if (!files.has("cert.pem") || !files.has("chain.pem")) {
-        throw new Error("map a certificate and chain/CA bundle first");
+      if (!files.has("cert.pem") || (!files.has("chain.pem") && !files.has("root.pem"))) {
+        throw new Error("map a leaf certificate and a chain or root certificate first");
       }
-      const verify = await runLine("verify -CAfile chain.pem cert.pem", { keepRunning: true });
+      const caFile = files.has("root.pem") ? "root.pem" : "chain.pem";
+      const intermediate = files.has("intermediate.pem") ? "intermediate.pem" : "";
+      const verifyArgs = intermediate
+        ? ["verify", "-CAfile", caFile, "-untrusted", intermediate, "cert.pem"]
+        : ["verify", "-CAfile", caFile, "cert.pem"];
+      const verify = await runOpenSSL(verifyArgs);
       if (!verify || verify.code !== 0) throw new Error("chain verification failed");
-      const chain = new Uint8Array([...files.get("cert.pem"), ...files.get("chain.pem")]);
+      const parts = [files.get("cert.pem")];
+      if (intermediate) parts.push(files.get("intermediate.pem"));
+      parts.push(files.has("root.pem") ? files.get("root.pem") : files.get("chain.pem"));
+      const chain = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+      let offset = 0;
+      for (const part of parts) {
+        chain.set(part, offset);
+        offset += part.byteLength;
+      }
       files.set("chain-built.pem", chain);
       renderFiles();
+      showResult("Chain builder", checksContent([
+        { name: "Leaf certificate present", ok: true },
+        { name: "Chain verification", ok: true, detail: caFile },
+        { name: "Ordered bundle written", ok: true, detail: `${chain.byteLength} bytes` },
+      ]));
       append(`Built chain-built.pem (${chain.byteLength} bytes).`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Chain builder finished: chain-built.pem created and verified.";
@@ -426,14 +509,13 @@
   async function runWorkflow(name) {
     if (running) return;
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
-      window.addEventListener("online", () => {
-    if (offlineStatus.textContent.includes("Offline ready")) offlineStatus.textContent = "Online · offline ready";
-  });
-  window.addEventListener("offline", () => {
-    if (offlineStatus.textContent.includes("ready")) offlineStatus.textContent = "Offline ready";
-  });
-
-  writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
+      writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
+    }
+    if (name === "csr-sign" && !files.has("leaf.ext")) {
+      writeLocalFile(
+        "leaf.ext",
+        new TextEncoder().encode("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:service.example\n"),
+      );
     }
     if (name === "ca") {
       if (!files.has("leaf.ext")) {
@@ -445,10 +527,11 @@
       if (!files.has("ca.cnf")) {
         writeLocalFile(
           "ca.cnf",
-          new TextEncoder().encode("[ ca ]\ndefault_ca = CA_default\n[ CA_default ]\ndir = /work\ndatabase = /work/index.txt\nnew_certs_dir = /work\ncertificate = /work/ca.pem\nprivate_key = /work/ca-key.pem\nserial = /work/serial\ncrlnumber = /work/crlnumber\ndefault_md = sha256\ndefault_crl_days = 30\npolicy = policy_any\n[ policy_any ]\ncommonName = supplied\n"),
+          new TextEncoder().encode("[ ca ]\ndefault_ca = CA_default\n[ CA_default ]\ndir = /work\ndatabase = /work/index.txt\nnew_certs_dir = /work\ncertificate = /work/ca.pem\nprivate_key = /work/ca-key.pem\nserial = /work/serial\ncrlnumber = /work/crlnumber\ndefault_md = sha256\ndefault_days = 30\ndefault_crl_days = 30\npolicy = policy_any\nunique_subject = no\n[ policy_any ]\ncommonName = supplied\n[ leaf_ext ]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:service.example\n"),
         );
       }
       if (!files.has("index.txt")) writeLocalFile("index.txt", new TextEncoder().encode(""));
+      if (!files.has("index.txt.attr")) writeLocalFile("index.txt.attr", new TextEncoder().encode("unique_subject = no\n"));
       if (!files.has("serial")) writeLocalFile("serial", new TextEncoder().encode("1000\n"));
       if (!files.has("crlnumber")) writeLocalFile("crlnumber", new TextEncoder().encode("1000\n"));
     }
@@ -521,10 +604,15 @@
         "req -x509 -new -key ca-key.pem -subj /CN=Local-Test-CA -days 365 -out ca.pem -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign -quiet",
         "genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out leaf-key.pem",
         "req -new -key leaf-key.pem -subj /CN=service.example -out leaf.csr -quiet",
-        "x509 -req -in leaf.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 30 -extfile leaf.ext -out leaf.pem",
-        "verify -CAfile ca.pem leaf.pem",
+        "ca -batch -config ca.cnf -in leaf.csr -out leaf.pem -extensions leaf_ext -days 30",
+        "ca -revoke leaf.pem -config ca.cnf",
         "ca -gencrl -config ca.cnf -out ca.crl",
         "crl -in ca.crl -text -noout",
+        "verify -CAfile ca.pem leaf.pem",
+      ],
+      "csr-sign": [
+        "x509 -req -in request.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem",
+        "verify -CAfile ca.pem signed.pem",
       ],
       "cms-encrypt": [
         "req -x509 -newkey rsa:2048 -nodes -keyout cms-key.pem -out cms-cert.pem -days 1 -subj /CN=example.test -quiet",
@@ -546,6 +634,10 @@
       await runChainBuilder();
       return;
     }
+    if (name === "csr-sign") {
+      await runCsrSign();
+      return;
+    }
     const commands = workflows[name];
     if (!commands) return;
     const labels = {
@@ -561,6 +653,7 @@
       inventory: "Certificate inventory",
       "chain-builder": "Chain builder",
       "cms-encrypt": "CMS encrypt/decrypt",
+      "csr-sign": "Sign uploaded CSR",
     };
     setRunning(true);
     workflowResult.className = "workflow-result";
@@ -585,11 +678,42 @@
     }
   }
 
+  async function runCsrSign() {
+    setRunning(true);
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Signing uploaded CSR…";
+    append("--- Sign uploaded CSR workflow ---");
+    try {
+      if (!files.has("request.csr")) throw new Error("map a CSR to request.csr first");
+      const caCert = files.has("ca.pem") ? "ca.pem" : (files.has("root.pem") ? "root.pem" : "chain.pem");
+      const caKey = files.has("ca-key.pem") ? "ca-key.pem" : "key.pem";
+      if (!files.has(caCert) || !files.has(caKey)) throw new Error(`map ${caCert} and ${caKey} first`);
+      const issue = await runLine(`x509 -req -in request.csr -CA ${caCert} -CAkey ${caKey} -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem`, { keepRunning: true });
+      if (!issue || issue.code !== 0) throw new Error("CSR signing failed");
+      const verify = await runOpenSSL(["verify", "-CAfile", caCert, "signed.pem"]);
+      if (!verify || verify.code !== 0) throw new Error("signed certificate verification failed");
+      renderFiles();
+      showResult("Uploaded CSR signing", checksContent([
+        { name: "CSR signature valid", ok: true },
+        { name: "Signed certificate written", ok: files.has("signed.pem"), detail: "signed.pem" },
+        { name: "Signed certificate verifies", ok: true, detail: caCert },
+      ]));
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "Sign uploaded CSR finished: signed.pem created and verified.";
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Sign uploaded CSR failed: ${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function runTlsWorkflow() {
     setRunning(true);
     workflowResult.className = "workflow-result";
     workflowResult.textContent = "Checking TLS certificate readiness…";
     append("--- TLS readiness check workflow ---");
+    const checks = [];
     try {
       if (!files.has("cert.pem") || !files.has("key.pem")) {
         await runLine(
@@ -608,14 +732,23 @@
         throw new Error("unable to read certificate/key public material");
       }
       const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
-      if (normalize(certPublic.stdout) !== normalize(keyPublic.stdout)) {
-        throw new Error("certificate and private key do not match");
-      }
+      checks.push({ name: "Certificate and key match", ok: normalize(certPublic.stdout) === normalize(keyPublic.stdout) });
+      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0) });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
-      if (!chain || chain.code !== 0) throw new Error("certificate chain verification failed");
+      checks.push({ name: "Subject Alternative Name present", ok: /Subject Alternative Name:/i.test(inspect.stdout), detail: "SAN" });
+      checks.push({ name: "Extended Key Usage present", ok: /Extended Key Usage:/i.test(inspect.stdout), detail: "EKU" });
+      const notAfter = /notAfter=(.+)/.exec(inspect.stdout);
+      const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
+      checks.push({ name: "Certificate is not expired", ok: Number.isFinite(expires) && expires > Date.now(), detail: notAfter ? notAfter[1] : "unknown" });
+      showResult("TLS readiness", checksContent(checks));
+      const failures = checks.filter((check) => !check.ok);
+      if (failures.length) throw new Error(failures.map((check) => check.name).join(", "));
+      workflowResult.className = "workflow-result success";
       workflowResult.textContent = "TLS readiness passed: key match, certificate fields inspected, chain verified.";
       append("TLS readiness passed: key match, certificate fields inspected, chain verified.");
     } catch (error) {
+      if (!resultPanel.hidden && checks.length) showResult("TLS readiness", checksContent(checks));
+      else showResult("TLS readiness", document.createTextNode(error instanceof Error ? error.message : String(error)));
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `TLS readiness failed: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
@@ -716,9 +849,86 @@
     terminal.textContent = "";
     workflowResult.textContent = "";
     workflowResult.className = "workflow-result";
+    resultPanel.hidden = true;
+    resultBody.textContent = "";
     renderFiles();
     append("Removed all files and cleared the terminal.");
     focusCommand();
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function createTar(entries) {
+    const chunks = [];
+    const encoder = new TextEncoder();
+    const pad = (size) => (512 - (size % 512)) % 512;
+    for (const [name, bytes] of entries) {
+      const safe = name.slice(-100);
+      const header = new Uint8Array(512);
+      const write = (offset, value, length) => {
+        const encoded = encoder.encode(value);
+        header.set(encoded.slice(0, length), offset);
+      };
+      write(0, safe, 100);
+      write(100, "0000644\0", 8);
+      write(108, "0000000\0", 8);
+      write(116, "0000000\0", 8);
+      write(124, `${bytes.byteLength.toString(8).padStart(11, "0")}\0`, 12);
+      write(136, `${Math.floor(Date.now() / 1000).toString(8).padStart(11, "0")}\0`, 12);
+      write(148, "        ", 8);
+      write(156, "0", 1);
+      write(257, "ustar\0", 6);
+      write(263, "00", 2);
+      let checksum = 0;
+      for (const byte of header) checksum += byte;
+      write(148, `${checksum.toString(8).padStart(6, "0")}\0 `, 8);
+      chunks.push(header, bytes, new Uint8Array(pad(bytes.byteLength)));
+    }
+    chunks.push(new Uint8Array(1024));
+    return new Blob(chunks, { type: "application/x-tar" });
+  }
+
+  function exportWorkspace() {
+    if (!window.confirm("Export includes private keys and other sensitive files. Continue?")) return;
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      files: [...files.entries()].map(([name, bytes]) => {
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return { name, data: btoa(binary) };
+      }),
+    };
+    downloadBlob(new Blob([JSON.stringify(payload)], { type: "application/json" }), "openssl-workspace.json");
+  }
+
+  async function importWorkspace(file) {
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      if (!Array.isArray(payload.files)) throw new Error("invalid workspace");
+      if (!window.confirm("Importing this workspace replaces all current files. Continue?")) return;
+      files.clear();
+      for (const entry of payload.files) {
+        const name = safeName(entry.name);
+        if (!name || typeof entry.data !== "string") continue;
+        const binary = atob(entry.data);
+        files.set(name, Uint8Array.from(binary, (character) => character.charCodeAt(0)));
+      }
+      renderFiles();
+      showResult("Workspace import", document.createTextNode(`Imported ${files.size} file(s). Treat the contents as sensitive.`));
+    } catch (error) {
+      showResult("Workspace import", document.createTextNode(error instanceof Error ? error.message : String(error)));
+    }
   }
 
   async function submit(line) {
@@ -816,6 +1026,17 @@
   fileInput.addEventListener("change", async () => {
     await handleFiles(fileInput.files);
     fileInput.value = "";
+  });
+  downloadAllButton.addEventListener("click", () => {
+    if (files.size === 0) return append("No files to download.");
+    if (!window.confirm("The archive includes private keys and other sensitive files. Continue?")) return;
+    downloadBlob(createTar([...files.entries()]), "openssl-workspace.tar");
+  });
+  exportWorkspaceButton.addEventListener("click", exportWorkspace);
+  importWorkspaceButton.addEventListener("click", () => workspaceInput.click());
+  workspaceInput.addEventListener("change", async () => {
+    await importWorkspace(workspaceInput.files[0]);
+    workspaceInput.value = "";
   });
 
   window.addEventListener("unhandledrejection", (event) => {
