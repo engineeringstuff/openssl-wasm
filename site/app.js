@@ -86,20 +86,29 @@
   const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
   const mappedFrom = new Map();
   const keyWorkflows = new Set(["pqc", "csr", "convert", "sign", "kem", "cms", "ca", "csr-sign", "cms-encrypt"]);
-  const workflowOutputs = {
-    pqc: ["mlkem.pem", "mlkem.pub", "mldsa.pem", "mldsa.pub", "message.sig"],
-    csr: ["request.csr", "cert.pem", "mldsa.pem"],
-    convert: ["cert.pem", "cert.der", "bundle.p12", "mldsa.pem"],
-    sign: ["message.sig", "mldsa.pem", "mldsa.pub"],
-    chain: ["cert.pem"],
-    kem: ["mlkem.pem", "mlkem.pub", "ciphertext.bin", "secret.enc", "secret.dec"],
-    cms: ["message.p7s", "verified.txt"],
-    ca: ["ca.pem", "ca.crl", "leaf.pem", "leaf.csr"],
-    "csr-sign": ["signed.pem"],
-    inventory: ["inventory.csv"],
-    "chain-builder": ["chain-built.pem"],
-    "cms-encrypt": ["message.p7m", "decrypted.txt"],
-    tls: [],
+  const workflowManifest = {
+    pqc: { group: "pqc", label: "PQC keygen + signing", outputs: ["mlkem.pem", "mlkem.pub", "mldsa.pem", "mldsa.pub", "message.sig"] },
+    csr: { group: "create", label: "CSR + certificate", outputs: ["mldsa.pem", "request.csr", "cert.pem"] },
+    convert: { group: "convert", label: "PEM / DER / PKCS#12", outputs: ["mldsa.pem", "request.csr", "cert.pem", "cert.der", "bundle.p12"] },
+    sign: { group: "sign", label: "Digest + sign/verify", outputs: ["mldsa.pem", "mldsa.pub", "message.sig"] },
+    chain: { group: "validate", label: "Self-signed verify demo", outputs: ["mldsa.pem", "request.csr", "cert.pem"] },
+    kem: { group: "pqc", label: "ML-KEM encap/decap", outputs: ["mlkem.pem", "mlkem.pub", "ciphertext.bin", "secret.enc", "secret.dec"] },
+    cms: { group: "sign", label: "CMS sign + verify", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7s", "verified.txt"] },
+    ca: { group: "create", label: "Local CA + CRL (revokes leaf)", outputs: ["ca-key.pem", "ca.pem", "leaf-key.pem", "leaf.csr", "leaf.pem", "ca.crl"] },
+    "csr-sign": { group: "create", label: "Sign uploaded CSR", outputs: ["signed.pem"] },
+    inventory: { group: "validate", label: "Certificate inventory", outputs: ["inventory.csv"] },
+    "chain-builder": { group: "validate", label: "Chain builder", outputs: ["chain-built.pem"] },
+    "cms-encrypt": { group: "sign", label: "CMS encrypt/decrypt", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7m", "decrypted.txt"] },
+    tls: { group: "validate", label: "TLS readiness check", outputs: [] },
+  };
+  const workflowOutputs = Object.fromEntries(Object.entries(workflowManifest).map(([name, item]) => [name, item.outputs]));
+  const workflowLabels = Object.fromEntries(Object.entries(workflowManifest).map(([name, item]) => [name, item.label]));
+  const setupTargets = {
+    tls: ["map-cert", "map-key", "map-root"],
+    inventory: ["upload-button"],
+    "chain-builder": ["map-cert", "map-root"],
+    "csr-sign": ["map-csr", "map-root", "map-ca-key"],
+    convert: ["password"],
   };
   const fileOrigins = new Map();
   const readinessErrors = new Map();
@@ -180,17 +189,7 @@
   }
 
   function updateReadiness() {
-    for (const link of document.querySelectorAll(".workflow-jump a")) {
-    link.addEventListener("click", (event) => {
-      const target = document.querySelector(link.getAttribute("href"));
-      if (!target) return;
-      event.preventDefault();
-      target.scrollIntoView({ block: "start" });
-      target.focus({ preventScroll: true });
-    });
-  }
-
-  for (const button of workflowButtons) {
+    for (const button of workflowButtons) {
       const name = button.dataset.workflow;
       const missing = readinessErrors.get(name) || readinessFor(name);
       const readiness = readinessElements.get(name);
@@ -301,8 +300,13 @@
         const row = document.createElement("div");
         row.className = "result-file";
         const label = document.createElement("span");
-        label.textContent = name;
+        const origin = fileOrigins.get(name);
+        label.textContent = origin ? `${name} · ${origin}` : name;
         const actions = document.createElement("div");
+        const openFile = document.createElement("button");
+        openFile.type = "button";
+        openFile.textContent = "Open";
+        openFile.addEventListener("click", () => openFileInFiles(name));
         const view = document.createElement("button");
         view.type = "button";
         view.textContent = "View";
@@ -311,7 +315,7 @@
         download.type = "button";
         download.textContent = "Download";
         download.addEventListener("click", () => downloadFile(name));
-        actions.append(view, download);
+        actions.append(openFile, view, download);
         row.append(label, actions);
         resultFiles.appendChild(row);
       }
@@ -966,6 +970,9 @@
   async function runWorkflow(name) {
     if (running) return;
     const focusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const outputs = workflowManifest[name]?.outputs || [];
+    const existingOutputs = outputs.filter((file) => files.has(file));
+    if (existingOutputs.length > 0 && !window.confirm(`This workflow will overwrite existing file(s): ${existingOutputs.join(", ")}. Continue?`)) return;
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
       if (!("serviceWorker" in navigator)) offlineStatus.textContent = "Offline cache unavailable";
   if (window.matchMedia("(display-mode: standalone)").matches) installHint.hidden = true;
@@ -1098,34 +1105,10 @@
       await runCsrSign();
       return;
     }
-    const mappedTargets = [...mappedFrom.entries()].filter(([target]) => ["cert.pem", "key.pem", "chain.pem", "root.pem", "message.txt"].includes(target));
-    if (mappedTargets.length > 0 && !window.confirm(`This workflow may overwrite mapped input(s): ${mappedTargets.map(([target, source]) => `${target} (from ${source})`).join(", ")}. Continue?`)) {
-      return;
-    }
     const commands = workflows[name];
     if (!commands) return;
-    const labels = {
-      pqc: "PQC keygen + signing",
-      csr: "CSR + certificate",
-      convert: "PEM / DER / PKCS#12",
-      sign: "Digest + sign/verify",
-      chain: "Self-signed verify demo",
-      kem: "ML-KEM encap/decap",
-      cms: "CMS sign + verify",
-      ca: "Local CA + CRL (revokes leaf)",
-      tls: "TLS readiness check",
-      inventory: "Certificate inventory",
-      "chain-builder": "Chain builder",
-      "cms-encrypt": "CMS encrypt/decrypt",
-      "csr-sign": "Sign uploaded CSR",
-    };
+    const labels = workflowLabels;
     sessionTouched = true;
-    const declaredOutputs = commands.flatMap((step) => {
-      const command = typeof step === "string" ? step : step.command;
-      return [...command.matchAll(/(?:^|\s)-out\s+(\S+)/g)].map((match) => match[1]);
-    });
-    const existingOutputs = declaredOutputs.filter((output) => files.has(output));
-    if (existingOutputs.length > 0 && !window.confirm(`This workflow will overwrite existing file(s): ${existingOutputs.join(", ")}. Continue?`)) return;
     setRunning(true);
     beginWorkflow(name, labels[name]);
     workflowResult.className = "workflow-result";
@@ -1144,10 +1127,10 @@
         }
       }
       if (["pqc", "csr", "convert", "sign", "chain"].includes(name)) {
-        const outputs = [...files.keys()].filter((file) => !isInternal(file) && !isMappedSource(file)).slice(0, 8);
+        const outputs = (workflowOutputs[name] || []).filter((file) => files.has(file));
         showResult(labels[name], checksContent([
           { name: "Workflow completed", ok: true },
-          { name: "Files available", ok: outputs.length > 0, detail: outputs.join(", ") },
+          { name: "Outputs", ok: outputs.length > 0, detail: outputs.join(", ") },
         ]), name);
       }
       if (name === "kem") {
@@ -1683,23 +1666,17 @@
     }
   });
 
-  for (const link of document.querySelectorAll(".workflow-jump a")) {
-    link.addEventListener("click", (event) => {
-      const target = document.querySelector(link.getAttribute("href"));
-      if (!target) return;
-      event.preventDefault();
-      target.scrollIntoView({ block: "start" });
-      target.focus({ preventScroll: true });
-    });
-  }
-
   for (const button of workflowButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
         const inputsPanel = document.querySelector(".inputs-panel");
         inputsPanel?.scrollIntoView({ block: "start" });
-        const focusId = button.dataset.workflow === "csr-sign" ? "map-csr" : (button.dataset.workflow === "chain-builder" ? "map-cert" : (button.dataset.workflow === "tls" ? "map-cert" : "upload-button"));
-        document.getElementById(focusId)?.focus({ preventScroll: true });
+        const targets = setupTargets[button.dataset.workflow] || ["upload-button"];
+        const focusTarget = targets.find((id) => {
+          const element = document.getElementById(id);
+          return element && !element.disabled && element.offsetParent !== null;
+        }) || targets[0];
+        document.getElementById(focusTarget)?.focus({ preventScroll: true });
         append(`Set up the missing inputs: ${button.title}`, "error");
         announce(button.title);
         return;
@@ -1769,6 +1746,20 @@
     }
   });
 
+  function openFileInFiles(name) {
+    if (!files.has(name)) return;
+    if (window.matchMedia("(max-width: 800px)").matches) {
+      openFiles();
+      renderFileSelect();
+    } else {
+      document.getElementById("files-panel").scrollIntoView({ block: "start" });
+    }
+    fileSelect.value = name;
+    renderFileSelect();
+    fileSelect.value = name;
+    fileSelect.focus({ preventScroll: true });
+  }
+
   resultOpenFilesButton.addEventListener("click", () => {
     if (window.matchMedia("(max-width: 800px)").matches) openFiles();
     else {
@@ -1789,6 +1780,36 @@
       scheduleReadiness();
     });
   }
+  document.getElementById("onboarding-open-files").addEventListener("click", () => {
+    if (window.matchMedia("(max-width: 800px)").matches) openFiles();
+    else document.getElementById("upload-button").focus({ preventScroll: true });
+  });
+  document.getElementById("onboarding-sample").addEventListener("click", async () => {
+    setRunning(true);
+    try {
+      const result = await runOpenSSL([
+        "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+        "-keyout", "key.pem", "-out", "cert.pem", "-days", "1",
+        "-subj", "/CN=example.test", "-addext", "subjectAltName=DNS:example.test",
+        "-addext", "extendedKeyUsage=serverAuth", "-quiet",
+      ]);
+      if (!result || result.code !== 0) throw new Error("sample generation failed");
+      files.clear();
+      for (const file of result.files || []) files.set(file.name, file.data);
+      files.set("chain.pem", files.get("cert.pem"));
+      fileOrigins.set("cert.pem", "sample TLS certificate");
+      fileOrigins.set("key.pem", "sample TLS key");
+      fileOrigins.set("chain.pem", "sample TLS chain");
+      sessionTouched = true;
+      renderFiles();
+      showFileResult("Sample TLS certificate, key, and chain generated.");
+    } catch (error) {
+      showFileResult(error instanceof Error ? error.message : String(error), true);
+    } finally {
+      setRunning(false);
+    }
+  });
+
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {
