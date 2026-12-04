@@ -65,6 +65,7 @@ h2 { margin-top: 0; font-size: 1rem; }
 .subtitle { margin: .3rem 0 0; color: var(--muted); }
 .jump-links { display: flex; gap: .75rem; align-items: center; margin-top: .6rem; font-size: .8rem; }
 .jump-links a { color: var(--accent); }
+#main, #workflows-title, #files-panel { scroll-margin-top: 1rem; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .badge {
@@ -265,6 +266,12 @@ button.danger { color: var(--danger); }
 .readiness.ready { color: var(--accent); border-color: #2f5d52; }
 .readiness.needs { color: #fcd34d; border-color: #78350f; }
 #reload-update { min-height: 44px; }
+button[aria-disabled="true"] { opacity: .65; cursor: not-allowed; border-color: #78350f; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; max-width: 360px; }
+dialog::backdrop { background: rgb(0 0 0 / 60%); }
+dialog label { display: block; margin: .75rem 0 .3rem; color: var(--muted); font-size: .8rem; }
+dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); background: #0b1424; color: var(--text); border-radius: 8px; padding: .5rem .65rem; }
+.dialog-actions { display: flex; justify-content: end; gap: .5rem; margin-top: 1rem; }
 .workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
 .workflow-result.error { color: var(--danger); }
 .result-panel {
@@ -295,8 +302,8 @@ button.danger { color: var(--danger); }
   margin: .5rem 0 1rem;
   font-family: var(--mono);
   font-size: .8rem;
-  max-height: 360px;
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
 }
 #file-list li {
   display: grid;

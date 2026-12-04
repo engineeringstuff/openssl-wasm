@@ -26,6 +26,7 @@
     <nav class="jump-links" aria-label="Page sections">
       <a href="#workflows-title">Workflows</a>
       <a href="#result-panel">Results</a>
+      <a href="#files-panel">Files</a>
     </nav>
   </header>
 
@@ -42,7 +43,7 @@
           <button id="download-log" type="button">Download log</button>
         </div>
       </div>
-      <pre id="terminal" role="log" tabindex="0" aria-label="OpenSSL output" aria-live="off"></pre>
+      <pre id="terminal" role="region" tabindex="0" aria-label="OpenSSL output"></pre>
       <form id="command-form" autocomplete="off">
         <span class="prompt" aria-hidden="true">$</span>
         <label class="sr-only" for="command">OpenSSL command</label>
@@ -51,7 +52,7 @@
       </form>
     </section>
 
-    <aside class="tools">
+    <aside class="tools" id="files-panel">
       <h2>Files</h2>
       <p class="hint">Files live in this tab. A sample <code>message.txt</code> is included. Download anything you want to keep.</p>
       <div class="buttons">
@@ -103,16 +104,18 @@ help</pre>
     </aside>
 
 
-  <section id="result-panel" class="result-panel" aria-labelledby="result-title" aria-live="polite" tabindex="-1" hidden>
-    <h2 id="result-title">Result</h2>
-    <div id="result-body"></div>
-  </section>
+
 
   <section class="workflows-panel" aria-labelledby="workflows-title">
     <div class="section-heading">
       <h2 id="workflows-title" tabindex="-1">Workflows</h2>
       <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
     </div>
+
+  <section id="result-panel" class="result-panel" aria-labelledby="result-title" aria-live="polite" tabindex="-1" hidden>
+    <h2 id="result-title">Result</h2>
+    <div id="result-body"></div>
+  </section>
     <div class="workflow-grid">
       <h3 class="workflow-group-title">Keys, certificates, and hashes</h3>
       <article class="workflow-card featured">
@@ -225,6 +228,17 @@ help</pre>
     <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
   </footer>
 
+  <dialog id="workspace-dialog" aria-labelledby="workspace-dialog-title">
+    <form method="dialog">
+      <h2 id="workspace-dialog-title">Workspace password</h2>
+      <label for="workspace-password">Password</label>
+      <input id="workspace-password" type="password" autocomplete="new-password">
+      <div class="dialog-actions">
+        <button value="cancel">Cancel</button>
+        <button id="workspace-confirm" value="confirm">Continue</button>
+      </div>
+    </form>
+  </dialog>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <script src="./app.js" defer></script>
 </body>

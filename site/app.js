@@ -43,6 +43,9 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
+  const workspaceDialog = document.getElementById("workspace-dialog");
+  const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
+  const workspacePassword = document.getElementById("workspace-password");
   const mapSelects = [...document.querySelectorAll("[data-map]")];
   const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => {
     element.removeAttribute("role");
@@ -134,7 +137,8 @@
       }
       button.dataset.blocked = missing ? "1" : "";
       button.title = missing || "";
-      button.disabled = Boolean(missing) || running;
+      button.setAttribute("aria-disabled", missing ? "true" : "false");
+      button.disabled = running;
     }
   }
 
@@ -217,10 +221,6 @@
     resultTitle.textContent = `${title} · ${new Date().toLocaleTimeString()}`;
     resultBody.textContent = "";
     if (content) resultBody.appendChild(content);
-    if (workflowName) {
-      const card = document.querySelector(`[data-workflow="${workflowName}"]`)?.closest(".workflow-card");
-      if (card) card.insertAdjacentElement("afterend", resultPanel);
-    }
     resultPanel.scrollIntoView({ block: "nearest" });
     resultPanel.focus({ preventScroll: true });
   }
@@ -228,7 +228,6 @@
   function showFileResult(message) {
     fileResult.textContent = message;
     fileResult.hidden = false;
-    announce(message);
   }
 
   function checksContent(checks) {
@@ -292,11 +291,12 @@
     uploadButton.disabled = value;
     downloadButton.disabled = value;
     resetButton.disabled = value;
-    for (const button of workflowButtons) button.disabled = value || Boolean(button.dataset.blocked);
+    for (const button of workflowButtons) button.disabled = value;
     for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton]) button.disabled = value;
     for (const select of mapSelects) select.disabled = value;
     passwordInput.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
+    if (!value) updateReadiness();
   }
 
   function fileKind(name, bytes) {
@@ -353,7 +353,7 @@
         if (!allowed.includes(fileKind(name, files.get(name)))) continue;
         const option = document.createElement("option");
         option.value = name;
-        option.textContent = name;
+        option.textContent = mappedFrom.has(name) ? `${name} (mapped from ${mappedFrom.get(name)})` : name;
         select.appendChild(option);
       }
       select.value = files.has(target) ? target : (files.has(previous) ? previous : "");
@@ -847,11 +847,6 @@
   async function runWorkflow(name) {
     if (running) return;
     const focusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    for (const [target, source] of mappedFrom) {
-      if (["cert.pem", "key.pem", "chain.pem", "root.pem", "message.txt"].includes(target)) {
-        append(`Warning: this workflow may overwrite mapped ${target} (from ${source}).`, "error");
-      }
-    }
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
       writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
     }
@@ -979,6 +974,10 @@
     }
     if (name === "csr-sign") {
       await runCsrSign();
+      return;
+    }
+    const mappedTargets = [...mappedFrom.entries()].filter(([target]) => ["cert.pem", "key.pem", "chain.pem", "root.pem", "message.txt"].includes(target));
+    if (mappedTargets.length > 0 && !window.confirm(`This workflow may overwrite mapped input(s): ${mappedTargets.map(([target, source]) => `${target} (from ${source})`).join(", ")}. Continue?`)) {
       return;
     }
     const commands = workflows[name];
@@ -1156,7 +1155,6 @@
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "TLS readiness passed: key match, SAN/EKU present, chain verified.";
       finishWorkflow("tls", true, "TLS readiness passed.");
-      announce("TLS readiness passed.");
       append("TLS readiness passed: key match, SAN/EKU present, chain verified.");
     } catch (error) {
       if (checks.length) showResult("TLS readiness", checksContent(checks), "tls");
@@ -1164,7 +1162,6 @@
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `TLS readiness failed: ${error instanceof Error ? error.message : String(error)}`;
       finishWorkflow("tls", false, workflowResult.textContent);
-      announce(workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -1307,6 +1304,21 @@
     );
   }
 
+  function askWorkspacePassword(title) {
+    return new Promise((resolve) => {
+      workspaceDialogTitle.textContent = title;
+      workspacePassword.value = "";
+      workspaceDialog.returnValue = "";
+      const onClose = () => {
+        workspaceDialog.removeEventListener("close", onClose);
+        resolve(workspaceDialog.returnValue === "confirm" ? workspacePassword.value : null);
+      };
+      workspaceDialog.addEventListener("close", onClose);
+      workspaceDialog.showModal();
+      workspacePassword.focus();
+    });
+  }
+
   function downloadBlob(blob, name) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1392,7 +1404,7 @@
     try {
       let payload = JSON.parse(await file.text());
       if (payload.encrypted) {
-        const password = window.prompt("Enter the workspace export password:");
+        const password = await askWorkspacePassword("Enter the workspace export password");
         if (!password) return;
         const salt = base64ToBytes(payload.salt);
         const iv = base64ToBytes(payload.iv);
@@ -1423,7 +1435,7 @@
       renderFiles();
       showFileResult(`Imported ${files.size} file(s). Treat the contents as sensitive.`);
     } catch (error) {
-      showFileResult(error instanceof Error ? error.message : String(error));
+      showFileResult(error?.name === "OperationError" ? "Incorrect password or invalid workspace." : (error instanceof Error ? error.message : String(error)));
     }
   }
 
@@ -1460,7 +1472,14 @@
   });
 
   for (const button of workflowButtons) {
-    button.addEventListener("click", () => void runWorkflow(button.dataset.workflow));
+    button.addEventListener("click", () => {
+      if (button.dataset.blocked) {
+        append(`Cannot run ${button.dataset.workflow}: ${button.title}`, "error");
+        announce(button.title);
+        return;
+      }
+      void runWorkflow(button.dataset.workflow);
+    });
   }
   for (const select of mapSelects) {
     select.addEventListener("change", () => void applyMapping(select));
