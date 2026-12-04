@@ -110,104 +110,7 @@
 
 
 
-    <div class="workflow-grid">
-      <h3 class="workflow-group-title" id="workflow-group-validate" tabindex="-1">Validate & inspect</h3>
-      <article class="workflow-card">
-        <h4>TLS readiness check</h4>
-        <p>Check a certificate, private key, and chain for key match, validity, SANs, EKU, chain verification, and CRL status when present.</p>
-        <p class="outputs">Requires <code>cert.pem</code>, <code>key.pem</code>, and <code>chain.pem</code> or <code>root.pem</code>.</p>
-        <p class="card-status" data-card-status="tls" role="status"></p>
-        <button type="button" data-workflow="tls" aria-label="Run TLS certificate readiness check">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>Certificate inventory</h4>
-        <p>Inspect all uploaded certificates and export subject, issuer, serial, validity, and SAN metadata.</p>
-        <p class="outputs">Output: <code>inventory.csv</code>.</p>
-        <p class="card-status" data-card-status="inventory" role="status"></p>
-        <button type="button" data-workflow="inventory" aria-label="Run certificate inventory workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>Chain builder</h4>
-        <p>Combine a leaf certificate with a mapped chain, verify it, and export the ordered PEM bundle.</p>
-        <p class="outputs">Uses <code>cert.pem</code> and <code>chain.pem</code>; outputs <code>chain-built.pem</code>.</p>
-        <p class="card-status" data-card-status="chain-builder" role="status"></p>
-        <button type="button" data-workflow="chain-builder" aria-label="Run certificate chain builder workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>Self-signed verify demo</h4>
-        <p>Generate a self-signed test certificate and validate it with <code>openssl verify</code>. This demonstrates verification; it does not validate a user-supplied chain.</p>
-        <p class="outputs">Output: <code>cert.pem: OK</code>.</p>
-        <p class="card-status" data-card-status="chain" role="status"></p>
-        <button type="button" data-workflow="chain" aria-label="Run certificate chain verify workflow">Run workflow</button>
-      </article>
-      <h3 class="workflow-group-title" id="workflow-group-create" tabindex="-1">Create & issue</h3>
-      <article class="workflow-card">
-        <h4>CSR + certificate</h4>
-        <p>Create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity.</p>
-        <p class="outputs">Outputs: <code>request.csr</code> and <code>cert.pem</code>.</p>
-        <p class="card-status" data-card-status="csr" role="status"></p>
-        <button type="button" data-workflow="csr" aria-label="Run CSR and certificate workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>Sign uploaded CSR</h4>
-        <p>Sign a mapped CSR with a mapped CA certificate and key. Applies a generated SAN policy from the CSR SAN field or the default <code>service.example</code>; verify the result.</p>
-        <p class="outputs">Uses <code>request.csr</code>, <code>root.pem</code>, and <code>key.pem</code>; outputs <code>signed.pem</code>.</p>
-        <p class="card-status" data-card-status="csr-sign" role="status"></p>
-        <button type="button" data-workflow="csr-sign" aria-label="Run uploaded CSR signing workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>Local CA + CRL (revokes leaf)</h4>
-        <p>Create a local CA, issue a leaf certificate with SAN/EKU, revoke it, verify CRL rejection, and generate a CRL.</p>
-        <p class="outputs">Outputs: <code>ca.pem</code>, <code>leaf.pem</code>, and <code>ca.crl</code>.</p>
-        <p class="card-status" data-card-status="ca" role="status"></p>
-        <button type="button" data-workflow="ca" aria-label="Run local CA issuance workflow">Run workflow</button>
-      </article>
-      <h3 class="workflow-group-title" id="workflow-group-sign" tabindex="-1">Sign & encrypt</h3>
-      <article class="workflow-card">
-        <h4>Digest + sign/verify</h4>
-        <p>Compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature.</p>
-        <p class="outputs">Outputs: digest text and <code>message.sig</code>.</p>
-        <p class="card-status" data-card-status="sign" role="status"></p>
-        <button type="button" data-workflow="sign" aria-label="Run digest and signing workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>CMS sign + verify</h4>
-        <p>Sign a message with a certificate and key, verify the CMS envelope, and compare the recovered content.</p>
-        <p class="outputs">Outputs: <code>message.p7s</code> and <code>verified.txt</code>.</p>
-        <p class="card-status" data-card-status="cms" role="status"></p>
-        <button type="button" data-workflow="cms" aria-label="Run CMS signing and verification workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>CMS encrypt/decrypt</h4>
-        <p>Encrypt a message for a certificate, decrypt it with the matching key, and compare the content digests.</p>
-        <p class="outputs">Outputs: <code>message.p7m</code> and <code>decrypted.txt</code>.</p>
-        <p class="card-status" data-card-status="cms-encrypt" role="status"></p>
-        <button type="button" data-workflow="cms-encrypt" aria-label="Run CMS encryption and decryption workflow">Run workflow</button>
-      </article>
-      <h3 class="workflow-group-title" id="workflow-group-pqc" tabindex="-1">PQC & key operations</h3>
-      <article class="workflow-card featured">
-        <h4>PQC keygen + signing</h4>
-        <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
-        <p class="outputs">Outputs: <code>mlkem.pem</code>, <code>mldsa.pem</code>, public keys, and <code>message.sig</code>.</p>
-        <p class="card-status" data-card-status="pqc" role="status"></p>
-        <button type="button" data-workflow="pqc" aria-label="Run PQC keygen and signing workflow">Run workflow</button>
-      </article>
-      <article class="workflow-card">
-        <h4>ML-KEM encap/decap</h4>
-        <p>Generate an ML-KEM keypair, encapsulate a shared secret, and recover it with the private key.</p>
-        <p class="outputs">Outputs: <code>ciphertext.bin</code>, <code>secret.enc</code>, and <code>secret.dec</code>.</p>
-        <p class="card-status" data-card-status="kem" role="status"></p>
-        <button type="button" data-workflow="kem" aria-label="Run ML-KEM encapsulation and decapsulation workflow">Run workflow</button>
-      </article>
-      <h3 class="workflow-group-title" id="workflow-group-convert" tabindex="-1">Convert & package</h3>
-      <article class="workflow-card">
-        <h4>PEM / DER / PKCS#12</h4>
-        <p>Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle. Requires the bundle password under Files → Workflow inputs.</p>
-        <p class="outputs">Outputs: <code>cert.der</code> and <code>bundle.p12</code>.</p>
-        <p class="card-status" data-card-status="convert" role="status"></p>
-        <button type="button" data-workflow="convert" aria-label="Run PEM, DER, and PKCS12 workflow">Run workflow</button>
-      </article>
-    </div>
+    <div class="workflow-grid" id="workflow-grid"></div>
     <p id="workflow-result" class="workflow-result"></p>
   </section>
     <section class="tools tab-panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
@@ -339,6 +242,7 @@
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  <script src="./workflows.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>

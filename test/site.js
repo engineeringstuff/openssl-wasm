@@ -164,6 +164,40 @@ function serve(request, response) {
       throw new Error("offline status was not shown");
     }
 
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
+
+    await page.click("#tab-files");
+    const fileUi = await page.evaluate(() => ({
+      dropzone: Boolean(document.querySelector("#dropzone")),
+      search: Boolean(document.querySelector("#file-search")),
+      filter: Boolean(document.querySelector("#file-filter")),
+      sort: Boolean(document.querySelector("#file-sort")),
+      selectAll: Boolean(document.querySelector("#select-all")),
+      actions: document.querySelectorAll("#file-list .file-actions button").length,
+      label: document.querySelector("#file-list").getAttribute("aria-label"),
+    }));
+    if (!fileUi.dropzone || !fileUi.search || !fileUi.filter || !fileUi.sort || fileUi.actions === 0) {
+      throw new Error("file-manager controls are incomplete");
+    }
+    if (fileUi.label !== "Files") throw new Error("file list is not labelled");
+    await page.click("#open-setup");
+    if (!(await page.evaluate(() => document.querySelector("#setup-dialog").open))) {
+      throw new Error("setup dialog did not open");
+    }
+    await page.click("#setup-done");
+
+    const tabs = await page.evaluate(() => ({
+      count: document.querySelectorAll('[role="tab"]').length,
+      panels: document.querySelectorAll('[role="tabpanel"]').length,
+      selected: document.querySelectorAll('[role="tab"][aria-selected="true"]').length,
+      nav: performance.getEntriesByType("navigation")[0]?.domContentLoadedEventEnd || 0,
+    }));
+    if (tabs.count !== 3 || tabs.panels !== 3 || tabs.selected !== 1) throw new Error("tab semantics are incomplete");
+    if (tabs.nav > 10000) throw new Error(`site load exceeded budget: ${Math.round(tabs.nav)}ms`);
+
     const serviceWorker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unavailable";
       const registration = await navigator.serviceWorker.ready;
@@ -175,7 +209,7 @@ function serve(request, response) {
     if ([...requestOrigins].some((origin) => origin !== `http://127.0.0.1:${port}`)) {
       throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
     }
-    console.log("Site console passed: version, upload, PQC keygen, thirteen workflows, local-only requests, service worker");
+    console.log("Site console passed: version, upload, PQC keygen, thirteen workflows, file manager, setup dialog, tabs, load budget, local-only requests, service worker");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

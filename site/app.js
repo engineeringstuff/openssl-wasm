@@ -1,6 +1,58 @@
 "use strict";
 
 (() => {
+  const workflowDefs = window.WORKFLOW_MANIFEST || [];
+  function renderWorkflowCards() {
+    const grid = document.getElementById("workflow-grid");
+    if (!grid) return;
+    grid.textContent = "";
+    const groups = [];
+    for (const def of workflowDefs) {
+      if (!groups.some((group) => group.id === def.group)) groups.push({ id: def.group, title: def.groupTitle });
+    }
+    for (const group of groups) {
+      const section = document.createElement("section");
+      section.className = "workflow-group";
+      section.setAttribute("aria-labelledby", `workflow-group-${group.id}`);
+      const heading = document.createElement("h3");
+      heading.className = "workflow-group-title";
+      heading.id = `workflow-group-${group.id}`;
+      heading.tabIndex = -1;
+      heading.textContent = group.title;
+      section.appendChild(heading);
+      for (const def of workflowDefs.filter((entry) => entry.group === group.id)) {
+        const card = document.createElement("article");
+        card.className = `workflow-card${def.featured ? " featured" : ""}`;
+        const title = document.createElement("h4");
+        title.textContent = def.label;
+        title.id = `workflow-title-${def.id}`;
+        card.setAttribute("aria-labelledby", title.id);
+        const details = document.createElement("details");
+        details.className = "card-details";
+        const summary = document.createElement("summary");
+        summary.textContent = "Details";
+        const description = document.createElement("p");
+        description.textContent = def.description;
+        const outputs = document.createElement("p");
+        outputs.className = "outputs";
+        outputs.textContent = `Needs: ${def.needs}${def.outputs.length ? ` · Creates: ${def.outputs.slice(0, 3).join(", ")}${def.outputs.length > 3 ? ", …" : ""}` : ""}.`;
+        details.append(summary, description, outputs);
+        const status = document.createElement("p");
+        status.className = "card-status";
+        status.dataset.cardStatus = def.id;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.workflow = def.id;
+        button.textContent = "Run workflow";
+        button.setAttribute("aria-label", `Run ${def.label} workflow`);
+        card.append(title, details, status, button);
+        section.appendChild(card);
+      }
+      grid.appendChild(section);
+    }
+  }
+  renderWorkflowCards();
+
   const terminal = document.getElementById("terminal");
   const form = document.getElementById("command-form");
   const input = document.getElementById("command");
@@ -109,29 +161,10 @@
   const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
   const mappedFrom = new Map();
   const keyWorkflows = new Set(["pqc", "csr", "convert", "sign", "kem", "cms", "ca", "csr-sign", "cms-encrypt"]);
-  const workflowManifest = {
-    pqc: { group: "pqc", label: "PQC keygen + signing", outputs: ["mlkem.pem", "mlkem.pub", "mldsa.pem", "mldsa.pub", "message.sig"] },
-    csr: { group: "create", label: "CSR + certificate", outputs: ["mldsa.pem", "request.csr", "cert.pem"] },
-    convert: { group: "convert", label: "PEM / DER / PKCS#12", outputs: ["mldsa.pem", "request.csr", "cert.pem", "cert.der", "bundle.p12"] },
-    sign: { group: "sign", label: "Digest + sign/verify", outputs: ["mldsa.pem", "mldsa.pub", "message.sig"] },
-    chain: { group: "validate", label: "Self-signed verify demo", outputs: ["mldsa.pem", "request.csr", "cert.pem"] },
-    kem: { group: "pqc", label: "ML-KEM encap/decap", outputs: ["mlkem.pem", "mlkem.pub", "ciphertext.bin", "secret.enc", "secret.dec"] },
-    cms: { group: "sign", label: "CMS sign + verify", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7s", "verified.txt"] },
-    ca: { group: "create", label: "Local CA + CRL (revokes leaf)", outputs: ["ca-key.pem", "ca.pem", "leaf-key.pem", "leaf.csr", "leaf.pem", "ca.crl"] },
-    "csr-sign": { group: "create", label: "Sign uploaded CSR", outputs: ["signed.pem"] },
-    inventory: { group: "validate", label: "Certificate inventory", outputs: ["inventory.csv"] },
-    "chain-builder": { group: "validate", label: "Chain builder", outputs: ["chain-built.pem"] },
-    "cms-encrypt": { group: "sign", label: "CMS encrypt/decrypt", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7m", "decrypted.txt"] },
-    tls: { group: "validate", label: "TLS readiness check", outputs: [] },
-  };
-  const workflowOutputs = Object.fromEntries(Object.entries(workflowManifest).map(([name, item]) => [name, item.outputs]));
-  const workflowNeeds = {
-    pqc: "message.txt", csr: "generated key", convert: "bundle password", sign: "message.txt",
-    chain: "generated certificate", kem: "generated key", cms: "message.txt", ca: "generated CA",
-    "csr-sign": "request.csr + CA cert + CA key", inventory: "a certificate", "chain-builder": "leaf + chain/root",
-    "cms-encrypt": "message.txt", tls: "cert.pem + key.pem + root/chain",
-  };
-  const workflowLabels = Object.fromEntries(Object.entries(workflowManifest).map(([name, item]) => [name, item.label]));
+  const workflowManifest = Object.fromEntries(workflowDefs.map((def) => [def.id, def]));
+  const workflowOutputs = Object.fromEntries(workflowDefs.map((def) => [def.id, def.outputs]));
+  const workflowNeeds = Object.fromEntries(workflowDefs.map((def) => [def.id, def.needs]));
+  const workflowLabels = Object.fromEntries(workflowDefs.map((def) => [def.id, def.label]));
   const setupTargets = {
     tls: ["map-cert", "map-key", "map-root"],
     inventory: ["upload-button"],
@@ -1925,53 +1958,6 @@
     }
   }
 
-  function groupWorkflows() {
-    const grid = document.querySelector(".workflow-grid");
-    const sections = [];
-    let current = null;
-    for (const child of [...grid.children]) {
-      if (child.matches(".workflow-group-title")) {
-        current = document.createElement("section");
-        current.className = "workflow-group";
-        current.setAttribute("aria-labelledby", child.id);
-        current.appendChild(child);
-        sections.push(current);
-      } else if (current) {
-        current.appendChild(child);
-      }
-    }
-    grid.replaceChildren(...sections);
-  }
-
-  function syncWorkflowMetadata() {
-    for (const [name, meta] of Object.entries(workflowManifest)) {
-      const card = document.querySelector(`[data-workflow="${name}"]`)?.closest(".workflow-card");
-      if (!card) continue;
-      const button = card.querySelector("[data-workflow]");
-      button?.setAttribute("aria-label", `Run ${meta.label} workflow`);
-      const outputs = card.querySelector(".outputs");
-      if (outputs) {
-        outputs.textContent = `Needs: ${workflowNeeds[name] || "workflow inputs"} · Creates: ${meta.outputs.slice(0, 3).join(", ")}${meta.outputs.length > 3 ? ", …" : ""}.`;
-      }
-    }
-  }
-
-  function compactCards() {
-    for (const card of document.querySelectorAll(".workflow-card")) {
-      const details = document.createElement("details");
-      details.className = "card-details";
-      const summary = document.createElement("summary");
-      summary.textContent = "Details";
-      details.appendChild(summary);
-      for (const child of [...card.children]) {
-        if (child.matches("p:not(.card-status)")) details.appendChild(child);
-      }
-      const status = card.querySelector(".card-status");
-      if (status) card.insertBefore(details, status);
-      else card.appendChild(details);
-    }
-  }
-
   function openFileInFiles(name) {
     if (!files.has(name)) return;
     showTab("files");
@@ -2036,9 +2022,6 @@
   });
 
   const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "console";
-  groupWorkflows();
-  syncWorkflowMetadata();
-  compactCards();
   updateReadiness();
   showTab(initialTab, false);
   updateTabCounts();

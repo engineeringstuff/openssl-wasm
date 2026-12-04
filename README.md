@@ -33,6 +33,16 @@ file upload/download, workflow setup, certificate and CSR inspection, CMS,
 PKCS#12, TLS readiness, local CA/CRL, and post-quantum key and signing
 workflows. Files never leave the browser tab, and the PWA can reload offline.
 
+## Documentation
+
+- [Product overview](docs/overview.md)
+- [Browser support](docs/browser-support.md)
+- [Threat model](docs/threat-model.md)
+- [Security maintenance](docs/security-maintenance.md)
+- [Release trust and verification](docs/release-trust.md)
+- [Performance notes](docs/performance.md)
+- [Roadmap](ROADMAP.md)
+
 ## Requirements
 
 - Docker with a running daemon for builds.
@@ -46,7 +56,8 @@ workflows. Files never leave the browser tab, and the PWA can reload offline.
 - `bin/` — generated WASM artifacts and build logs.
 - `src/` — Docker image, build scripts, embedded config, and a runnable example.
 - `test/` — on-demand smoke, browser, worker, ESM, build, package, release, and supply-chain tests.
-- `docs/` — support matrix, release policy, signing guide, Phase 0 baseline, and decision records.
+- `docs/` — overview, threat model, browser support, security maintenance, performance, release trust, support matrix, and release policy.
+- `ROADMAP.md` — current priorities and non-goals.
 - `site/` — static PWA console and its GitHub Pages build output (`site/dist` is generated).
 - `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` — project governance.
 - `.github/` — issue/PR templates and maintainer ownership.
