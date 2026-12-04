@@ -31,6 +31,17 @@ The sidebar runs complete local sequences for:
 - SHA-256 digest plus ML-DSA sign/verify.
 - Certificate-chain verification.
 
+## Local files
+
+Use **Open files** or drag files onto the page to work with real certificates,
+CSRs, keys, DER files, and PKCS#12 bundles. Files are read into this tab only;
+they are not uploaded, cached by the service worker, or written to browser
+storage. The limit is 10 MB per file and 25 MB total.
+
+Use the optional password field for encrypted private keys or PKCS#12 bundles.
+The value is passed to OpenSSL for the inspection command and is not written to
+the terminal or command history. Private-key files trigger a visible warning.
+
 ## Scope
 
 The console runs a single OpenSSL command per worker request. Commands that

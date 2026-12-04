@@ -10,8 +10,12 @@
   const downloadButton = document.getElementById("download-button");
   const resetButton = document.getElementById("reset-button");
   const fileInput = document.getElementById("file-input");
+  const passwordInput = document.getElementById("password");
+  const keyWarning = document.getElementById("key-warning");
   const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
   const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
+  const maxFileBytes = 10 * 1024 * 1024;
+  const maxTotalBytes = 25 * 1024 * 1024;
 
   const files = new Map();
   const history = [];
@@ -42,6 +46,35 @@
     if (!value) input.focus();
   }
 
+  function fileKind(name, bytes) {
+    const lower = name.toLowerCase();
+    const head = new TextDecoder().decode(bytes.slice(0, 4096));
+    if (head.includes("BEGIN CERTIFICATE")) return "certificate";
+    if (head.includes("CERTIFICATE REQUEST")) return "csr";
+    if (head.includes("PRIVATE KEY")) return "key";
+    if (/\.(p12|pfx)$/.test(lower)) return "pkcs12";
+    if (bytes.length > 0 && bytes[0] === 0x30) return "der";
+    if (/\.(pem|crt|cer|csr|key)$/.test(lower)) return "pem";
+    return "file";
+  }
+
+  function kindLabel(kind) {
+    return {
+      certificate: "certificate",
+      csr: "CSR",
+      key: "private key",
+      pkcs12: "PKCS#12",
+      der: "DER",
+      pem: "PEM",
+      file: "file",
+    }[kind] || "file";
+  }
+
+  function updateKeyWarning() {
+    const hasKey = [...files.entries()].some(([name, bytes]) => fileKind(name, bytes) === "key");
+    keyWarning.hidden = !hasKey;
+  }
+
   function renderFiles() {
     fileList.textContent = "";
     const names = [...files.keys()].sort();
@@ -50,19 +83,46 @@
       empty.textContent = "No files";
       empty.className = "hint";
       fileList.appendChild(empty);
+      updateKeyWarning();
       return;
     }
     for (const name of names) {
+      const bytes = files.get(name);
+      const kind = fileKind(name, bytes);
       const item = document.createElement("li");
-      const label = document.createElement("span");
-      label.textContent = `${name} (${files.get(name).byteLength} bytes)`;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "get";
-      button.addEventListener("click", () => downloadFile(name));
-      item.append(label, button);
+      const meta = document.createElement("div");
+      meta.className = "file-meta";
+      const title = document.createElement("strong");
+      title.textContent = name;
+      const detail = document.createElement("small");
+      detail.textContent = `${kindLabel(kind)} · ${bytes.byteLength} bytes`;
+      meta.append(title, detail);
+
+      const actions = document.createElement("div");
+      actions.className = "file-actions";
+      if (kind !== "file" && kind !== "pem") {
+        const inspect = document.createElement("button");
+        inspect.type = "button";
+        inspect.textContent = "inspect";
+        inspect.addEventListener("click", () => void inspectFile(name));
+        actions.appendChild(inspect);
+      }
+      const download = document.createElement("button");
+      download.type = "button";
+      download.textContent = "get";
+      download.addEventListener("click", () => downloadFile(name));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "rm";
+      remove.addEventListener("click", () => {
+        files.delete(name);
+        renderFiles();
+      });
+      actions.append(download, remove);
+      item.append(meta, actions);
       fileList.appendChild(item);
     }
+    updateKeyWarning();
   }
 
   function safeName(name) {
@@ -92,6 +152,72 @@
     link.download = safe.split("/").pop();
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleFiles(fileListToLoad) {
+    let total = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
+    for (const file of fileListToLoad || []) {
+      const name = safeName(file.name);
+      if (!name) {
+        append(`Skipped unsafe file name: ${file.name}`);
+        continue;
+      }
+      if (file.size > maxFileBytes) {
+        append(`Skipped ${name}: larger than 10 MB`);
+        continue;
+      }
+      const previous = files.get(name);
+      const nextTotal = total - (previous ? previous.byteLength : 0) + file.size;
+      if (nextTotal > maxTotalBytes) {
+        append(`Skipped ${name}: total file size would exceed 25 MB`);
+        continue;
+      }
+      files.set(name, new Uint8Array(await file.arrayBuffer()));
+      total = nextTotal;
+      append(`Opened ${name}`);
+    }
+    renderFiles();
+  }
+
+  async function inspectFile(name) {
+    const safe = safeName(name);
+    if (!safe || !files.has(safe) || running) return;
+    const bytes = files.get(safe);
+    const kind = fileKind(safe, bytes);
+    const head = new TextDecoder().decode(bytes.slice(0, 4096));
+    const password = passwordInput.value;
+    let args;
+    if (kind === "certificate" || kind === "pem") {
+      args = ["x509", "-in", safe, "-text", "-noout"];
+    } else if (kind === "csr") {
+      args = ["req", "-in", safe, "-text", "-noout"];
+    } else if (kind === "key") {
+      args = ["pkey", "-in", safe, "-text", "-noout"];
+      if (head.includes("ENCRYPTED PRIVATE KEY")) args.push("-passin", `pass:${password}`);
+    } else if (kind === "pkcs12") {
+      args = ["pkcs12", "-in", safe, "-info", "-noout", "-passin", `pass:${password}`];
+    } else if (kind === "der") {
+      args = ["asn1parse", "-inform", "DER", "-in", safe];
+    } else {
+      append(`No inspector available for ${safe}`);
+      return;
+    }
+    setRunning(true);
+    append(`Inspecting ${safe} (${kindLabel(kind)})`);
+    try {
+      const result = await runOpenSSL(args);
+      if (result.stdout) append(result.stdout);
+      if (result.stderr) append(result.stderr);
+      if (result.error) append(`error: ${result.error}`);
+      if (result.code !== 0) append(`exit code: ${result.code}`);
+      files.clear();
+      for (const file of result.files || []) writeLocalFile(file.name, file.data);
+      renderFiles();
+    } catch (error) {
+      append(`error: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setRunning(false);
+    }
   }
 
   function tokenize(line) {
@@ -346,6 +472,19 @@
   }
 
   uploadButton.addEventListener("click", () => fileInput.click());
+  window.addEventListener("dragenter", (event) => {
+    event.preventDefault();
+    document.body.classList.add("dragging");
+  });
+  window.addEventListener("dragover", (event) => event.preventDefault());
+  window.addEventListener("dragleave", (event) => {
+    if (event.relatedTarget === null) document.body.classList.remove("dragging");
+  });
+  window.addEventListener("drop", (event) => {
+    event.preventDefault();
+    document.body.classList.remove("dragging");
+    void handleFiles(event.dataTransfer.files);
+  });
   downloadButton.addEventListener("click", () => {
     if (files.size === 1) downloadFile([...files.keys()][0]);
     else append("Usage: download FILE");
@@ -357,10 +496,7 @@
   });
 
   fileInput.addEventListener("change", async () => {
-    for (const file of fileInput.files || []) {
-      writeLocalFile(file.name, new Uint8Array(await file.arrayBuffer()));
-      append(`Uploaded ${file.name}`);
-    }
+    await handleFiles(fileInput.files);
     fileInput.value = "";
   });
 
@@ -392,5 +528,6 @@
   window.__CONSOLE_READY__ = true;
   window.__CONSOLE_RUN__ = runLine;
   window.__CONSOLE_WORKFLOW__ = runWorkflow;
+  window.__CONSOLE_INSPECT__ = inspectFile;
   input.focus();
 })();

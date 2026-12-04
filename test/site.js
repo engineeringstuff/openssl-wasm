@@ -89,6 +89,13 @@ function serve(request, response) {
       }
     }
 
+    await page.evaluate(() => window.__CONSOLE_INSPECT__("cert.pem"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Algorithm: ML-DSA-65"));
+    await page.fill("#password", "test");
+    await page.evaluate(() => window.__CONSOLE_INSPECT__("bundle.p12"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("PKCS7 Encrypted data"));
+    if (await page.isHidden("#key-warning")) throw new Error("private key warning did not appear");
+
     const serviceWorker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unavailable";
       const registration = await navigator.serviceWorker.ready;
