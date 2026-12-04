@@ -25,6 +25,7 @@ openssl.wasm 5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55
 
 - The pre-promotion smoke gate passed all 15 checks.
 - The checked-in artifact passed the full smoke suite and ESM import.
+- PQC regression checks passed for ML-KEM/ML-DSA availability and key generation; see `docs/post-quantum.md`.
 - A second independent build matched the checked-in `openssl.js`,
   `openssl.wasm`, `build.json`, `SHA256SUMS`, and `sbom.json`.
 - Evidence is recorded in `docs/reproducibility-evidence.json`.

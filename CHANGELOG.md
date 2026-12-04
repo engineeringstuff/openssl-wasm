@@ -11,6 +11,8 @@ All notable changes to this project are documented here.
 - Deprecated the OpenSSL 3.1 npm range (`3.1.0` through `3.1.2`, including the
   `3.1.1-1`/`3.1.1-2` prereleases) with a migration notice and added the `lts`
   dist-tag pointing to `3.5.10`.
+- Added PQC regression coverage for ML-KEM/ML-DSA algorithm availability and
+  key generation, plus `docs/post-quantum.md` migration guidance.
 - Created the project release key
   `B2F8DF290EC002EAF073BA0A32499492B4926B1A`, signed `v3.5.10` artifact metadata,
   and published the public key and a `v3.5.10-signed` pointer.

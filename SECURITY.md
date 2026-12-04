@@ -37,7 +37,10 @@ upstream OpenSSL still supports the version.
   metadata will be published as a new npm version; published versions are
   immutable.
 
-See [`docs/supported-versions.md`](docs/supported-versions.md) and
+Post-quantum algorithm availability is documented in
+[`docs/post-quantum.md`](docs/post-quantum.md); it is a migration capability,
+not a security certification. See
+[`docs/supported-versions.md`](docs/supported-versions.md) and
 [`docs/maintenance.md`](docs/maintenance.md) for the artifact policy and
 refresh process.
 

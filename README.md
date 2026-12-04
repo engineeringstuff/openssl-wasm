@@ -66,6 +66,15 @@ historical. This project does not backport OpenSSL CVEs. Report vulnerabilities
 privately using [`SECURITY.md`](SECURITY.md); never put exploit details in a
 public issue.
 
+## Post-quantum readiness
+
+The 3.5.10 LTS artifact includes ML-KEM, ML-DSA, SLH-DSA, and hybrid TLS groups.
+The package is useful for offline or browser-side PQC tooling where WebCrypto
+does not yet expose these algorithms. The WASM build is not audited or
+FIPS-validated, so treat this as a migration capability rather than a security
+certification. See [`docs/post-quantum.md`](docs/post-quantum.md) and run
+`npm run test:pqc`.
+
 ## Install and use
 
 ```bash

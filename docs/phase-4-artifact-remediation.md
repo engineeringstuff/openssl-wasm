@@ -54,7 +54,7 @@ Total size is roughly 15 MB including metadata.
 
 ## Verification
 
-- `npm test`: 34 build-system, 8 build-tag, 4 build-all, 11 browser-traversal, 6 package, 12 release, and 15 smoke checks pass.
+- `npm test`: 34 build-system, 8 build-tag, 4 build-all, 11 browser-traversal, 6 package, 12 release, 4 PQC, and 15 smoke checks pass.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
   and passed the full smoke suite. The default selection contains 84 refs
   (73 tags + 11 branches); the full sweep has not been run.

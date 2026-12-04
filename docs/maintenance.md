@@ -75,6 +75,7 @@ Cadence:
 - Check OpenSSL release announcements monthly.
 - Start a rebuild within one week of an OpenSSL 3.5.x security advisory.
 - Rebuild and publish a patch wrapper for each security-relevant 3.5.x update.
+- Re-run `npm run test:pqc` when changing the OpenSSL or emsdk version.
 - Review the Ubuntu snapshot and committed CA bundle quarterly.
 - Keep `3.1.2` and older artifacts marked historical/EOL; do not advertise them
   as security-supported.
