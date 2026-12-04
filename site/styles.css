@@ -136,9 +136,20 @@ button.danger { color: var(--danger); }
   border-radius: 8px;
   font-size: .78rem;
 }
-.workflow-grid { display: grid; gap: .5rem; margin-bottom: 1rem; }
-.workflow-grid button { text-align: left; }
-.workflow-grid button[data-workflow="pqc"] { border-color: #2f5d52; color: var(--accent); }
+.workflow-grid { display: grid; gap: .65rem; margin-bottom: 1rem; }
+.workflow-card {
+  border: 1px solid var(--border);
+  background: #0d1728;
+  border-radius: 10px;
+  padding: .7rem;
+}
+.workflow-card.featured { border-color: #2f5d52; background: #0c1c1b; }
+.workflow-card h3 { margin: 0 0 .35rem; font-size: .86rem; }
+.workflow-card p { margin: 0 0 .4rem; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+.workflow-card .outputs { color: #b6c6dc; }
+.workflow-card code { color: var(--accent); font-size: .72rem; }
+.workflow-card button { width: 100%; margin-top: .15rem; }
+.workflow-result { color: var(--accent); font-size: .78rem; min-height: 1.2em; margin: 0 0 1rem; }
 
 #file-list {
   list-style: none;

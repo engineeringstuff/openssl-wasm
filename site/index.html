@@ -33,12 +33,38 @@
       <h2>PQC readiness workflows</h2>
       <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
       <div class="workflow-grid">
-        <button type="button" data-workflow="pqc">ML-KEM + ML-DSA</button>
-        <button type="button" data-workflow="csr">CSR + certificate</button>
-        <button type="button" data-workflow="convert">PEM / DER / PKCS#12</button>
-        <button type="button" data-workflow="sign">Digest + sign/verify</button>
-        <button type="button" data-workflow="chain">Certificate chain verify</button>
+        <article class="workflow-card featured">
+          <h3>PQC keygen + signing</h3>
+          <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
+          <p class="outputs">Outputs: <code>mlkem.pem</code>, <code>mldsa.pem</code>, public keys, and <code>message.sig</code>.</p>
+          <button type="button" data-workflow="pqc">Run workflow</button>
+        </article>
+        <article class="workflow-card">
+          <h3>CSR + certificate</h3>
+          <p>Create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity.</p>
+          <p class="outputs">Outputs: <code>request.csr</code> and <code>cert.pem</code>.</p>
+          <button type="button" data-workflow="csr">Run workflow</button>
+        </article>
+        <article class="workflow-card">
+          <h3>PEM / DER / PKCS#12</h3>
+          <p>Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.</p>
+          <p class="outputs">Outputs: <code>cert.der</code> and <code>bundle.p12</code>.</p>
+          <button type="button" data-workflow="convert">Run workflow</button>
+        </article>
+        <article class="workflow-card">
+          <h3>Digest + sign/verify</h3>
+          <p>Compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature.</p>
+          <p class="outputs">Outputs: digest text and <code>message.sig</code>.</p>
+          <button type="button" data-workflow="sign">Run workflow</button>
+        </article>
+        <article class="workflow-card">
+          <h3>Certificate chain verify</h3>
+          <p>Generate a self-signed certificate and validate it with <code>openssl verify</code> against a CA file.</p>
+          <p class="outputs">Output: <code>cert.pem: OK</code>.</p>
+          <button type="button" data-workflow="chain">Run workflow</button>
+        </article>
       </div>
+      <p id="workflow-result" class="workflow-result" role="status"></p>
 
       <h2>Files</h2>
       <p class="hint">Files live in this tab. Download anything you want to keep.</p>

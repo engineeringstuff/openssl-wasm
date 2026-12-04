@@ -78,10 +78,17 @@ function serve(request, response) {
     await page.evaluate(() => window.__CONSOLE_RUN__("ls"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("mlkem.pem"));
 
-    for (const workflow of ["pqc", "csr", "convert", "sign", "chain"]) {
+    const workflowLabels = {
+      pqc: "PQC keygen + signing",
+      csr: "CSR + certificate",
+      convert: "PEM / DER / PKCS#12",
+      sign: "Digest + sign/verify",
+      chain: "Certificate chain verify",
+    };
+    for (const [workflow, label] of Object.entries(workflowLabels)) {
       await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
       const text = await page.textContent("#terminal");
-      if (!text.includes(`--- ${workflow} workflow ---`)) {
+      if (!text.includes(`--- ${label} workflow ---`)) {
         throw new Error(`workflow ${workflow} did not start`);
       }
       if (text.includes("exit code: 1")) {

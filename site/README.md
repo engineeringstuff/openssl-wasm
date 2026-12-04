@@ -25,11 +25,11 @@ Open `http://127.0.0.1:8080/`.
 
 The sidebar runs complete local sequences for:
 
-- ML-KEM and ML-DSA key generation, signing, and verification.
-- CSR creation, self-signed certificate generation, and X.509 inspection.
-- PEM/DER/PKCS#12 conversion and inspection.
-- SHA-256 digest plus ML-DSA sign/verify.
-- Certificate-chain verification.
+- **PQC keygen + signing:** generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify it. Outputs `mlkem.pem`, `mldsa.pem`, public keys, and `message.sig`.
+- **CSR + certificate:** create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity. Outputs `request.csr` and `cert.pem`.
+- **PEM / DER / PKCS#12:** convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle. Outputs `cert.der` and `bundle.p12`.
+- **Digest + sign/verify:** compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature. Outputs digest text and `message.sig`.
+- **Certificate chain verify:** generate a self-signed certificate and validate it with `openssl verify` against a CA file. Output `cert.pem: OK`.
 
 ## Local files
 

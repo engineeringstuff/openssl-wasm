@@ -13,6 +13,7 @@
   const passwordInput = document.getElementById("password");
   const keyWarning = document.getElementById("key-warning");
   const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
+  const workflowResult = document.getElementById("workflow-result");
   const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
   const maxFileBytes = 10 * 1024 * 1024;
   const maxTotalBytes = 25 * 1024 * 1024;
@@ -338,12 +339,23 @@
     };
     const commands = workflows[name];
     if (!commands) return;
+    const labels = {
+      pqc: "PQC keygen + signing",
+      csr: "CSR + certificate",
+      convert: "PEM / DER / PKCS#12",
+      sign: "Digest + sign/verify",
+      chain: "Certificate chain verify",
+    };
     setRunning(true);
-    append(`--- ${name} workflow ---`);
+    workflowResult.textContent = `Running ${labels[name]}…`;
+    append(`--- ${labels[name]} workflow ---`);
     try {
       for (const command of commands) {
         await runLine(command, { keepRunning: true });
       }
+      workflowResult.textContent = `${labels[name]} finished. Generated files are listed under Files.`;
+    } catch (error) {
+      workflowResult.textContent = `${labels[name]} failed: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
       setRunning(false);
     }
