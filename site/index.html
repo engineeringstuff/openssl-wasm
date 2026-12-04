@@ -19,53 +19,58 @@
     <div class="badge" id="status">local only · no uploads</div>
   </header>
 
+  <section class="workflows-panel" aria-labelledby="workflows-title">
+    <div class="section-heading">
+      <h2 id="workflows-title">PQC readiness workflows</h2>
+      <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
+    </div>
+    <div class="workflow-grid">
+      <article class="workflow-card featured">
+        <h3>PQC keygen + signing</h3>
+        <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
+        <p class="outputs">Outputs: <code>mlkem.pem</code>, <code>mldsa.pem</code>, public keys, and <code>message.sig</code>.</p>
+        <button type="button" data-workflow="pqc" aria-label="Run PQC keygen and signing workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>CSR + certificate</h3>
+        <p>Create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity.</p>
+        <p class="outputs">Outputs: <code>request.csr</code> and <code>cert.pem</code>.</p>
+        <button type="button" data-workflow="csr" aria-label="Run CSR and certificate workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>PEM / DER / PKCS#12</h3>
+        <p>Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.</p>
+        <p class="outputs">Outputs: <code>cert.der</code> and <code>bundle.p12</code>.</p>
+        <button type="button" data-workflow="convert" aria-label="Run PEM, DER, and PKCS12 workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>Digest + sign/verify</h3>
+        <p>Compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature.</p>
+        <p class="outputs">Outputs: digest text and <code>message.sig</code>.</p>
+        <button type="button" data-workflow="sign" aria-label="Run digest and signing workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>Certificate chain verify</h3>
+        <p>Generate a self-signed certificate and validate it with <code>openssl verify</code> against a CA file.</p>
+        <p class="outputs">Output: <code>cert.pem: OK</code>.</p>
+        <button type="button" data-workflow="chain" aria-label="Run certificate chain verify workflow">Run workflow</button>
+      </article>
+    </div>
+    <p id="workflow-result" class="workflow-result" role="status"></p>
+  </section>
+
   <main>
     <section class="terminal-shell" aria-label="OpenSSL command console">
-      <pre id="terminal" aria-live="polite"></pre>
+      <pre id="terminal" role="log" tabindex="0" aria-label="OpenSSL output" aria-live="polite"></pre>
       <form id="command-form" autocomplete="off">
-        <label for="command" class="prompt">$</label>
-        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst -sha256 file.txt, help" autofocus>
+        <span class="prompt" aria-hidden="true">$</span>
+        <label class="sr-only" for="command">OpenSSL command</label>
+        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" aria-label="OpenSSL command" placeholder="version, dgst -sha256 message.txt, help">
         <button type="submit">Run</button>
       </form>
     </section>
 
     <aside class="tools">
-      <h2>PQC readiness workflows</h2>
-      <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
-      <div class="workflow-grid">
-        <article class="workflow-card featured">
-          <h3>PQC keygen + signing</h3>
-          <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
-          <p class="outputs">Outputs: <code>mlkem.pem</code>, <code>mldsa.pem</code>, public keys, and <code>message.sig</code>.</p>
-          <button type="button" data-workflow="pqc">Run workflow</button>
-        </article>
-        <article class="workflow-card">
-          <h3>CSR + certificate</h3>
-          <p>Create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity.</p>
-          <p class="outputs">Outputs: <code>request.csr</code> and <code>cert.pem</code>.</p>
-          <button type="button" data-workflow="csr">Run workflow</button>
-        </article>
-        <article class="workflow-card">
-          <h3>PEM / DER / PKCS#12</h3>
-          <p>Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.</p>
-          <p class="outputs">Outputs: <code>cert.der</code> and <code>bundle.p12</code>.</p>
-          <button type="button" data-workflow="convert">Run workflow</button>
-        </article>
-        <article class="workflow-card">
-          <h3>Digest + sign/verify</h3>
-          <p>Compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature.</p>
-          <p class="outputs">Outputs: digest text and <code>message.sig</code>.</p>
-          <button type="button" data-workflow="sign">Run workflow</button>
-        </article>
-        <article class="workflow-card">
-          <h3>Certificate chain verify</h3>
-          <p>Generate a self-signed certificate and validate it with <code>openssl verify</code> against a CA file.</p>
-          <p class="outputs">Output: <code>cert.pem: OK</code>.</p>
-          <button type="button" data-workflow="chain">Run workflow</button>
-        </article>
-      </div>
-      <p id="workflow-result" class="workflow-result" role="status"></p>
-
       <h2>Files</h2>
       <p class="hint">Files live in this tab. Download anything you want to keep.</p>
       <div class="buttons">
@@ -76,7 +81,7 @@
       <p class="hint">Drop files here or open them from disk. Files are read into this tab and never sent to a server.</p>
       <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
       <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
-      <p id="key-warning" class="warning" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
+      <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
       <input id="file-input" type="file" multiple hidden>
       <ul id="file-list"></ul>
       <details>

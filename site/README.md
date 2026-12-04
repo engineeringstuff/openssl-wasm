@@ -39,8 +39,12 @@ they are not uploaded, cached by the service worker, or written to browser
 storage. The limit is 10 MB per file and 25 MB total.
 
 Use the optional password field for encrypted private keys or PKCS#12 bundles.
-The value is passed to OpenSSL for the inspection command and is not written to
-the terminal or command history. Private-key files trigger a visible warning.
+It is also used when the conversion workflow creates `bundle.p12`. The value is
+passed to OpenSSL but is not written to the terminal or command history.
+Private-key files trigger a visible warning.
+
+Reset requires confirmation from the button, removes all files, clears the
+terminal, clears command history, and clears the password field.
 
 ## Scope
 

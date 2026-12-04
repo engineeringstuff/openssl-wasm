@@ -85,6 +85,7 @@ function serve(request, response) {
       sign: "Digest + sign/verify",
       chain: "Certificate chain verify",
     };
+    await page.fill("#password", "test");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
       await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
       const text = await page.textContent("#terminal");
@@ -96,12 +97,18 @@ function serve(request, response) {
       }
     }
 
+    await page.evaluate(() => window.__CONSOLE_INSPECT__("request.csr"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Certificate Request"));
     await page.evaluate(() => window.__CONSOLE_INSPECT__("cert.pem"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Algorithm: ML-DSA-65"));
-    await page.fill("#password", "test");
     await page.evaluate(() => window.__CONSOLE_INSPECT__("bundle.p12"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("PKCS7 Encrypted data"));
     if (await page.isHidden("#key-warning")) throw new Error("private key warning did not appear");
+
+    await page.evaluate(() => window.__CONSOLE_RUN__("reset"));
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("sign"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("finished"));
+    if ((await page.textContent("#workflow-result")).includes("failed")) throw new Error("workflow failed after reset");
 
     const serviceWorker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unavailable";

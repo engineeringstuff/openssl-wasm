@@ -21,9 +21,21 @@ body {
   min-height: 100vh;
 }
 
-header, main, footer {
+header, main, footer, .workflows-panel {
   width: min(1100px, calc(100% - 2rem));
   margin: 0 auto;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 header {
@@ -64,8 +76,9 @@ main {
 
 .terminal-shell { overflow: hidden; }
 #terminal {
-  min-height: 55vh;
-  max-height: 65vh;
+  min-height: 300px;
+  height: clamp(300px, 45vh, 500px);
+  max-height: 52vh;
   overflow: auto;
   margin: 0;
   padding: 1rem;
@@ -99,6 +112,15 @@ input[type="text"] {
   outline: none;
 }
 input[type="text"]:focus { border-color: var(--accent); }
+input::placeholder { color: #a8b6c9; opacity: 1; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#terminal:focus-visible {
+  outline-offset: -2px;
+}
 
 button {
   border: 1px solid var(--border);
@@ -117,9 +139,10 @@ button.danger { color: var(--danger); }
 .hint { color: var(--muted); font-size: .8rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .password-label { display: block; margin: .85rem 0 .35rem; font-size: .8rem; color: var(--muted); }
-.password-label span { color: #64748b; }
+.password-label span { color: #a8b6c9; }
 #password {
   width: 100%;
+  min-height: 40px;
   border: 1px solid var(--border);
   background: #0b1424;
   color: var(--text);
@@ -136,7 +159,27 @@ button.danger { color: var(--danger); }
   border-radius: 8px;
   font-size: .78rem;
 }
-.workflow-grid { display: grid; gap: .65rem; margin-bottom: 1rem; }
+.workflows-panel {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border-radius: 14px;
+  padding: 1rem;
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .75rem;
+}
+.section-heading h2 { margin: 0; }
+.workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .65rem;
+}
 .workflow-card {
   border: 1px solid var(--border);
   background: #0d1728;
@@ -145,11 +188,12 @@ button.danger { color: var(--danger); }
 }
 .workflow-card.featured { border-color: #2f5d52; background: #0c1c1b; }
 .workflow-card h3 { margin: 0 0 .35rem; font-size: .86rem; }
-.workflow-card p { margin: 0 0 .4rem; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+.workflow-card p { margin: 0 0 .4rem; color: #c3d0e2; font-size: .8rem; line-height: 1.45; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
-.workflow-card button { width: 100%; margin-top: .15rem; }
-.workflow-result { color: var(--accent); font-size: .78rem; min-height: 1.2em; margin: 0 0 1rem; }
+.workflow-card button { width: 100%; min-height: 36px; margin-top: .15rem; }
+.workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
+.workflow-result.error { color: var(--danger); }
 
 #file-list {
   list-style: none;
@@ -170,7 +214,7 @@ button.danger { color: var(--danger); }
 #file-list .file-meta strong { display: block; overflow-wrap: anywhere; font-size: .78rem; }
 #file-list .file-meta small { color: var(--muted); font-size: .7rem; }
 #file-list .file-actions { display: flex; gap: .25rem; flex-shrink: 0; }
-#file-list button { padding: .2rem .35rem; font-size: .68rem; }
+#file-list button { min-height: 32px; padding: .35rem .5rem; font-size: .75rem; }
 .examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
 
 footer {
@@ -198,8 +242,23 @@ body.dragging::after {
   pointer-events: none;
 }
 
+@media (max-width: 900px) {
+  .workflow-grid {
+    grid-template-columns: repeat(5, minmax(240px, 78vw));
+    overflow-x: auto;
+    padding-bottom: .35rem;
+    scroll-snap-type: x proximity;
+  }
+  .workflow-card { scroll-snap-align: start; }
+}
+
 @media (max-width: 800px) {
   main { grid-template-columns: 1fr; }
   header { align-items: start; flex-direction: column; }
-  #terminal { max-height: 55vh; }
+  .section-heading { display: block; }
+  .section-heading .hint { margin-top: .3rem; }
+  #terminal { min-height: 260px; height: 42vh; max-height: 45vh; }
+  .file-actions button { min-height: 40px; }
+  .workflow-card button { min-height: 44px; }
+  button { min-height: 40px; }
 }

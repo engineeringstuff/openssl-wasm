@@ -27,12 +27,19 @@
   const worker = new Worker(`./worker.js?base=${encodeURIComponent(base)}`);
 
   function append(text, kind = "output") {
-    if (kind === "command") {
-      terminal.textContent += `\n$ ${text}\n`;
-    } else {
-      terminal.textContent += text.endsWith("\n") ? text : `${text}\n`;
-    }
+    const value = kind === "command"
+      ? `\n$ ${redactSecrets(text)}\n`
+      : `${text}${text.endsWith("\n") ? "" : "\n"}`;
+    terminal.appendChild(document.createTextNode(value));
     terminal.scrollTop = terminal.scrollHeight;
+  }
+
+  function redactSecrets(line) {
+    return String(line).replace(/(\bpass(?:in|out)?\s+pass:)\S+/gi, "$1******");
+  }
+
+  function focusCommand() {
+    if (window.matchMedia("(min-width: 801px)").matches) input.focus({ preventScroll: true });
   }
 
   function setRunning(value) {
@@ -44,19 +51,27 @@
     resetButton.disabled = value;
     for (const button of workflowButtons) button.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
-    if (!value) input.focus();
+    if (!value) focusCommand();
   }
 
   function fileKind(name, bytes) {
     const lower = name.toLowerCase();
     const head = new TextDecoder().decode(bytes.slice(0, 4096));
-    if (head.includes("BEGIN CERTIFICATE")) return "certificate";
     if (head.includes("CERTIFICATE REQUEST")) return "csr";
+    if (/BEGIN (NEW )?CERTIFICATE/.test(head)) return "certificate";
+    if (head.includes("PUBLIC KEY")) return "public";
     if (head.includes("PRIVATE KEY")) return "key";
     if (/\.(p12|pfx)$/.test(lower)) return "pkcs12";
     if (bytes.length > 0 && bytes[0] === 0x30) return "der";
     if (/\.(pem|crt|cer|csr|key)$/.test(lower)) return "pem";
+    if (/^[\x09\x0a\x0d\x20-\x7e]*$/.test(head) && bytes.length < 1024 * 1024) return "text";
     return "file";
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   function kindLabel(kind) {
@@ -64,6 +79,8 @@
       certificate: "certificate",
       csr: "CSR",
       key: "private key",
+      public: "public key",
+      text: "text",
       pkcs12: "PKCS#12",
       der: "DER",
       pem: "PEM",
@@ -96,25 +113,28 @@
       const title = document.createElement("strong");
       title.textContent = name;
       const detail = document.createElement("small");
-      detail.textContent = `${kindLabel(kind)} · ${bytes.byteLength} bytes`;
+      detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}`;
       meta.append(title, detail);
 
       const actions = document.createElement("div");
       actions.className = "file-actions";
       if (kind !== "file" && kind !== "pem") {
-        const inspect = document.createElement("button");
-        inspect.type = "button";
-        inspect.textContent = "inspect";
-        inspect.addEventListener("click", () => void inspectFile(name));
-        actions.appendChild(inspect);
+        const view = document.createElement("button");
+        view.type = "button";
+        view.textContent = "View";
+        view.setAttribute("aria-label", `View ${name}`);
+        view.addEventListener("click", () => void inspectFile(name));
+        actions.appendChild(view);
       }
       const download = document.createElement("button");
       download.type = "button";
-      download.textContent = "get";
+      download.textContent = "Download";
+      download.setAttribute("aria-label", `Download ${name}`);
       download.addEventListener("click", () => downloadFile(name));
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "rm";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", `Delete ${name}`);
       remove.addEventListener("click", () => {
         files.delete(name);
         renderFiles();
@@ -195,6 +215,11 @@
     } else if (kind === "key") {
       args = ["pkey", "-in", safe, "-text", "-noout"];
       if (head.includes("ENCRYPTED PRIVATE KEY")) args.push("-passin", `pass:${password}`);
+    } else if (kind === "public") {
+      args = ["pkey", "-pubin", "-in", safe, "-text", "-noout"];
+    } else if (kind === "text") {
+      append(new TextDecoder().decode(bytes));
+      return;
     } else if (kind === "pkcs12") {
       args = ["pkcs12", "-in", safe, "-info", "-noout", "-passin", `pass:${password}`];
     } else if (kind === "der") {
@@ -289,8 +314,10 @@
       files.clear();
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
+      return result;
     } catch (error) {
       append(`error: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
     } finally {
       if (!options.keepRunning) setRunning(false);
     }
@@ -298,13 +325,21 @@
 
   async function runWorkflow(name) {
     if (running) return;
+    if ((name === "pqc" || name === "sign") && !files.has("message.txt")) {
+      writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
+    }
+    const password = passwordInput.value;
+    const quoteToken = (value) => /^[A-Za-z0-9_./:=+-]+$/.test(value)
+      ? value
+      : `'${value.replace(/'/g, "'\\''")}'`;
+    const secretCommand = (command, display) => ({ command, display });
     const workflows = {
       pqc: [
         "genpkey -algorithm ML-KEM-768 -out mlkem.pem",
         "genpkey -algorithm ML-DSA-65 -out mldsa.pem",
         "pkey -in mlkem.pem -pubout -out mlkem.pub",
         "pkey -in mldsa.pem -pubout -out mldsa.pub",
-        "pkey -in mlkem.pem -text -noout",
+        "asn1parse -in mlkem.pem",
         "pkeyutl -sign -inkey mldsa.pem -in message.txt -out message.sig",
         "pkeyutl -verify -pubin -inkey mldsa.pub -in message.txt -sigfile message.sig",
       ],
@@ -320,8 +355,14 @@
         "x509 -req -in request.csr -signkey mldsa.pem -days 1 -out cert.pem",
         "x509 -in cert.pem -outform DER -out cert.der",
         "x509 -inform DER -in cert.der -text -noout",
-        "pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout pass:test",
-        "pkcs12 -in bundle.p12 -info -noout -passin pass:test",
+        secretCommand(
+          `pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout ${quoteToken(`pass:${password}`)}`,
+          "pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout pass:******",
+        ),
+        secretCommand(
+          `pkcs12 -in bundle.p12 -info -noout -passin ${quoteToken(`pass:${password}`)}`,
+          "pkcs12 -in bundle.p12 -info -noout -passin pass:******",
+        ),
       ],
       sign: [
         "dgst -sha256 message.txt",
@@ -347,14 +388,21 @@
       chain: "Certificate chain verify",
     };
     setRunning(true);
+    workflowResult.className = "workflow-result";
     workflowResult.textContent = `Running ${labels[name]}…`;
     append(`--- ${labels[name]} workflow ---`);
     try {
-      for (const command of commands) {
-        await runLine(command, { keepRunning: true });
+      for (const step of commands) {
+        const command = typeof step === "string" ? step : step.command;
+        const display = typeof step === "string" ? redactSecrets(step) : step.display;
+        const result = await runLine(command, { keepRunning: true, display });
+        if (!result || result.code !== 0 || result.error) {
+          throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
+        }
       }
       workflowResult.textContent = `${labels[name]} finished. Generated files are listed under Files.`;
     } catch (error) {
+      workflowResult.className = "workflow-result error";
       workflowResult.textContent = `${labels[name]} failed: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
       setRunning(false);
@@ -384,7 +432,7 @@
   async function runLine(rawLine, options = {}) {
     const line = rawLine.trim();
     if (!line) return;
-    append(line, "command");
+    append(options.display || redactSecrets(line), "command");
     let tokens;
     try {
       tokens = tokenize(line);
@@ -439,12 +487,24 @@
       return;
     }
     if (command === "reset") {
-      files.clear();
-      renderFiles();
-      append("Removed all virtual files");
+      resetWorkspace(false);
       return;
     }
-    await openSSL(tokens, options);
+    return openSSL(tokens, options);
+  }
+
+  function resetWorkspace(confirmFirst) {
+    if (confirmFirst && !window.confirm("Remove all files and clear terminal output?")) return;
+    files.clear();
+    history.length = 0;
+    historyIndex = 0;
+    passwordInput.value = "";
+    terminal.textContent = "";
+    workflowResult.textContent = "";
+    workflowResult.className = "workflow-result";
+    renderFiles();
+    append("Removed all files and cleared the terminal.");
+    focusCommand();
   }
 
   async function submit(line) {
@@ -452,13 +512,13 @@
     const value = line ?? input.value;
     input.value = "";
     if (value.trim()) {
-      history.push(value.trim());
+      history.push(redactSecrets(value.trim()));
       historyIndex = history.length;
     }
     try {
       await runLine(value);
     } finally {
-      if (!running) input.focus();
+      if (!running) focusCommand();
     }
   }
 
@@ -501,11 +561,7 @@
     if (files.size === 1) downloadFile([...files.keys()][0]);
     else append("Usage: download FILE");
   });
-  resetButton.addEventListener("click", () => {
-    files.clear();
-    renderFiles();
-    append("Removed all virtual files");
-  });
+  resetButton.addEventListener("click", () => resetWorkspace(true));
 
   fileInput.addEventListener("change", async () => {
     await handleFiles(fileInput.files);
@@ -520,10 +576,14 @@
     const hadController = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadController && !refreshing) {
-        refreshing = true;
-        window.location.reload();
+      if (!hadController || refreshing) return;
+      if (files.size > 0) {
+        status.textContent = "update ready · reload to apply";
+        append("A new version is ready. Reload when you are ready; this clears the current files.");
+        return;
       }
+      refreshing = true;
+      window.location.reload();
     });
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((registration) => {
       registration.update().catch(() => {});
@@ -541,5 +601,5 @@
   window.__CONSOLE_RUN__ = runLine;
   window.__CONSOLE_WORKFLOW__ = runWorkflow;
   window.__CONSOLE_INSPECT__ = inspectFile;
-  input.focus();
+  focusCommand();
 })();
