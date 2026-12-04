@@ -64,7 +64,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.4rem); letter-spacing: -0.03em; 
 h2 { margin-top: 0; font-size: 1rem; }
 .subtitle { margin: .3rem 0 0; color: var(--muted); }
 .jump-links { display: flex; gap: .75rem; align-items: center; margin-top: .6rem; font-size: .8rem; }
-.jump-links a { color: var(--accent); }
+.jump-links a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
 #main, #workflows-title, #files-panel { scroll-margin-top: 1rem; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
@@ -182,6 +182,8 @@ button.danger { color: var(--danger); }
 
 .tools { padding: 1rem; }
 .hint { color: var(--muted); font-size: .8rem; }
+summary { min-height: 44px; display: flex; align-items: center; }
+#command { min-height: 44px; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .password-label { display: block; margin: .85rem 0 .35rem; font-size: .8rem; color: var(--muted); }
 .password-label span { color: #a8b6c9; }

@@ -22,6 +22,9 @@
     <div class="header-actions">
       <div class="badge" id="status" role="status">local only · no uploads</div>
       <button id="reload-update" type="button" hidden>Reload to update</button>
+      <button id="files-toggle" type="button" class="mobile-only">Files</button>
+      <span id="offline-status" role="status">Checking offline cache…</span>
+      <button id="install-button" type="button" hidden>Install app</button>
     </div>
     <nav class="jump-links" aria-label="Page sections">
       <a href="#workflows-title">Workflows</a>
@@ -55,7 +58,7 @@
     <aside class="tools" id="files-panel" aria-labelledby="files-title">
       <button id="files-close" type="button" class="mobile-only">Close files</button>
       <h2 id="files-title">Files</h2>
-      <p class="hint">Files live in this tab. A sample <code>message.txt</code> is included. Download anything you want to keep.</p>
+      <p class="hint">Files live in this tab. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
       <div class="buttons">
         <button id="upload-button" type="button">Open files</button>
         <button id="reset-button" type="button" class="danger">Reset</button>
@@ -202,7 +205,7 @@ help</pre>
       </article>
       <article class="workflow-card">
         <h4>TLS readiness check</h4>
-        <p>Check a certificate, private key, and chain for key match, validity, SANs, EKU, and chain verification.</p>
+        <p>Check a certificate, private key, and chain for key match, validity, SANs, EKU, chain verification, and CRL status when present.</p>
         <p class="outputs">Requires <code>cert.pem</code>, <code>key.pem</code>, and <code>chain.pem</code> or <code>root.pem</code>.</p>
         <p class="card-status" data-card-status="tls" role="status"></p>
         <button type="button" data-workflow="tls" aria-label="Run TLS certificate readiness check">Run workflow</button>
@@ -239,8 +242,6 @@ help</pre>
 
   <footer>
     <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
-    <span id="offline-status" role="status">Checking offline cache…</span>
-    <button id="install-button" type="button" hidden>Install app</button>
     <span id="install-hint" class="hint">Install via your browser menu if no install button appears.</span>
     <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
   </footer>

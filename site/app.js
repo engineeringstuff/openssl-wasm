@@ -53,6 +53,7 @@
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
   const filesCloseButton = document.getElementById("files-close");
+  const filesToggleButton = document.getElementById("files-toggle");
   const filesJumpLink = document.querySelector('a[href="#files-panel"]');
   const workspaceDialog = document.getElementById("workspace-dialog");
   const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
@@ -64,6 +65,7 @@
   }));
   const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
   const mappedFrom = new Map();
+  const keyWorkflows = new Set(["pqc", "csr", "convert", "sign", "kem", "cms", "ca", "csr-sign", "cms-encrypt"]);
   const readinessErrors = new Map();
   let readinessTimer = 0;
   let readinessToken = 0;
@@ -226,7 +228,7 @@
   }
 
   function finishWorkflow(name, ok, text) {
-    const hasPrivateKey = [...files.entries()].some(([file, bytes]) => fileKind(file, bytes) === "key");
+    const hasPrivateKey = keyWorkflows.has(name) && [...files.entries()].some(([file, bytes]) => fileKind(file, bytes) === "key");
     const message = hasPrivateKey ? `${text} Private key generated; use test keys.` : text;
     setCardStatus(name, ok ? "success" : "error", message);
     announce(message);
@@ -325,14 +327,20 @@
     const lower = name.toLowerCase();
     const head = new TextDecoder().decode(bytes.slice(0, 4096));
     if (head.includes("CERTIFICATE REQUEST")) return "csr";
-    if (/BEGIN (NEW )?CERTIFICATE/.test(head)) return "certificate";
-    if (head.includes("PUBLIC KEY")) return "public";
     if (head.includes("PRIVATE KEY")) return "key";
+    if (head.includes("PUBLIC KEY")) return "public";
+    if (/BEGIN (NEW )?CERTIFICATE/.test(head)) return "certificate";
     if (/\.(p12|pfx)$/.test(lower)) return "pkcs12";
     if (bytes.length > 0 && bytes[0] === 0x30) return "der";
     if (/\.(pem|crt|cer|csr|key)$/.test(lower)) return "pem";
     if (/^[\x09\x0a\x0d\x20-\x7e]*$/.test(head) && bytes.length < 1024 * 1024) return "text";
     return "file";
+  }
+
+  function bytesEqual(left, right) {
+    if (!left || !right || left.byteLength !== right.byteLength) return false;
+    for (let index = 0; index < left.byteLength; index += 1) if (left[index] !== right[index]) return false;
+    return true;
   }
 
   function formatBytes(bytes) {
@@ -505,6 +513,10 @@
         continue;
       }
       files.set(name, new Uint8Array(await file.arrayBuffer()));
+      if (mappedFrom.has(name)) {
+        mappedFrom.delete(name);
+        append(`Uploaded canonical ${name}; cleared its mapping.`);
+      }
       for (const [target, source] of mappedFrom) {
         if (source === name) {
           files.set(target, files.get(name));
@@ -521,8 +533,7 @@
     const target = mapTargets[select.dataset.map];
     const source = select.value;
     if (!source) {
-      if (files.delete(target)) {
-        mappedFrom.delete(target);
+      if (mappedFrom.delete(target)) {
         invalidateResults(`Unmapped ${target}.`);
         append(`Unmapped ${target}`);
         renderFiles();
@@ -691,12 +702,14 @@
       }
       files.set("chain-built.pem", chain);
       renderFiles();
-      showResult("Chain builder", checksContent([
+      const chainContent = document.createDocumentFragment();
+      chainContent.append(checksContent([
         { name: "Leaf certificate parsed", ok: true },
         { name: "Intermediate/root order resolved", ok: true, detail: `${ordered.length} certificate(s)` },
         { name: "Root is self-signed", ok: root.subject === root.issuer, detail: root.subject },
         { name: "Chain verification", ok: true, detail: "ordered bundle" },
-      ]), "chain-builder");
+      ]), tableContent(["position", "subject", "issuer"], ordered.map((entry, index) => [String(index + 1), entry.subject, entry.issuer]), "Ordered certificate chain"));
+      showResult("Chain builder", chainContent, "chain-builder");
       append(`Built chain-built.pem (${chain.byteLength} bytes).`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Chain builder finished: ordered chain-built.pem created and verified.";
@@ -1036,11 +1049,31 @@
           throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
         }
       }
+      if (name === "kem") {
+        const same = bytesEqual(files.get("secret.enc"), files.get("secret.dec"));
+        showResult("ML-KEM encapsulation", checksContent([
+          { name: "Ciphertext generated", ok: files.has("ciphertext.bin") },
+          { name: "Encapsulated secret recovered", ok: same, detail: same ? "secrets match" : "secrets differ" },
+        ]), "kem");
+        if (!same) throw new Error("decapsulated secret does not match");
+      }
+      if (name === "cms" || name === "cms-encrypt") {
+        const recovered = name === "cms" ? files.get("verified.txt") : files.get("decrypted.txt");
+        const same = bytesEqual(files.get("message.txt"), recovered);
+        showResult(name === "cms" ? "CMS sign + verify" : "CMS encrypt/decrypt", checksContent([
+          { name: "Recovered content matches", ok: same, detail: same ? "byte-identical" : "content differs" },
+        ]), name);
+        if (!same) throw new Error("recovered content does not match");
+      }
       if (name === "ca") {
         const revocation = await runOpenSSL(["verify", "-crl_check", "-CAfile", "ca.pem", "-CRLfile", "ca.crl", "leaf.pem"]);
         const revoked = Boolean(revocation && revocation.code !== 0);
+        const leafInfo = await runOpenSSL(["x509", "-in", "leaf.pem", "-noout", "-subject", "-issuer", "-serial", "-dates", "-ext", "subjectAltName"]);
+        const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
         showResult("Local CA + CRL", checksContent([
           { name: "CA and leaf issued", ok: files.has("ca.pem") && files.has("leaf.pem") },
+          { name: "Leaf subject", ok: Boolean(leafInfo && leafInfo.code === 0), detail: field(leafInfo?.stdout || "", "subject") },
+          { name: "Leaf serial", ok: Boolean(leafInfo && leafInfo.code === 0), detail: field(leafInfo?.stdout || "", "serial") },
           { name: "Leaf revoked in CRL", ok: revoked, detail: revoked ? "verify -crl_check rejected leaf" : "revocation not detected" },
           { name: "CRL generated", ok: files.has("ca.crl"), detail: "ca.crl" },
         ]), "ca");
@@ -1082,10 +1115,13 @@
       if (!issue || issue.code !== 0) throw new Error("CSR signing failed");
       const verify = await runOpenSSL(["verify", "-CAfile", caCert, "signed.pem"]);
       if (!verify || verify.code !== 0) throw new Error("signed certificate verification failed");
+      const issued = await runOpenSSL(["x509", "-in", "signed.pem", "-noout", "-subject", "-issuer", "-serial", "-dates", "-ext", "subjectAltName", "-ext", "extendedKeyUsage"]);
+      const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
       renderFiles();
       showResult("Uploaded CSR signing", checksContent([
         { name: "CSR signature valid", ok: true },
-        { name: "Signed certificate written", ok: files.has("signed.pem"), detail: "signed.pem" },
+        { name: "Issued subject", ok: Boolean(issued && issued.code === 0), detail: field(issued?.stdout || "", "subject") },
+        { name: "Issued serial", ok: Boolean(issued && issued.code === 0), detail: field(issued?.stdout || "", "serial") },
         { name: "Signed certificate verifies", ok: true, detail: caCert },
       ]), "csr-sign");
       workflowResult.className = "workflow-result success";
@@ -1108,6 +1144,9 @@
       if (name === target) return true;
       if (name.startsWith("*.") && target.endsWith(name.slice(1)) && target.split(".").length === name.split(".").length) return true;
     }
+    for (const match of sanText.matchAll(/IP Address:([^,\s]+)/g)) {
+      if (match[1].toLowerCase() === target) return true;
+    }
     return false;
   }
 
@@ -1123,9 +1162,6 @@
       const rootName = files.has("root.pem") ? "root.pem" : "chain.pem";
       checks.push({ name: "root/chain mapped", ok: files.has(rootName), detail: rootName });
       if (checks.some((check) => !check.ok)) throw new Error("map a leaf certificate, private key, and root/chain first");
-      if (files.get(rootName).every((byte, index) => byte === files.get("cert.pem")[index]) && files.get(rootName).byteLength === files.get("cert.pem").byteLength) {
-        throw new Error("mapped root/chain is the leaf certificate; map a CA root");
-      }
       const rootBlocks = splitPemCertificates(files.get(rootName));
       if (rootBlocks.length === 0) throw new Error("root/chain contains no PEM certificates");
       const rootIdentities = [];
@@ -1191,14 +1227,14 @@
       if (tlsHost) {
         checks.push({ name: `SAN matches ${tlsHost}`, ok: Boolean(san && san.code === 0 && sanMatchesHost(san.stdout, tlsHost)), detail: "hostname" });
       }
-      checks.push({ name: "Extended Key Usage present", ok: Boolean(eku && eku.code === 0 && /TLS Web Server Authentication|serverAuth/.test(eku.stdout)), detail: "serverAuth" });
+      checks.push({ name: "Extended Key Usage permits serverAuth", ok: !eku || eku.code !== 0 || /TLS Web Server Authentication|serverAuth/.test(eku.stdout), detail: eku && eku.code === 0 ? "serverAuth" : "not restricted" });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
       const notBefore = /notBefore=(.+)/.exec(inspect.stdout);
       const notAfter = /notAfter=(.+)/.exec(inspect.stdout);
       const starts = notBefore ? Date.parse(notBefore[1]) : NaN;
       const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
       checks.push({ name: "Certificate is within validity", ok: Number.isFinite(starts) && Number.isFinite(expires) && starts <= Date.now() && expires > Date.now(), detail: notAfter ? `until ${notAfter[1]}` : "unknown" });
-      checks.push({ name: "Certificate is not a CA", ok: Boolean(text && text.code === 0 && /CA:FALSE/.test(text.stdout)), detail: "basicConstraints" });
+      checks.push({ name: "Certificate is not a CA", ok: Boolean(text && text.code === 0 && !/CA:TRUE/.test(text.stdout)), detail: "basicConstraints" });
       showResult("TLS readiness", checksContent(checks), "tls");
       const failures = checks.filter((check) => !check.ok);
       if (failures.length) throw new Error(failures.map((check) => check.name).join(", "));
@@ -1282,6 +1318,12 @@
       if (!name || !files.delete(name)) {
         append(`No such file: ${tokens[1] || "(missing)"}`);
       } else {
+        for (const [target, source] of mappedFrom) {
+          if (target === name || source === name) {
+            mappedFrom.delete(target);
+            if (source === name) files.delete(target);
+          }
+        }
         invalidateResults(`Removed ${name}.`);
         renderFiles();
         append(`Removed ${name}`);
@@ -1299,7 +1341,7 @@
       return;
     }
     if (command === "reset") {
-      resetWorkspace(false);
+      resetWorkspace(true);
       return;
     }
     return openSSL(tokens, options);
@@ -1339,7 +1381,7 @@
     return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   }
 
-  async function workspaceKey(password, salt) {
+  async function workspaceKey(password, salt, iterations = 150000) {
     const material = await crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode(password),
@@ -1348,7 +1390,7 @@
       ["deriveKey"],
     );
     return crypto.subtle.deriveKey(
-      { name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 },
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations },
       material,
       { name: "AES-GCM", length: 256 },
       false,
@@ -1430,7 +1472,7 @@
         version: 2,
         exportedAt: new Date().toISOString(),
         files: [...files.entries()]
-          .filter(([name]) => !isInternal(name) && !isMappedSource(name))
+          .filter(([name]) => !isMappedSource(name))
           .map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
       });
       const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -1462,7 +1504,7 @@
         if (!password) return;
         const salt = base64ToBytes(payload.salt);
         const iv = base64ToBytes(payload.iv);
-        const key = await workspaceKey(password, salt);
+        const key = await workspaceKey(password, salt, payload.iterations || 150000);
         const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, base64ToBytes(payload.data));
         payload = JSON.parse(new TextDecoder().decode(decrypted));
       } else if (!window.confirm("This is an unencrypted workspace containing private keys. Import it?")) {
@@ -1571,6 +1613,7 @@
     filesReturnFocus = null;
   }
   filesJumpLink?.addEventListener("click", openFiles);
+  filesToggleButton?.addEventListener("click", openFiles);
   filesCloseButton.addEventListener("click", closeFiles);
   document.addEventListener("keydown", (event) => {
     const panel = document.getElementById("files-panel");

@@ -41,7 +41,7 @@ The sidebar runs complete local sequences for:
 
 Workflow inputs can be mapped to uploaded files from the **Workflow inputs** selectors. The canonical names are `cert.pem`, `key.pem`, `intermediate.pem`, `root.pem`, `chain.pem`, `request.csr`, and `message.txt`.
 
-Results are shown in a structured panel where workflows produce checks or tables. Workflow cards show inline running, success, and failure status. **Download all (.tar)**, **Export workspace**, and **Import workspace** are explicit actions. Workspace export is password-encrypted with AES-GCM and contains the visible canonical files; archives and imported data can still contain private keys, so store them securely. Private-key log viewing, copying, and downloading also require confirmation.
+Results are shown in a structured panel where workflows produce checks or tables. Workflow cards show inline running, success, and failure status. **Download all (.tar)**, **Export workspace**, and **Import workspace** are explicit actions. Workspace export is password-encrypted with AES-GCM and includes canonical files plus internal CA state; archives and imported data can still contain private keys, so store them securely. Private-key log viewing, copying, and downloading also require confirmation.
 
 ## Local files and mobile access
 
@@ -68,7 +68,7 @@ Workflow cards show **Ready** or a missing-input requirement. TLS, inventory, ch
 
 ## PWA and log actions
 
-Once the service worker is ready, the footer shows `Offline ready · OpenSSL 3.5.10`.
+Once the service worker is ready, the header shows `Available offline · OpenSSL 3.5.10`.
 Use **Copy log** or **Download log** to retain terminal output. When the browser
 offers installation, an **Install app** button appears. Command errors are shown
 with a distinct error style.

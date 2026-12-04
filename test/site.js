@@ -52,6 +52,7 @@ function serve(request, response) {
   const port = server.address().port;
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  page.on("dialog", (dialog) => dialog.accept());
   const pageErrors = [];
   const requestOrigins = new Set();
   page.on("pageerror", (error) => pageErrors.push(error.message));
