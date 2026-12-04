@@ -76,7 +76,12 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
-  const setupBanner = document.getElementById("setup-banner");
+  const setupDialog = document.getElementById("setup-dialog");
+  const setupDialogTitle = document.getElementById("setup-dialog-title");
+  const setupDialogMessage = document.getElementById("setup-dialog-message");
+  const openSetupButton = document.getElementById("open-setup");
+  const setupDoneButton = document.getElementById("setup-done");
+  const setupOpenFilesButton = document.getElementById("setup-open-files");
   const tabButtons = [...document.querySelectorAll(".workspace-tabs [role=tab]")];
   const tabPanels = [...document.querySelectorAll(".tab-panel")];
   const workflowCount = document.getElementById("workflow-count");
@@ -222,11 +227,10 @@
   }
 
   function updateInputsSummary() {
-    const summary = document.querySelector("#inputs-details summary");
-    if (!summary) return;
+    if (!openSetupButton) return;
     const ready = workflowButtons.filter((button) => !button.dataset.blocked).length;
     const missing = workflowButtons.length - ready;
-    summary.textContent = `Workflow inputs · ${ready} workflows ready${missing ? ` · ${missing} need setup` : ""}${passwordInput.value.trim() ? " · password set" : ""}`;
+    openSetupButton.textContent = `Set up workflow inputs · ${ready} ready${missing ? ` · ${missing} need setup` : ""}`;
   }
 
   function updateGroupCounts() {
@@ -1814,19 +1818,19 @@
     return ["upload-button", "the required inputs"];
   }
 
+  function openSetup(name = "", message = "", focusTarget = "password") {
+    if (setupDialog.open) setupDialog.close();
+    setupDialogTitle.textContent = name ? `Set up ${workflowLabels[name] || name}` : "Set up workflow inputs";
+    setupDialogMessage.textContent = message || "Map files and enter optional workflow values.";
+    setupDialog.showModal();
+    document.getElementById(focusTarget)?.focus({ preventScroll: true });
+  }
+
   for (const button of workflowButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
         const [focusTarget, missingName] = firstMissingSetup(button.dataset.workflow);
-        showTab("files");
-        const inputsPanel = document.querySelector(".inputs-panel");
-        if (inputsPanel) inputsPanel.open = true;
-        inputsPanel?.scrollIntoView({ block: "start" });
-        document.getElementById(focusTarget)?.focus({ preventScroll: true });
-        setupBanner.textContent = `Setting up ${button.dataset.workflow}: missing ${missingName}.`;
-        setupBanner.hidden = false;
-        append(`Set up the missing inputs: ${button.title}`, "error");
-        announce(button.title);
+        openSetup(button.dataset.workflow, `Missing ${missingName}.`, focusTarget);
         return;
       }
       void runWorkflow(button.dataset.workflow);
@@ -1839,7 +1843,11 @@
   function showTab(name, focus = true) {
     const target = tabButtons.find((button) => button.id === `tab-${name}`);
     if (!target) return;
-    for (const button of tabButtons) {
+    openSetupButton.addEventListener("click", () => openSetup("", "Map files and enter optional workflow values.", "password"));
+  setupDoneButton.addEventListener("click", () => setupDialog.close());
+  setupOpenFilesButton.addEventListener("click", () => fileInput.click());
+
+  for (const button of tabButtons) {
       const active = button === target;
       button.setAttribute("aria-selected", active ? "true" : "false");
       button.tabIndex = active ? 0 : -1;
@@ -1934,6 +1942,10 @@
     showTab("files");
     document.getElementById("upload-button")?.focus({ preventScroll: true });
   }
+
+  openSetupButton.addEventListener("click", () => openSetup("", "Map files and enter optional workflow values.", "password"));
+  setupDoneButton.addEventListener("click", () => setupDialog.close());
+  setupOpenFilesButton.addEventListener("click", () => fileInput.click());
 
   for (const button of tabButtons) {
     button.addEventListener("click", () => showTab(button.id.replace("tab-", ""), false));

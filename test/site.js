@@ -99,8 +99,9 @@ function serve(request, response) {
       "cms-encrypt": "CMS encrypt/decrypt",
     };
     await page.click("#tab-files");
-    await page.click("#inputs-details summary");
+    await page.click("#open-setup");
     await page.fill("#password", "test");
+    await page.click("#setup-done");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
       await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
       const text = await page.textContent("#terminal");
@@ -115,21 +116,28 @@ function serve(request, response) {
     const hashes = [...(await page.textContent("#terminal")).matchAll(/SHA2-256\((?:message|decrypted)\.txt\)= ([a-f0-9]+)/g)].map((match) => match[1]);
     if (hashes.length < 2 || hashes.at(-1) !== hashes.at(-2)) throw new Error("CMS encrypt/decrypt digests do not match");
 
+    await page.evaluate(() => {
+      if (document.querySelector("#result-panel").open) document.getElementById("result-dismiss").click();
+    });
+    await page.click("#open-setup");
     await page.selectOption("#map-cert", "signed.pem");
     await page.selectOption("#map-key", "mldsa.pem");
     await page.selectOption("#map-chain", "ca.pem");
     if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
+    await page.click("#setup-done");
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("tls"));
     if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
       throw new Error("TLS readiness did not pass with mapped CA chain");
     }
     if (!(await page.evaluate(() => document.querySelector("#result-panel").open))) throw new Error("structured result panel was not shown");
-    await page.click("#result-dismiss");
+    await page.evaluate(() => document.getElementById("result-dismiss").click());
+    await page.waitForFunction(() => !document.querySelector("#result-panel").open);
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("chain-builder"));
     if (!(await page.textContent("#workflow-result")).includes("Chain builder finished")) {
       throw new Error("chain builder did not finish after mapping");
     }
-    await page.click("#result-dismiss");
+    await page.evaluate(() => document.getElementById("result-dismiss").click());
+    await page.waitForFunction(() => !document.querySelector("#result-panel").open);
     await page.click("#tab-files");
     const filesText = await page.textContent("#file-list");
     for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {

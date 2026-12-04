@@ -218,12 +218,12 @@
         <button id="download-all" type="button">Download all (.tar)</button>
         <button id="export-workspace" type="button">Export workspace</button>
         <button id="import-workspace" type="button">Import workspace</button>
+        <button id="open-setup" type="button">Set up workflow inputs</button>
         <button id="reset-button" type="button" class="danger">Reset</button>
       </div>
       <input id="workspace-input" type="file" accept="application/json" hidden>
       <input id="file-input" type="file" multiple hidden>
       <p id="file-result" class="file-result" role="status" hidden></p>
-      <p id="setup-banner" class="warning" role="status" hidden></p>
       <p id="file-summary" class="hint"></p>
       <ul id="file-list"></ul>
       <div class="file-actions-global">
@@ -237,8 +237,23 @@
         </div>
       </div>
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
-      <details class="workflow-inputs inputs-panel" id="inputs-details">
-        <summary>Workflow inputs</summary>
+      <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
+    </section>
+  </main>
+
+
+
+
+
+  <footer>
+    <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
+    <span id="install-hint" class="hint">Install via your browser menu if no install button appears.</span>
+    <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
+  </footer>
+
+  <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-dialog-title">
+    <h2 id="setup-dialog-title">Set up workflow inputs</h2>
+    <p id="setup-dialog-message" class="hint"></p>
         <label class="password-label" for="password">Bundle/key password <span>(required for Convert; never logged)</span></label>
         <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
         <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
@@ -265,21 +280,11 @@
           <label for="map-message">Message → message.txt</label>
           <select id="map-message" data-map="message"></select>
         </div>
-      </details>
-      <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
-    </section>
-  </main>
-
-
-
-
-
-  <footer>
-    <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
-    <span id="install-hint" class="hint">Install via your browser menu if no install button appears.</span>
-    <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
-  </footer>
-
+    <div class="dialog-actions">
+      <button id="setup-open-files" type="button">Open files</button>
+      <button id="setup-done" type="button">Done</button>
+    </div>
+  </dialog>
   <dialog id="app-dialog" aria-labelledby="app-dialog-title">
     <form method="dialog">
       <h2 id="app-dialog-title">Confirm</h2>
