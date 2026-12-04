@@ -155,11 +155,11 @@
     const value = kind === "command"
       ? `$ ${redactSecrets(text)}\n`
       : `${text}${text.endsWith("\n") ? "" : "\n"}`;
-    const entry = document.createElement("div");
+    const entry = document.createElement("span");
     entry.className = `terminal-entry ${kind}`;
     entry.textContent = value;
     terminal.appendChild(entry);
-    terminal.scrollTop = terminal.scrollHeight;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) terminal.scrollTop = terminal.scrollHeight;
     if (document.getElementById("panel-console")?.hidden) document.getElementById("console-indicator").hidden = false;
   }
 
@@ -585,7 +585,7 @@
   function downloadFile(name) {
     const safe = safeName(name);
     if (!safe || !files.has(safe)) {
-      append(`No such file: ${name}`);
+      append(`No such file: ${name}`, "error");
       return;
     }
     if (["key", "pkcs12"].includes(fileKind(safe, files.get(safe))) &&
@@ -865,7 +865,7 @@
     } else if (kind === "der") {
       args = ["asn1parse", "-inform", "DER", "-in", safe];
     } else {
-      append(`No inspector available for ${safe}`);
+      append(`No inspector available for ${safe}`, "error");
       return;
     }
     const focusTarget = document.activeElement;
@@ -884,7 +884,7 @@
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
     } catch (error) {
-      append(`error: ${error instanceof Error ? error.message : String(error)}`);
+      append(`error: ${error instanceof Error ? error.message : String(error)}`, "error");
     } finally {
       setRunning(false);
       if (focusTarget instanceof HTMLElement) focusTarget.focus({ preventScroll: true });
@@ -987,7 +987,7 @@
       }
       return result;
     } catch (error) {
-      append(`error: ${error instanceof Error ? error.message : String(error)}`);
+      append(`error: ${error instanceof Error ? error.message : String(error)}`, "error");
       return null;
     } finally {
       if (!options.keepRunning) setRunning(false);
@@ -1395,7 +1395,7 @@
     try {
       tokens = tokenize(line);
     } catch (error) {
-      append(`error: ${error instanceof Error ? error.message : String(error)}`);
+      append(`error: ${error instanceof Error ? error.message : String(error)}`, "error");
       return;
     }
     if (tokens[0] === "openssl") tokens.shift();
@@ -1418,7 +1418,7 @@
     if (command === "cat") {
       const name = safeName(tokens[1]);
       if (!name || !files.has(name)) {
-        append(`No such file: ${tokens[1] || "(missing)"}`);
+        append(`No such file: ${tokens[1] || "(missing)"}`, "error");
         return;
       }
       if (fileKind(name, files.get(name)) === "key" &&
@@ -1429,7 +1429,7 @@
     if (command === "rm") {
       const name = safeName(tokens[1]);
       if (!name || !files.delete(name)) {
-        append(`No such file: ${tokens[1] || "(missing)"}`);
+        append(`No such file: ${tokens[1] || "(missing)"}`, "error");
       } else {
         fileOrigins.delete(name);
         for (const [target, source] of mappedFrom) {
@@ -1660,8 +1660,13 @@
     }
   }
 
+  function commandFormButton() {
+    return document.querySelector("#command-form button[type=submit]");
+  }
+
   async function submit(line) {
     if (running) return;
+    const focusBefore = document.activeElement;
     const value = line ?? input.value;
     input.value = "";
     if (value.trim()) {
@@ -1671,7 +1676,7 @@
     try {
       await runLine(value);
     } finally {
-      if (!running) input.focus({ preventScroll: true });
+      if (!running && (focusBefore === input || focusBefore === commandFormButton())) input.focus({ preventScroll: true });
     }
   }
 
@@ -1874,6 +1879,8 @@
     try {
       await navigator.clipboard.writeText(output);
       append("Log copied to clipboard.", "success");
+      announce("Log copied to clipboard.");
+      showToast("Log copied to clipboard.");
     } catch {
       append("Clipboard access was denied. Select the output and copy it manually.", "error");
     }
@@ -1887,7 +1894,7 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "openssl-console.log";
+    link.download = `openssl-console-${new Date().toISOString().slice(0, 10)}.log`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
@@ -1990,7 +1997,8 @@
   writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
   renderFiles();
   append("OpenSSL 3.5.10 LTS command console.");
-  append("Type `help` for commands. Files stay in this tab; refreshing clears them.");
+  append("Type `help` for commands, or try a chip below.");
+  append("Files stay in this tab; refreshing clears them.");
   document.getElementById("console-indicator").hidden = true;
   window.__CONSOLE_READY__ = true;
   window.__CONSOLE_RUN__ = runLine;

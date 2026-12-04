@@ -57,7 +57,7 @@
         <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst, help">
         <button type="submit">Run</button>
       </form>
-      <div class="terminal-chips" aria-label="Common commands">
+      <div class="terminal-chips" role="group" aria-label="Common commands">
         <button type="button" data-command="version">version</button>
         <button type="button" data-command="help">help</button>
         <button type="button" data-command="ls">ls</button>
@@ -65,7 +65,7 @@
         <button id="onboarding-open-files" type="button">Open files</button>
       </div>
       <details class="console-examples">
-        <summary>Examples</summary>
+        <summary>More examples</summary>
         <div class="examples-actions">
           <button type="button" data-command="version">version</button>
           <button type="button" data-command="rand -hex 8">rand -hex 8</button>
