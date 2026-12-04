@@ -53,17 +53,18 @@ header, main, footer {
 }
 
 header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .75rem 1rem;
   padding: 2rem 0 1rem;
 }
+header > .jump-links { grid-column: 1 / -1; }
 
 h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.4rem); letter-spacing: -0.03em; }
 h2 { margin-top: 0; font-size: 1rem; }
 .subtitle { margin: .3rem 0 0; color: var(--muted); }
-.jump-links { display: flex; gap: .75rem; align-items: center; margin-top: .6rem; font-size: .8rem; }
+.jump-links { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: .1rem; font-size: .8rem; }
 .jump-links a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
 #main, #workflows-title, #files-panel { scroll-margin-top: 1rem; }
 
@@ -327,7 +328,9 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
 .file-actions-global select { width: 100%; min-height: 44px; border: 1px solid var(--border); background: #0b1424; color: var(--text); border-radius: 8px; padding: .4rem .5rem; margin-bottom: .4rem; font: inherit; }
 .file-actions-global .buttons { margin-bottom: .25rem; }
 #file-list button { min-height: 44px; padding: .4rem .55rem; font-size: .75rem; }
-.examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
+.console-examples { border-top: 1px solid var(--border); padding: .5rem .8rem; background: #0b1424; }
+.console-examples summary { color: var(--accent); }
+.examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); margin: .4rem 0 0; }
 
 footer {
   display: flex;

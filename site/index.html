@@ -53,6 +53,16 @@
         <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst -sha256 message.txt, help">
         <button type="submit">Run</button>
       </form>
+      <details class="console-examples">
+        <summary>Examples</summary>
+        <pre class="examples">version
+rand -hex 8
+dgst -sha256 message.txt
+genpkey -algorithm ML-KEM-768 -out mlkem.pem
+genpkey -algorithm ML-DSA-65 -out mldsa.pem
+req -new -key mldsa.pem -subj /CN=example -out request.csr
+help</pre>
+      </details>
     </section>
 
     <aside class="tools" id="files-panel" aria-labelledby="files-title">
@@ -82,16 +92,6 @@
         </div>
       </div>
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
-      <details>
-        <summary>Examples</summary>
-        <pre class="examples">version
-rand -hex 8
-dgst -sha256 message.txt
-genpkey -algorithm ML-KEM-768 -out mlkem.pem
-genpkey -algorithm ML-DSA-65 -out mldsa.pem
-req -new -key mldsa.pem -subj /CN=example -out request.csr
-help</pre>
-      </details>
       <details class="workflow-inputs" open>
         <summary>Workflow inputs</summary>
         <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>

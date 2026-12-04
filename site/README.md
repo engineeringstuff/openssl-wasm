@@ -66,6 +66,10 @@ terminal, clears command history, and clears the password field.
 
 Workflow cards show **Ready** or a missing-input requirement. TLS, inventory, chain building, and CSR signing are disabled until their mapped inputs are available. Results are shown in structured checks/tables; inventory is sorted by expiry and supports DER certificates.
 
+## Console examples and install
+
+Examples are available directly below the console. The app warns before leaving with unsaved in-memory files. If an install prompt is dismissed, the Install button remains available for retry with browser-menu guidance.
+
 ## PWA and log actions
 
 Once the service worker is ready, the header shows `Available offline · OpenSSL 3.5.10`.

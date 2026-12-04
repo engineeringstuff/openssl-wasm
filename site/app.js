@@ -1721,16 +1721,31 @@
     installButton.hidden = false;
     installHint.hidden = true;
   });
+  let allowUnload = false;
   reloadUpdateButton.addEventListener("click", () => {
-    if (window.confirm("Reload to apply the update? Current files will be cleared.")) window.location.reload();
+    if (window.confirm("Reload to apply the update? Current files will be cleared.")) {
+      allowUnload = true;
+      window.location.reload();
+    }
   });
 
   installButton.addEventListener("click", async () => {
-    if (!installPrompt) return;
+    if (!installPrompt) {
+      installHint.hidden = false;
+      installHint.textContent = "Use your browser menu to install this app.";
+      return;
+    }
     installPrompt.prompt();
-    await installPrompt.userChoice;
+    const choice = await installPrompt.userChoice;
     installPrompt = null;
-    installButton.hidden = true;
+    if (choice.outcome === "accepted") {
+      installButton.hidden = true;
+      installHint.hidden = true;
+    } else {
+      installButton.hidden = false;
+      installHint.hidden = false;
+      installHint.textContent = "Install from your browser menu when ready.";
+    }
   });
 
   fileInput.addEventListener("change", async () => {
@@ -1776,6 +1791,12 @@
       offlineStatus.textContent = "Offline cache unavailable";
     });
   }
+
+  window.addEventListener("beforeunload", (event) => {
+    if (allowUnload || files.size === 0) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
 
   window.addEventListener("online", () => {
     offlineStatus.textContent = "Online · available offline";
