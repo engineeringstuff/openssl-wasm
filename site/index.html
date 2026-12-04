@@ -90,9 +90,9 @@
       <a href="#workflows-title">All workflows</a>
     </div>
     <div class="quick-links">
-      <button type="button" data-quick="tls">TLS readiness</button>
-      <button type="button" data-quick="inventory">Certificate inventory</button>
       <button type="button" data-quick="pqc">PQC keygen + signing</button>
+      <button type="button" data-quick="chain">Self-signed verify demo</button>
+      <button type="button" data-quick="kem">ML-KEM encap/decap</button>
     </div>
   </section>
   </section>
@@ -229,6 +229,7 @@
       <input id="workspace-input" type="file" accept="application/json" hidden>
       <input id="file-input" type="file" multiple hidden>
       <p id="file-result" class="file-result" role="status" hidden></p>
+      <p id="setup-banner" class="warning" role="status" hidden></p>
       <p id="file-summary" class="hint"></p>
       <ul id="file-list"></ul>
       <div class="file-actions-global">

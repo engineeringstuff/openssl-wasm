@@ -63,7 +63,7 @@ header {
 h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.4rem); letter-spacing: -0.03em; }
 h2 { margin-top: 0; font-size: 1rem; }
 .subtitle { margin: .3rem 0 0; color: var(--muted); }
-#main, #workflows-title, #files-panel { scroll-margin-top: 1rem; }
+#main, #workflows-title, #files-panel, .workflow-group-title, #result-panel { scroll-margin-top: 5rem; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .mobile-only { display: none; }

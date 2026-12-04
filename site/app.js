@@ -74,6 +74,7 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
+  const setupBanner = document.getElementById("setup-banner");
   const tabButtons = [...document.querySelectorAll(".workspace-tabs [role=tab]")];
   const tabPanels = [...document.querySelectorAll(".tab-panel")];
   const workflowCount = document.getElementById("workflow-count");
@@ -211,7 +212,7 @@
       }
       button.dataset.blocked = missing ? "1" : "";
       button.title = missing || "";
-      button.setAttribute("aria-disabled", missing ? "true" : "false");
+      button.setAttribute("aria-disabled", "false");
       button.disabled = running;
       button.textContent = missing ? "Set up inputs" : "Run workflow";
       const label = workflowLabels[name] || name;
@@ -1697,19 +1698,37 @@
     }
   });
 
+  function firstMissingSetup(name) {
+    if (name === "tls") {
+      if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
+      if (!files.has("key.pem")) return ["map-key", "key.pem"];
+      if (!files.has("root.pem") && !files.has("chain.pem")) return ["map-root", "root.pem or chain.pem"];
+    }
+    if (name === "chain-builder") {
+      if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
+      if (!files.has("root.pem") && !files.has("chain.pem") && !files.has("intermediate.pem")) return ["map-root", "root.pem or chain.pem"];
+    }
+    if (name === "csr-sign") {
+      if (!files.has("request.csr")) return ["map-csr", "request.csr"];
+      if (!files.has("ca.pem") && !files.has("root.pem") && !files.has("chain.pem")) return ["map-root", "root.pem or chain.pem"];
+      if (!files.has("ca-key.pem") && !files.has("key.pem")) return ["map-ca-key", "ca-key.pem or key.pem"];
+    }
+    if (name === "inventory" && !files.has("cert.pem")) return ["upload-button", "a certificate file"];
+    if (name === "convert" && !passwordInput.value.trim()) return ["password", "bundle password"];
+    return ["upload-button", "the required inputs"];
+  }
+
   for (const button of workflowButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
+        const [focusTarget, missingName] = firstMissingSetup(button.dataset.workflow);
         showTab("files");
         const inputsPanel = document.querySelector(".inputs-panel");
         if (inputsPanel) inputsPanel.open = true;
         inputsPanel?.scrollIntoView({ block: "start" });
-        const targets = setupTargets[button.dataset.workflow] || ["upload-button"];
-        const focusTarget = targets.find((id) => {
-          const element = document.getElementById(id);
-          return element && !element.disabled && element.offsetParent !== null;
-        }) || targets[0];
         document.getElementById(focusTarget)?.focus({ preventScroll: true });
+        setupBanner.textContent = `Setting up ${button.dataset.workflow}: missing ${missingName}.`;
+        setupBanner.hidden = false;
         append(`Set up the missing inputs: ${button.title}`, "error");
         announce(button.title);
         return;
@@ -1746,6 +1765,53 @@
     }
   }
 
+  function groupWorkflows() {
+    const grid = document.querySelector(".workflow-grid");
+    const sections = [];
+    let current = null;
+    for (const child of [...grid.children]) {
+      if (child.matches(".workflow-group-title")) {
+        current = document.createElement("section");
+        current.className = "workflow-group";
+        current.setAttribute("aria-labelledby", child.id);
+        current.appendChild(child);
+        sections.push(current);
+      } else if (current) {
+        current.appendChild(child);
+      }
+    }
+    grid.replaceChildren(...sections);
+  }
+
+  function syncWorkflowMetadata() {
+    for (const [name, meta] of Object.entries(workflowManifest)) {
+      const card = document.querySelector(`[data-workflow="${name}"]`)?.closest(".workflow-card");
+      if (!card) continue;
+      const button = card.querySelector("[data-workflow]");
+      button?.setAttribute("aria-label", `Run ${meta.label} workflow`);
+      const outputs = card.querySelector(".outputs");
+      if (outputs && meta.outputs.length) {
+        outputs.textContent = `Creates: ${meta.outputs.slice(0, 4).join(", ")}${meta.outputs.length > 4 ? ", …" : ""}.`;
+      }
+    }
+  }
+
+  function compactCards() {
+    for (const card of document.querySelectorAll(".workflow-card")) {
+      const details = document.createElement("details");
+      details.className = "card-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Details";
+      details.appendChild(summary);
+      for (const child of [...card.children]) {
+        if (child.matches("p:not(.card-status)")) details.appendChild(child);
+      }
+      const status = card.querySelector(".card-status");
+      if (status) card.insertBefore(details, status);
+      else card.appendChild(details);
+    }
+  }
+
   function openFileInFiles(name) {
     if (!files.has(name)) return;
     showTab("files");
@@ -1754,6 +1820,15 @@
     fileSelect.value = name;
     fileSelect.focus({ preventScroll: true });
   }
+
+  resultBackButton.addEventListener("click", () => {
+    showTab("workflows");
+    const card = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`)?.closest(".workflow-card") : null;
+    card?.scrollIntoView({ block: "center" });
+    card?.querySelector("[data-workflow]")?.focus({ preventScroll: true });
+  });
+  resultOpenFilesButton.addEventListener("click", () => showTab("files"));
+  resultDismissButton.addEventListener("click", () => invalidateResults("Result dismissed."));
 
   function openFiles() {
     showTab("files");
@@ -1786,6 +1861,9 @@
   });
 
   const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "console";
+  groupWorkflows();
+  syncWorkflowMetadata();
+  compactCards();
   showTab(initialTab, false);
   updateTabCounts();
   document.getElementById("onboarding-open-files").addEventListener("click", () => {
@@ -1823,6 +1901,14 @@
     button.addEventListener("click", () => {
       showTab("console");
       void submit(button.dataset.command);
+    });
+  }
+  for (const button of document.querySelectorAll("[data-quick]")) {
+    button.addEventListener("click", () => {
+      showTab("workflows");
+      const card = document.querySelector(`[data-workflow="${button.dataset.quick}"]`)?.closest(".workflow-card");
+      card?.scrollIntoView({ block: "center" });
+      card?.querySelector("[data-workflow]")?.focus({ preventScroll: true });
     });
   }
   uploadButton.addEventListener("click", () => fileInput.click());
