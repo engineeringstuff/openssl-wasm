@@ -1,0 +1,321 @@
+"use strict";
+
+(() => {
+  const terminal = document.getElementById("terminal");
+  const form = document.getElementById("command-form");
+  const input = document.getElementById("command");
+  const status = document.getElementById("status");
+  const fileList = document.getElementById("file-list");
+  const uploadButton = document.getElementById("upload-button");
+  const downloadButton = document.getElementById("download-button");
+  const resetButton = document.getElementById("reset-button");
+  const fileInput = document.getElementById("file-input");
+  const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
+
+  const files = new Map();
+  const history = [];
+  let historyIndex = 0;
+  let sequence = 0;
+  let running = false;
+  const pending = new Map();
+  const worker = new Worker(`./worker.js?base=${encodeURIComponent(base)}`);
+
+  function append(text, kind = "output") {
+    if (kind === "command") {
+      terminal.textContent += `\n$ ${text}\n`;
+    } else {
+      terminal.textContent += text.endsWith("\n") ? text : `${text}\n`;
+    }
+    terminal.scrollTop = terminal.scrollHeight;
+  }
+
+  function setRunning(value) {
+    running = value;
+    input.disabled = value;
+    form.querySelector("button").disabled = value;
+    uploadButton.disabled = value;
+    downloadButton.disabled = value;
+    resetButton.disabled = value;
+    status.textContent = value ? "running locally…" : "local only · no uploads";
+    if (!value) input.focus();
+  }
+
+  function renderFiles() {
+    fileList.textContent = "";
+    const names = [...files.keys()].sort();
+    if (names.length === 0) {
+      const empty = document.createElement("li");
+      empty.textContent = "No files";
+      empty.className = "hint";
+      fileList.appendChild(empty);
+      return;
+    }
+    for (const name of names) {
+      const item = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = `${name} (${files.get(name).byteLength} bytes)`;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "get";
+      button.addEventListener("click", () => downloadFile(name));
+      item.append(label, button);
+      fileList.appendChild(item);
+    }
+  }
+
+  function safeName(name) {
+    const value = String(name || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    const parts = value.split("/").filter(Boolean);
+    if (parts.length === 0 || parts.some((part) => part === "." || part === "..")) return "";
+    return parts.join("/");
+  }
+
+  function writeLocalFile(name, bytes) {
+    const safe = safeName(name);
+    if (!safe) return;
+    files.set(safe, bytes);
+    renderFiles();
+  }
+
+  function downloadFile(name) {
+    const safe = safeName(name);
+    if (!safe || !files.has(safe)) {
+      append(`No such file: ${name}`);
+      return;
+    }
+    const blob = new Blob([files.get(safe)], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = safe.split("/").pop();
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function tokenize(line) {
+    const tokens = [];
+    let token = "";
+    let quote = "";
+    let escaped = false;
+    for (const character of line) {
+      if (escaped) {
+        token += character;
+        escaped = false;
+      } else if (character === "\\" && quote !== "'") {
+        escaped = true;
+      } else if (quote) {
+        if (character === quote) quote = "";
+        else token += character;
+      } else if (character === "'" || character === '"') {
+        quote = character;
+      } else if (/\s/.test(character)) {
+        if (token) {
+          tokens.push(token);
+          token = "";
+        }
+      } else {
+        token += character;
+      }
+    }
+    if (quote) throw new Error("Unterminated quote");
+    if (escaped) token += "\\";
+    if (token) tokens.push(token);
+    return tokens;
+  }
+
+  function runOpenSSL(args) {
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, { resolve, reject });
+      worker.postMessage({
+        id,
+        args,
+        files: [...files.entries()].map(([name, data]) => ({ name, data })),
+      });
+    });
+  }
+
+  worker.onmessage = (event) => {
+    const entry = pending.get(event.data.id);
+    if (!entry) return;
+    pending.delete(event.data.id);
+    entry.resolve(event.data);
+  };
+
+  worker.onerror = (event) => {
+    for (const entry of pending.values()) {
+      entry.reject(new Error(event.message || "worker error"));
+    }
+    pending.clear();
+  };
+
+  async function openSSL(args) {
+    setRunning(true);
+    try {
+      const result = await runOpenSSL(args);
+      if (result.stdout) append(result.stdout);
+      if (result.stderr) append(result.stderr);
+      if (result.error) append(`error: ${result.error}`);
+      if (result.code !== 0) append(`exit code: ${result.code}`);
+      files.clear();
+      for (const file of result.files || []) writeLocalFile(file.name, file.data);
+      renderFiles();
+    } catch (error) {
+      append(`error: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  function showHelp() {
+    append([
+      "Commands:",
+      "  version                         show the OpenSSL version",
+      "  help                            show this help",
+      "  ls                              list virtual files",
+      "  cat FILE                        print a text file",
+      "  rm FILE                         remove a file",
+      "  download FILE                   download a file",
+      "  upload                          open the file picker",
+      "  reset                           remove all virtual files",
+      "  clear                           clear this terminal",
+      "  openssl ...                     run an OpenSSL command",
+      "",
+      "All commands use the OpenSSL CLI; `openssl` prefix is optional.",
+      "Each command gets a fresh OpenSSL instance. Relative paths use /work.",
+      "Network commands, engines, hardware tokens, and interactive TTY prompts are unavailable.",
+    ].join("\n"));
+  }
+
+  async function runLine(rawLine) {
+    const line = rawLine.trim();
+    if (!line) return;
+    append(line, "command");
+    let tokens;
+    try {
+      tokens = tokenize(line);
+    } catch (error) {
+      append(`error: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    if (tokens[0] === "openssl") tokens.shift();
+    if (tokens.length === 0) return;
+
+    const command = tokens[0].toLowerCase();
+    if (command === "help") {
+      showHelp();
+      return;
+    }
+    if (command === "clear") {
+      terminal.textContent = "";
+      return;
+    }
+    if (command === "ls") {
+      if (files.size === 0) append("No files");
+      else append([...files.keys()].sort().join("\n"));
+      return;
+    }
+    if (command === "cat") {
+      const name = safeName(tokens[1]);
+      if (!name || !files.has(name)) {
+        append(`No such file: ${tokens[1] || "(missing)"}`);
+        return;
+      }
+      append(new TextDecoder().decode(files.get(name)));
+      return;
+    }
+    if (command === "rm") {
+      const name = safeName(tokens[1]);
+      if (!name || !files.delete(name)) {
+        append(`No such file: ${tokens[1] || "(missing)"}`);
+      } else {
+        renderFiles();
+        append(`Removed ${name}`);
+      }
+      return;
+    }
+    if (command === "download") {
+      if (tokens[1]) downloadFile(tokens[1]);
+      else if (files.size === 1) downloadFile([...files.keys()][0]);
+      else append("Usage: download FILE");
+      return;
+    }
+    if (command === "upload") {
+      fileInput.click();
+      return;
+    }
+    if (command === "reset") {
+      files.clear();
+      renderFiles();
+      append("Removed all virtual files");
+      return;
+    }
+    await openSSL(tokens);
+  }
+
+  async function submit(line) {
+    if (running) return;
+    const value = line ?? input.value;
+    input.value = "";
+    if (value.trim()) {
+      history.push(value.trim());
+      historyIndex = history.length;
+    }
+    try {
+      await runLine(value);
+    } finally {
+      if (!running) input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submit();
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (historyIndex > 0) historyIndex -= 1;
+      input.value = history[historyIndex] || "";
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (historyIndex < history.length) historyIndex += 1;
+      input.value = history[historyIndex] || "";
+    }
+  });
+
+  uploadButton.addEventListener("click", () => fileInput.click());
+  downloadButton.addEventListener("click", () => {
+    if (files.size === 1) downloadFile([...files.keys()][0]);
+    else append("Usage: download FILE");
+  });
+  resetButton.addEventListener("click", () => {
+    files.clear();
+    renderFiles();
+    append("Removed all virtual files");
+  });
+
+  fileInput.addEventListener("change", async () => {
+    for (const file of fileInput.files || []) {
+      writeLocalFile(file.name, new Uint8Array(await file.arrayBuffer()));
+      append(`Uploaded ${file.name}`);
+    }
+    fileInput.value = "";
+  });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    append(`error: ${event.reason instanceof Error ? event.reason.message : String(event.reason)}`);
+  });
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  renderFiles();
+  append("OpenSSL 3.5.10 LTS command console.");
+  append("Type `help` for commands. Files stay in this tab; refreshing clears them.");
+  window.__CONSOLE_READY__ = true;
+  window.__CONSOLE_RUN__ = runLine;
+  input.focus();
+})();

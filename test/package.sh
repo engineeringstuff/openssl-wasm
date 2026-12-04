@@ -157,6 +157,7 @@ const expected = [
   "test/pqc.js",
   "test/release.sh",
   "test/run.js",
+  "test/site.js",
   "test/smoke.js",
   "test/types/import.ts",
 ].sort();

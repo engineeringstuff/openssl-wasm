@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="A local OpenSSL command console for common certificate, key, digest, and post-quantum operations.">
+  <title>openssl-wasm console</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>openssl-wasm console</h1>
+      <p class="subtitle">OpenSSL 3.5.10 LTS in your browser</p>
+    </div>
+    <div class="badge" id="status">local only · no uploads</div>
+  </header>
+
+  <main>
+    <section class="terminal-shell" aria-label="OpenSSL command console">
+      <pre id="terminal" aria-live="polite"></pre>
+      <form id="command-form" autocomplete="off">
+        <label for="command" class="prompt">$</label>
+        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst -sha256 file.txt, help" autofocus>
+        <button type="submit">Run</button>
+      </form>
+    </section>
+
+    <aside class="tools">
+      <h2>Files</h2>
+      <p class="hint">Files live in this tab. Download anything you want to keep.</p>
+      <div class="buttons">
+        <button id="upload-button" type="button">Upload</button>
+        <button id="download-button" type="button">Download</button>
+        <button id="reset-button" type="button" class="danger">Reset</button>
+      </div>
+      <input id="file-input" type="file" multiple hidden>
+      <ul id="file-list"></ul>
+      <details>
+        <summary>Examples</summary>
+        <pre class="examples">version
+rand -hex 8
+dgst -sha256 message.txt
+genpkey -algorithm ML-KEM-768 -out mlkem.pem
+genpkey -algorithm ML-DSA-65 -out mldsa.pem
+req -new -key mldsa.pem -subj /CN=example -out request.csr
+help</pre>
+      </details>
+      <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable.</p>
+    </aside>
+  </main>
+
+  <footer>
+    <span>Files and keys stay in this browser tab; refreshing clears them.</span>
+    <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

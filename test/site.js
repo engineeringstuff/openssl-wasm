@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+let chromium;
+try {
+  ({ chromium } = require("playwright"));
+} catch {
+  console.error("Playwright is required for the site test.");
+  process.exit(2);
+}
+
+const root = path.resolve(__dirname, "..");
+const site = path.join(root, "site", "dist");
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+};
+
+function serve(request, response) {
+  const pathname = decodeURIComponent((request.url || "/").split("?")[0]);
+  const file = path.resolve(site, pathname === "/" ? "index.html" : pathname.replace(/^\/+/, ""));
+  if (!file.startsWith(`${site}${path.sep}`) && file !== site) {
+    response.writeHead(403);
+    response.end("forbidden");
+    return;
+  }
+  fs.readFile(file, (error, data) => {
+    if (error) {
+      response.writeHead(404);
+      response.end("not found");
+      return;
+    }
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+    response.end(data);
+  });
+}
+
+(async () => {
+  execFileSync("bash", [path.join(root, "site", "build.sh")], { stdio: "inherit" });
+  const server = http.createServer(serve);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") pageErrors.push(message.text());
+  });
+
+  try {
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__CONSOLE_READY__ === true);
+    await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 3.5.10"));
+
+    await page.setInputFiles("#file-input", {
+      name: "message.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("hello from console"),
+    });
+    await page.evaluate(() => window.__CONSOLE_RUN__("dgst -sha256 message.txt"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("SHA2-256"));
+
+    await page.evaluate(() => window.__CONSOLE_RUN__("genpkey -algorithm ML-KEM-768 -out mlkem.pem"));
+    await page.evaluate(() => window.__CONSOLE_RUN__("ls"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("mlkem.pem"));
+
+    const serviceWorker = await page.evaluate(async () => {
+      if (!("serviceWorker" in navigator)) return "unavailable";
+      const registration = await navigator.serviceWorker.ready;
+      return registration.active ? "active" : "inactive";
+    });
+
+    if (pageErrors.length) throw new Error(pageErrors.join("\n"));
+    if (serviceWorker !== "active") throw new Error(`service worker ${serviceWorker}`);
+    console.log("Site console passed: version, upload, PQC keygen, file listing, service worker");
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+})().catch((error) => {
+  console.error("Site test failed:", error);
+  process.exit(1);
+});

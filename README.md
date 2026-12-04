@@ -38,6 +38,7 @@ for OpenSSL tags and branches.
 - `src/` — Docker image, build scripts, embedded config, and a runnable example.
 - `test/` — on-demand smoke, browser, worker, ESM, build, package, release, and supply-chain tests.
 - `docs/` — support matrix, release policy, signing guide, Phase 0 baseline, and decision records.
+- `site/` — static PWA console and its GitHub Pages build output (`site/dist` is generated).
 - `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` — project governance.
 - `.github/` — issue/PR templates and maintainer ownership.
 - `index.d.ts` — TypeScript declarations.
@@ -110,7 +111,20 @@ The generated Emscripten glue is CommonJS (`EXPORT_ES6=0`). Use it through a
 bundler that handles CommonJS, or load the factory with your bundler's CJS
 interop. A standalone example is in [`examples/browser/`](examples/browser/):
 serve the repository root and open `/examples/browser/`. It covers classic
-script loading, `locateFile`, the filesystem, digest, and a Web Worker. The
+script loading, `locateFile`, the filesystem, digest, and a Web Worker.
+
+A full command console is available in [`site/`](site/). Build and serve it
+locally with:
+
+```bash
+./site/build.sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory site/dist
+```
+
+It supports OpenSSL commands, uploads/downloads, file persistence across
+commands in the current tab, and a service worker for offline reloads. The
+[deployed console](https://engineeringstuff.github.io/openssl-wasm/) is the same
+static build. The
 browser harness in `test/browser/` additionally verifies key generation,
 certificates, and all three browser engines. If
 `openssl.wasm` is not served beside `openssl.js`, tell the module where to find
@@ -278,6 +292,7 @@ npm ci
 npx playwright install chromium   # or use the installed Chrome channel
 npm run test:browser              # Chromium browser + worker
 npm run test:browser:example      # standalone examples/browser/ page
+npm run test:site                 # PWA console in Chromium
 npm run test:browser:all          # Chromium, Firefox, and WebKit
 
 ./src/build-wasm2js.sh openssl-3.5.10

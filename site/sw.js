@@ -1,0 +1,45 @@
+"use strict";
+
+const VERSION = "3.5.10-1";
+const CACHE = `openssl-wasm-console-${VERSION}`;
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./app.js",
+  "./worker.js",
+  "./styles.css",
+  "./manifest.webmanifest",
+  "./icons/icon.svg",
+  "./bin/openssl-3.5.10/openssl.js",
+  "./bin/openssl-3.5.10/openssl.wasm",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+    ).then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      if (event.request.mode === "navigate") {
+        return caches.match("./index.html");
+      }
+      return fetch(event.request);
+    }),
+  );
+});

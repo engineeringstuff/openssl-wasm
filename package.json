@@ -14,6 +14,7 @@
     "test:build-all": "bash test/build-all.sh",
     "test:browser-traversal": "node test/browser-traversal.js",
     "test:pqc": "node test/pqc.js",
+    "test:site": "node test/site.js",
     "test:package": "bash test/package.sh",
     "test:release": "bash test/release.sh",
     "test:smoke": "node test/run.js",

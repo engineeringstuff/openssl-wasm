@@ -11,3 +11,4 @@ bin/*-wasm2js/
 bin/.repro-*
 bin/.e2e-*
 node_modules/
+site/dist/
