@@ -317,6 +317,8 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--b
 dialog::backdrop { background: rgb(0 0 0 / 60%); }
 dialog label { display: block; margin: .75rem 0 .3rem; color: var(--muted); font-size: .8rem; }
 dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); background: #0b1424; color: var(--text); border-radius: 8px; padding: .5rem .65rem; }
+#app-dialog-message { color: #c3d0e2; font-size: .88rem; line-height: 1.45; white-space: pre-wrap; }
+#app-dialog-confirm.danger { color: var(--danger); border-color: #7f1d1d; }
 .dialog-actions { display: flex; justify-content: end; gap: .5rem; margin-top: 1rem; }
 .workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
 .workflow-result.error { color: var(--danger); }

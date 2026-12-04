@@ -286,6 +286,18 @@
     <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
   </footer>
 
+  <dialog id="app-dialog" aria-labelledby="app-dialog-title">
+    <form method="dialog">
+      <h2 id="app-dialog-title">Confirm</h2>
+      <p id="app-dialog-message"></p>
+      <label id="app-dialog-label" for="app-dialog-input" hidden>Value</label>
+      <input id="app-dialog-input" type="text" hidden autocomplete="off">
+      <div class="dialog-actions">
+        <button id="app-dialog-confirm" value="confirm">Continue</button>
+        <button value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="workspace-dialog" aria-labelledby="workspace-dialog-title">
     <form method="dialog">
       <h2 id="workspace-dialog-title">Workspace password</h2>

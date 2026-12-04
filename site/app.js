@@ -81,6 +81,12 @@
   const tabPanels = [...document.querySelectorAll(".tab-panel")];
   const workflowCount = document.getElementById("workflow-count");
   const fileCount = document.getElementById("file-count");
+  const appDialog = document.getElementById("app-dialog");
+  const appDialogTitle = document.getElementById("app-dialog-title");
+  const appDialogMessage = document.getElementById("app-dialog-message");
+  const appDialogLabel = document.getElementById("app-dialog-label");
+  const appDialogInput = document.getElementById("app-dialog-input");
+  const appDialogConfirm = document.getElementById("app-dialog-confirm");
   const workspaceDialog = document.getElementById("workspace-dialog");
   const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
   const workspacePassword = document.getElementById("workspace-password");
@@ -644,14 +650,14 @@
     renderFiles();
   }
 
-  function downloadFile(name) {
+  async function downloadFile(name) {
     const safe = safeName(name);
     if (!safe || !files.has(safe)) {
       append(`No such file: ${name}`, "error");
       return;
     }
     if (["key", "pkcs12"].includes(fileKind(safe, files.get(safe))) &&
-        !window.confirm("This file contains private key material. Download it anyway?")) return;
+        !await confirmDialog("This file contains private key material. Download it anyway?", { title: "Private key download", confirmText: "Download", danger: true })) return;
     const blob = new Blob([files.get(safe)], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -718,7 +724,7 @@
     }
     if (!files.has(source)) return;
     if (source !== target) {
-      if (files.has(target) && !window.confirm(`Replace existing mapped ${target}?`)) return;
+      if (files.has(target) && !await confirmDialog(`Replace existing mapped ${target}?`, { title: "Replace mapped file" })) return;
       let bytes = files.get(source);
       if (fileKind(source, bytes) === "der" && target.endsWith(".pem")) {
         const temp = "__mapped-cert.pem";
@@ -914,7 +920,7 @@
     } else if (kind === "csr") {
       args = ["req", "-in", safe, "-text", "-noout"];
     } else if (kind === "key") {
-      if (!window.confirm("This will display private key material in the terminal. Continue?")) return;
+      if (!await confirmDialog("This will display private key material in the terminal. Continue?", { title: "Display private key", confirmText: "Display", danger: true })) return;
       args = ["pkey", "-in", safe, "-text", "-noout"];
       if (head.includes("ENCRYPTED PRIVATE KEY")) args.push("-passin", `pass:${password}`);
     } else if (kind === "public") {
@@ -1061,7 +1067,7 @@
     const focusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const outputs = workflowManifest[name]?.outputs || [];
     const existingOutputs = outputs.filter((file) => files.has(file));
-    if (existingOutputs.length > 0 && !window.confirm(`This workflow will overwrite existing file(s): ${existingOutputs.join(", ")}. Continue?`)) return;
+    if (existingOutputs.length > 0 && !await confirmDialog(`This workflow will overwrite existing file(s): ${existingOutputs.join(", ")}. Continue?`, { title: "Overwrite existing files", confirmText: "Overwrite", danger: true })) return;
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
       if (!("serviceWorker" in navigator)) offlineStatus.textContent = "Offline cache unavailable";
   if (window.matchMedia("(display-mode: standalone)").matches) installHint.hidden = true;
@@ -1484,7 +1490,7 @@
         return;
       }
       if (fileKind(name, files.get(name)) === "key" &&
-          !window.confirm("This file contains private key material. Display it anyway?")) return;
+          !await confirmDialog("This file contains private key material. Display it anyway?", { title: "Display private key", confirmText: "Display", danger: true })) return;
       append(new TextDecoder().decode(files.get(name)));
       return;
     }
@@ -1517,14 +1523,14 @@
       return;
     }
     if (command === "reset") {
-      resetWorkspace(true);
+      void resetWorkspace(true);
       return;
     }
     return openSSL(tokens, options);
   }
 
-  function resetWorkspace(confirmFirst) {
-    if (confirmFirst && !window.confirm("Remove all files and clear terminal output?")) return;
+  async function resetWorkspace(confirmFirst) {
+    if (confirmFirst && !await confirmDialog("Remove all files and clear terminal output?", { title: "Reset workspace", confirmText: "Reset", danger: true })) return;
     files.clear();
     mappedFrom.clear();
     fileOrigins.clear();
@@ -1573,6 +1579,36 @@
       false,
       ["encrypt", "decrypt"],
     );
+  }
+
+  function askDialog({ title, message, confirmText = "Continue", input = null, danger = false }) {
+    return new Promise((resolve) => {
+      appDialogTitle.textContent = title;
+      appDialogMessage.textContent = message;
+      appDialogConfirm.textContent = confirmText;
+      appDialogConfirm.className = danger ? "danger" : "";
+      appDialogLabel.hidden = !input;
+      appDialogLabel.textContent = input || "";
+      appDialogInput.hidden = !input;
+      appDialogInput.type = input && /password/i.test(input) ? "password" : "text";
+      appDialogInput.value = "";
+      appDialog.returnValue = "";
+      const onClose = () => {
+        appDialog.removeEventListener("close", onClose);
+        resolve(appDialog.returnValue === "confirm" ? (input ? appDialogInput.value : true) : null);
+      };
+      appDialog.addEventListener("close", onClose);
+      appDialog.showModal();
+      (input ? appDialogInput : appDialogConfirm).focus();
+    });
+  }
+
+  async function confirmDialog(message, options = {}) {
+    return (await askDialog({ title: options.title || "Confirm", message, confirmText: options.confirmText || "Continue", danger: options.danger })) === true;
+  }
+
+  async function promptDialog(message, options = {}) {
+    return askDialog({ title: options.title || "Enter value", message, confirmText: options.confirmText || "Continue", input: options.label || "Value" });
   }
 
   function askWorkspacePassword(title) {
@@ -1642,7 +1678,7 @@
   }
 
   async function exportWorkspace() {
-    const password = window.prompt("Set a password for the encrypted workspace export:");
+    const password = await promptDialog("Enter a password for the encrypted workspace export.", { title: "Encrypt workspace", label: "Password", confirmText: "Encrypt" });
     if (!password) return;
     try {
       const plaintext = JSON.stringify({
@@ -1687,7 +1723,7 @@
         const key = await workspaceKey(password, salt, iterations);
         const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, base64ToBytes(payload.data));
         payload = JSON.parse(new TextDecoder().decode(decrypted));
-      } else if (!window.confirm("This is an unencrypted workspace containing private keys. Import it?")) {
+      } else if (!await confirmDialog("This is an unencrypted workspace containing private keys. Import it?", { title: "Unencrypted workspace", confirmText: "Import", danger: true })) {
         return;
       }
       if (!Array.isArray(payload.files)) throw new Error("invalid workspace");
@@ -1703,7 +1739,7 @@
         total += bytes.length;
         imported.set(name, bytes);
       }
-      if (!window.confirm(`Importing ${imported.size} valid file(s), ${formatBytes(total)}, replaces all current files. Continue?`)) return;
+      if (!await confirmDialog(`Importing ${imported.size} valid file(s), ${formatBytes(total)}, replaces all current files. Continue?`, { title: "Import workspace", confirmText: "Import", danger: true })) return;
       files.clear();
       mappedFrom.clear();
       fileOrigins.clear();
@@ -1984,9 +2020,9 @@
     const name = selectedFile();
     if (name) downloadFile(name);
   });
-  fileDeleteButton.addEventListener("click", () => {
+  fileDeleteButton.addEventListener("click", async () => {
     const name = selectedFile();
-    if (!name || !window.confirm(`Delete ${name}?`)) return;
+    if (!name || !await confirmDialog(`Delete ${name}?`, { title: "Delete file", confirmText: "Delete", danger: true })) return;
     files.delete(name);
     for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
     invalidateResults(`Deleted ${name}.`);
@@ -2014,7 +2050,7 @@
     document.body.classList.remove("dragging");
     void handleFiles(event.dataTransfer.files);
   });
-  resetButton.addEventListener("click", () => resetWorkspace(true));
+  resetButton.addEventListener("click", () => void resetWorkspace(true));
 
   document.getElementById("clear-log").addEventListener("click", () => {
     terminal.textContent = "";
@@ -2023,7 +2059,7 @@
   copyLogButton.addEventListener("click", async () => {
     const output = terminal.textContent || "";
     if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
-        !window.confirm("The log contains private key material. Copy it anyway?")) return;
+        !await confirmDialog("The log contains private key material. Copy it anyway?", { title: "Copy private key log", confirmText: "Copy", danger: true })) return;
     try {
       await navigator.clipboard.writeText(output);
       append("Log copied to clipboard.", "success");
@@ -2034,10 +2070,10 @@
     }
   });
 
-  downloadLogButton.addEventListener("click", () => {
+  downloadLogButton.addEventListener("click", async () => {
     const output = terminal.textContent || "";
     if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
-        !window.confirm("The log contains private key material. Download it anyway?")) return;
+        !await confirmDialog("The log contains private key material. Download it anyway?", { title: "Download private key log", confirmText: "Download", danger: true })) return;
     const blob = new Blob([output], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -2055,8 +2091,8 @@
     installHint.hidden = true;
   });
   let allowUnload = false;
-  reloadUpdateButton.addEventListener("click", () => {
-    if (window.confirm("Reload to apply the update? Current files will be cleared.")) {
+  reloadUpdateButton.addEventListener("click", async () => {
+    if (await confirmDialog("Reload to apply the update? Current files will be cleared.", { title: "Reload to update", confirmText: "Reload", danger: true })) {
       allowUnload = true;
       window.location.reload();
     }
@@ -2085,9 +2121,9 @@
     await handleFiles(fileInput.files);
     fileInput.value = "";
   });
-  downloadAllButton.addEventListener("click", () => {
+  downloadAllButton.addEventListener("click", async () => {
     if (files.size === 0) return append("No files to download.");
-    if (!window.confirm("The archive includes private keys and other sensitive files. Continue?")) return;
+    if (!await confirmDialog("The archive includes private keys and other sensitive files. Continue?", { title: "Download archive", confirmText: "Download", danger: true })) return;
     const archiveEntries = [...files.entries()].filter(([name]) => !isInternal(name) && !isMappedSource(name));
     const archive = createTar(archiveEntries);
     if (archive.truncated > 0) append(`${archive.truncated} long file name(s) were truncated in the TAR archive.`);

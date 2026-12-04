@@ -52,7 +52,6 @@ function serve(request, response) {
   const port = server.address().port;
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  page.on("dialog", (dialog) => dialog.accept());
   const pageErrors = [];
   const requestOrigins = new Set();
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -64,6 +63,13 @@ function serve(request, response) {
   try {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__CONSOLE_READY__ === true);
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        const dialog = document.getElementById("app-dialog");
+        if (dialog?.open) document.getElementById("app-dialog-confirm").click();
+      });
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    });
     await page.evaluate(() => window.__CONSOLE_RUN__("version"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 3.5.10"));
 
@@ -137,7 +143,7 @@ function serve(request, response) {
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("PKCS7 Encrypted data"));
     if (await page.isHidden("#key-warning")) throw new Error("private key warning did not appear");
 
-    await page.evaluate(() => window.__CONSOLE_RUN__("reset"));
+    await page.click("#reset-button");
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("sign"));
     await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("finished"));
     if ((await page.textContent("#workflow-result")).includes("failed")) throw new Error("workflow failed after reset");
