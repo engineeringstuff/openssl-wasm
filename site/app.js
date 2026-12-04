@@ -46,6 +46,9 @@
   const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => [element.dataset.cardStatus, element]));
   const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
   const mappedFrom = new Map();
+  const readinessErrors = new Map();
+  let readinessTimer = 0;
+  let readinessToken = 0;
   const mapKinds = {
     cert: ["certificate"],
     key: ["key"],
@@ -118,7 +121,7 @@
   function updateReadiness() {
     for (const button of workflowButtons) {
       const name = button.dataset.workflow;
-      const missing = readinessFor(name);
+      const missing = readinessErrors.get(name) || readinessFor(name);
       const readiness = readinessElements.get(name);
       if (readiness) {
         readiness.textContent = missing || "Ready";
@@ -147,6 +150,44 @@
     if (reason) announce(reason);
   }
 
+  function scheduleReadiness() {
+    clearTimeout(readinessTimer);
+    readinessTimer = window.setTimeout(() => { void validateReadiness(); }, 100);
+  }
+
+  async function validateReadiness() {
+    if (running) return;
+    const token = ++readinessToken;
+    const nextErrors = new Map();
+    const publicKey = async (certName, keyName) => {
+      const cert = await runOpenSSL(["x509", "-in", certName, "-pubkey", "-noout"]);
+      const key = await runOpenSSL(["pkey", "-in", keyName, "-pubout"]);
+      if (!cert || !key || cert.code !== 0 || key.code !== 0) return "Certificate or key cannot be read";
+      const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
+      return normalize(cert.stdout) === normalize(key.stdout) ? null : "Key does not match certificate";
+    };
+    try {
+      if (!readinessFor("tls") && files.has("cert.pem") && files.has("key.pem")) {
+        const error = await publicKey("cert.pem", "key.pem");
+        if (error) nextErrors.set("tls", error);
+      }
+      if (!readinessFor("csr-sign") && files.has("request.csr")) {
+        const caCert = files.has("ca.pem") ? "ca.pem" : (files.has("root.pem") ? "root.pem" : "chain.pem");
+        const caKey = files.has("ca-key.pem") ? "ca-key.pem" : "key.pem";
+        if (files.has(caCert) && files.has(caKey)) {
+          const error = await publicKey(caCert, caKey);
+          if (error) nextErrors.set("csr-sign", `CA ${error.toLowerCase()}`);
+        }
+      }
+    } finally {
+      if (token === readinessToken) {
+        readinessErrors.clear();
+        for (const [name, error] of nextErrors) readinessErrors.set(name, error);
+        updateReadiness();
+      }
+    }
+  }
+
   function beginWorkflow(name, label) {
     resultPanel.hidden = true;
     resultBody.textContent = "";
@@ -169,6 +210,7 @@
       if (card) card.insertAdjacentElement("afterend", resultPanel);
     }
     resultPanel.scrollIntoView({ block: "nearest" });
+    resultPanel.focus({ preventScroll: true });
     announce(`${title} result available.`);
   }
 
@@ -209,11 +251,12 @@
     const body = document.createElement("tbody");
     for (const row of rows) {
       const tr = document.createElement("tr");
-      for (const value of row) {
+      row.forEach((value, index) => {
         const cell = document.createElement("td");
+        cell.dataset.label = headers[index] || "";
         cell.textContent = value;
         tr.appendChild(cell);
-      }
+      });
       body.appendChild(tr);
     }
     table.append(head, body);
@@ -311,6 +354,8 @@
       updateKeyWarning();
       renderMapping();
       updateReadiness();
+      scheduleReadiness();
+      downloadButton.hidden = true;
       return;
     }
     for (const name of names) {
@@ -360,6 +405,9 @@
     updateKeyWarning();
     renderMapping();
     updateReadiness();
+    scheduleReadiness();
+    downloadButton.hidden = names.length !== 1;
+    downloadButton.textContent = "Download file";
   }
 
   function safeName(name) {
@@ -452,22 +500,39 @@
       if (certificates.length === 0) throw new Error("upload at least one certificate");
       const rows = [["file", "subject", "issuer", "serial", "notBefore", "notAfter", "san"]];
       const seenCertificates = new Set();
-      for (const [name, bytes] of certificates) {
-        const inform = fileKind(name, bytes) === "der" ? ["-inform", "DER"] : [];
-        const info = await runOpenSSL(["x509", ...inform, "-in", name, "-noout", "-subject", "-issuer", "-serial", "-dates"]);
-        if (!info || info.code !== 0) throw new Error(`could not inspect ${name}`);
-        const san = await runOpenSSL(["x509", ...inform, "-in", name, "-noout", "-ext", "subjectAltName"]);
-        const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
-        const sanText = san && san.code === 0 ? (san.stdout.split("\n").find((line) => line.includes("DNS:") || line.includes("IP:")) || "").trim() : "";
-        const subject = field(info.stdout, "subject");
-        const serial = field(info.stdout, "serial");
-        const identity = `${subject}\n${serial}`;
-        if (seenCertificates.has(identity)) continue;
-        seenCertificates.add(identity);
-        rows.push([name, subject, field(info.stdout, "issuer"), serial, field(info.stdout, "notBefore"), field(info.stdout, "notAfter"), sanText]);
+      let tempIndex = 0;
+      for (const [name, sourceBytes] of certificates) {
+        const kind = fileKind(name, sourceBytes);
+        const blocks = kind === "certificate" ? splitPemCertificates(sourceBytes) : [sourceBytes];
+        for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+          const tempName = `__inventory-${tempIndex += 1}.pem`;
+          files.set(tempName, blocks[blockIndex]);
+          const inform = kind === "der" ? ["-inform", "DER"] : [];
+          const info = await runOpenSSL(["x509", ...inform, "-in", tempName, "-noout", "-subject", "-issuer", "-serial", "-dates"]);
+          const san = await runOpenSSL(["x509", ...inform, "-in", tempName, "-noout", "-ext", "subjectAltName"]);
+          files.delete(tempName);
+          if (!info || info.code !== 0) {
+            if (kind === "der") continue;
+            throw new Error(`could not inspect ${name}`);
+          }
+          const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
+          const subject = field(info.stdout, "subject");
+          const serial = field(info.stdout, "serial");
+          const identity = `${subject}\n${serial}`;
+          if (seenCertificates.has(identity)) continue;
+          seenCertificates.add(identity);
+          const sanText = san && san.code === 0 ? (san.stdout.split("\n").find((line) => line.includes("DNS:") || line.includes("IP:")) || "").trim() : "";
+          const label = blocks.length > 1 ? `${name}#${blockIndex + 1}` : name;
+          rows.push([label, subject, field(info.stdout, "issuer"), serial, field(info.stdout, "notBefore"), field(info.stdout, "notAfter"), sanText]);
+        }
       }
+      if (rows.length === 1) throw new Error("no readable certificates found");
       const dataRows = rows.slice(1).sort((left, right) => Date.parse(left[5]) - Date.parse(right[5]));
-      const escape = (value) => `"${String(value).replace(/"/g, '""')}"`;
+      const escape = (value) => {
+        const text = String(value);
+        const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
       const csv = [rows[0], ...dataRows].map((row) => row.map(escape).join(",")).join("\n") + "\n";
       files.set("inventory.csv", new TextEncoder().encode(csv));
       renderFiles();
@@ -1015,6 +1080,7 @@
   async function runLine(rawLine, options = {}) {
     const line = rawLine.trim();
     if (!line) return;
+    if (!options.keepRunning && !running) invalidateResults("Previous result cleared by a new command.");
     append(options.display || redactSecrets(line), "command");
     let tokens;
     try {
@@ -1157,11 +1223,7 @@
     try {
       const payload = JSON.parse(await file.text());
       if (!Array.isArray(payload.files)) throw new Error("invalid workspace");
-      const names = payload.files.map((entry) => safeName(entry.name)).filter(Boolean);
-      if (!window.confirm(`Importing ${names.length} valid file(s) replaces all current files. Continue?`)) return;
-      files.clear();
-      mappedFrom.clear();
-      invalidateResults("Workspace imported; previous results cleared.");
+      const imported = new Map();
       let total = 0;
       for (const entry of payload.files) {
         const name = safeName(entry.name);
@@ -1171,8 +1233,13 @@
           throw new Error("workspace exceeds the file size limits");
         }
         total += binary.length;
-        files.set(name, Uint8Array.from(binary, (character) => character.charCodeAt(0)));
+        imported.set(name, Uint8Array.from(binary, (character) => character.charCodeAt(0)));
       }
+      if (!window.confirm(`Importing ${imported.size} valid file(s), ${formatBytes(total)}, replaces all current files. Continue?`)) return;
+      files.clear();
+      mappedFrom.clear();
+      for (const [name, bytes] of imported) files.set(name, bytes);
+      invalidateResults("Workspace imported; previous results cleared.");
       renderFiles();
       showResult("Workspace import", document.createTextNode(`Imported ${files.size} file(s). Treat the contents as sensitive.`));
     } catch (error) {
