@@ -21,6 +21,16 @@
   const keyWarning = document.getElementById("key-warning");
   const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
   const readinessElements = new Map();
+  for (const link of document.querySelectorAll(".workflow-jump a")) {
+    link.addEventListener("click", (event) => {
+      const target = document.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    });
+  }
+
   for (const button of workflowButtons) {
     const card = button.closest(".workflow-card");
     const heading = card?.querySelector("h3, h4");
@@ -77,6 +87,8 @@
   const readinessErrors = new Map();
   let readinessTimer = 0;
   let readinessToken = 0;
+  let sessionTouched = false;
+  let updatePending = false;
   const mapKinds = {
     cert: ["certificate", "der"],
     key: ["key"],
@@ -148,7 +160,17 @@
   }
 
   function updateReadiness() {
-    for (const button of workflowButtons) {
+    for (const link of document.querySelectorAll(".workflow-jump a")) {
+    link.addEventListener("click", (event) => {
+      const target = document.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    });
+  }
+
+  for (const button of workflowButtons) {
       const name = button.dataset.workflow;
       const missing = readinessErrors.get(name) || readinessFor(name);
       const readiness = readinessElements.get(name);
@@ -327,7 +349,7 @@
     passwordInput.disabled = value;
     tlsHostInput.disabled = value;
     csrSanInput.disabled = value;
-    status.textContent = value ? "running locally…" : "local only · no uploads";
+    status.textContent = value ? "running locally…" : (updatePending ? "update ready · local only · no uploads" : "local only · no uploads");
     if (!value) updateReadiness();
   }
 
@@ -503,6 +525,7 @@
 
   async function handleFiles(fileListToLoad) {
     invalidateResults("Files changed; previous results cleared.");
+    sessionTouched = true;
     let total = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
     for (const file of fileListToLoad || []) {
       const name = safeName(file.name);
@@ -554,6 +577,7 @@
     }
     if (!files.has(source)) return;
     if (source !== target) {
+      if (files.has(target) && !window.confirm(`Replace existing mapped ${target}?`)) return;
       let bytes = files.get(source);
       if (fileKind(source, bytes) === "der" && target.endsWith(".pem")) {
         const temp = "__mapped-cert.pem";
@@ -766,6 +790,7 @@
     }
     const focusTarget = document.activeElement;
     setRunning(true);
+    invalidateResults(`Inspecting ${safe}.`);
     append(`Inspecting ${safe} (${kindLabel(kind)})`);
     try {
       const result = await runOpenSSL(args);
@@ -893,7 +918,10 @@
     if (running) return;
     const focusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
-      writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
+      if (!("serviceWorker" in navigator)) offlineStatus.textContent = "Offline cache unavailable";
+  if (window.matchMedia("(display-mode: standalone)").matches) installHint.hidden = true;
+
+  writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
     }
     if (name === "csr-sign" && !files.has("leaf.ext")) {
       writeLocalFile(
@@ -1042,6 +1070,13 @@
       "cms-encrypt": "CMS encrypt/decrypt",
       "csr-sign": "Sign uploaded CSR",
     };
+    sessionTouched = true;
+    const declaredOutputs = commands.flatMap((step) => {
+      const command = typeof step === "string" ? step : step.command;
+      return [...command.matchAll(/(?:^|\s)-out\s+(\S+)/g)].map((match) => match[1]);
+    });
+    const mappedOutputs = declaredOutputs.filter((output) => mappedFrom.has(output));
+    if (mappedOutputs.length > 0 && !window.confirm(`This workflow will overwrite mapped output(s): ${mappedOutputs.join(", ")}. Continue?`)) return;
     setRunning(true);
     beginWorkflow(name, labels[name]);
     workflowResult.className = "workflow-result";
@@ -1058,6 +1093,13 @@
         if (!result || result.code !== 0 || result.error) {
           throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
         }
+      }
+      if (["pqc", "csr", "convert", "sign", "chain"].includes(name)) {
+        const outputs = [...files.keys()].filter((file) => !isInternal(file) && !isMappedSource(file)).slice(0, 8);
+        showResult(labels[name], checksContent([
+          { name: "Workflow completed", ok: true },
+          { name: "Files available", ok: outputs.length > 0, detail: outputs.join(", ") },
+        ]), name);
       }
       if (name === "kem") {
         const same = bytesEqual(files.get("secret.enc"), files.get("secret.dec"));
@@ -1363,6 +1405,7 @@
     if (confirmFirst && !window.confirm("Remove all files and clear terminal output?")) return;
     files.clear();
     mappedFrom.clear();
+    sessionTouched = false;
     history.length = 0;
     historyIndex = 0;
     passwordInput.value = "";
@@ -1483,6 +1526,7 @@
       const plaintext = JSON.stringify({
         version: 2,
         exportedAt: new Date().toISOString(),
+        mappings: [...mappedFrom.entries()],
         files: [...files.entries()]
           .filter(([name]) => !isMappedSource(name))
           .map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
@@ -1516,7 +1560,9 @@
         if (!password) return;
         const salt = base64ToBytes(payload.salt);
         const iv = base64ToBytes(payload.iv);
-        const key = await workspaceKey(password, salt, payload.iterations || 150000);
+        const iterations = Number(payload.iterations || 150000);
+        if (!Number.isInteger(iterations) || iterations < 1000 || iterations > 1000000) throw new Error("invalid workspace KDF parameters");
+        const key = await workspaceKey(password, salt, iterations);
         const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, base64ToBytes(payload.data));
         payload = JSON.parse(new TextDecoder().decode(decrypted));
       } else if (!window.confirm("This is an unencrypted workspace containing private keys. Import it?")) {
@@ -1539,6 +1585,12 @@
       files.clear();
       mappedFrom.clear();
       for (const [name, bytes] of imported) files.set(name, bytes);
+      for (const [target, source] of payload.mappings || []) {
+        const safeTarget = safeName(target);
+        const safeSource = safeName(source);
+        if (safeTarget && safeSource && files.has(safeTarget)) mappedFrom.set(safeTarget, safeSource);
+      }
+      sessionTouched = true;
       invalidateResults("Workspace imported; previous results cleared.");
       renderFiles();
       showFileResult(`Imported ${files.size} file(s). Treat the contents as sensitive.`);
@@ -1579,6 +1631,16 @@
     }
   });
 
+  for (const link of document.querySelectorAll(".workflow-jump a")) {
+    link.addEventListener("click", (event) => {
+      const target = document.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    });
+  }
+
   for (const button of workflowButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
@@ -1605,6 +1667,7 @@
     filesReturnFocus = document.activeElement;
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
+    filesToggleButton?.setAttribute("aria-expanded", "true");
     panel.classList.add("open");
     document.body.classList.add("files-open");
     for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
@@ -1617,6 +1680,7 @@
     panel.classList.remove("open");
     panel.removeAttribute("role");
     panel.removeAttribute("aria-modal");
+    filesToggleButton?.setAttribute("aria-expanded", "false");
     document.body.classList.remove("files-open");
     for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
       document.querySelectorAll(selector).forEach((element) => { element.inert = false; });
@@ -1629,7 +1693,7 @@
   filesCloseButton.addEventListener("click", closeFiles);
   document.addEventListener("keydown", (event) => {
     const panel = document.getElementById("files-panel");
-    if (!panel.classList.contains("open")) return;
+    if (!panel.classList.contains("open") || workspaceDialog.open) return;
     if (event.key === "Escape") {
       closeFiles();
       return;
@@ -1794,6 +1858,7 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || refreshing) return;
       reloadUpdateButton.hidden = false;
+      updatePending = true;
       status.textContent = "update ready · local only · no uploads";
       append("A new version is ready. Reload to apply it; this clears the current files.");
     });
@@ -1810,7 +1875,7 @@
   }
 
   window.addEventListener("beforeunload", (event) => {
-    if (allowUnload || files.size === 0) return;
+    if (allowUnload || !sessionTouched || files.size === 0) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -1821,6 +1886,9 @@
   window.addEventListener("offline", () => {
     offlineStatus.textContent = "Offline · available offline";
   });
+
+  if (!("serviceWorker" in navigator)) offlineStatus.textContent = "Offline cache unavailable";
+  if (window.matchMedia("(display-mode: standalone)").matches) installHint.hidden = true;
 
   writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
   renderFiles();

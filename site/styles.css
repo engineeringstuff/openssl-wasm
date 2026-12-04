@@ -204,7 +204,7 @@ summary { min-height: 44px; display: flex; align-items: center; }
   padding: .4rem .5rem;
   font: inherit;
 }
-#password, #tls-host, #csr-san {
+#password, #tls-host, #csr-san { min-height: 44px;
   width: 100%;
   min-height: 40px;
   border: 1px solid var(--border);
