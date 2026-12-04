@@ -8,11 +8,6 @@
   const fileList = document.getElementById("file-list");
   const fileSummary = document.getElementById("file-summary");
   const uploadButton = document.getElementById("upload-button");
-  const fileSelect = document.getElementById("file-select");
-  const fileViewButton = document.getElementById("file-view");
-  const fileDownloadButton = document.getElementById("file-download");
-  const fileDeleteButton = document.getElementById("file-delete");
-  const fileUnmapButton = document.getElementById("file-unmap");
   const resetButton = document.getElementById("reset-button");
   const fileInput = document.getElementById("file-input");
   const passwordInput = document.getElementById("password");
@@ -483,8 +478,7 @@
     input.disabled = value;
     form.querySelector("button").disabled = value;
     uploadButton.disabled = value;
-    fileSelect.disabled = value;
-    for (const button of [fileViewButton, fileDownloadButton, fileDeleteButton, fileUnmapButton]) button.disabled = value;
+    for (const button of document.querySelectorAll("#file-list button")) button.disabled = value;
     resetButton.disabled = value;
     for (const button of workflowButtons) button.disabled = value;
     for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton]) button.disabled = value;
@@ -580,7 +574,6 @@
       renderMapping();
       updateReadiness();
       scheduleReadiness();
-      renderFileSelect();
       return;
     }
     for (const name of names) {
@@ -597,46 +590,59 @@
       detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}${mapped ? ` · from ${mapped}` : ""}${sourceFor ? ` · → ${sourceFor}` : ""}`;
       meta.append(title, detail);
 
-      item.append(meta);
+      const actions = document.createElement("div");
+      actions.className = "file-actions";
+      if (["certificate", "csr", "key", "public", "text", "pkcs12", "der"].includes(kind)) {
+        const view = document.createElement("button");
+        view.type = "button";
+        view.textContent = "View";
+        view.setAttribute("aria-label", `View ${name}`);
+        view.addEventListener("click", () => void inspectFile(name));
+        actions.appendChild(view);
+      }
+      const download = document.createElement("button");
+      download.type = "button";
+      download.textContent = "Download";
+      download.setAttribute("aria-label", `Download ${name}`);
+      download.addEventListener("click", () => downloadFile(name));
+      actions.appendChild(download);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.className = "danger";
+      remove.setAttribute("aria-label", `Delete ${name}`);
+      remove.addEventListener("click", async () => {
+        if (!await confirmDialog(`Delete ${name}?`, { title: "Delete file", confirmText: "Delete", danger: true })) return;
+        files.delete(name);
+        fileOrigins.delete(name);
+        for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
+        invalidateResults(`Deleted ${name}.`);
+        renderFiles();
+      });
+      actions.appendChild(remove);
+      const mappedTarget = [...mappedFrom.entries()].find(([target, source]) => target === name || source === name)?.[0];
+      if (mappedTarget) {
+        const unmap = document.createElement("button");
+        unmap.type = "button";
+        unmap.textContent = "Unmap";
+        unmap.setAttribute("aria-label", `Unmap ${name}`);
+        unmap.addEventListener("click", () => {
+          files.delete(mappedTarget);
+          mappedFrom.delete(mappedTarget);
+          invalidateResults(`Unmapped ${name}.`);
+          renderFiles();
+        });
+        actions.appendChild(unmap);
+      }
+      item.dataset.file = name;
+      item.append(meta, actions);
       fileList.appendChild(item);
     }
     updateKeyWarning();
     renderMapping();
     updateReadiness();
     scheduleReadiness();
-    renderFileSelect();
     updateTabCounts();
-  }
-
-  function renderFileSelect() {
-    const names = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).sort();
-    const previous = fileSelect.value;
-    fileSelect.textContent = "";
-    const empty = document.createElement("option");
-    empty.value = "";
-    empty.textContent = names.length ? "Select a file" : "No files";
-    fileSelect.appendChild(empty);
-    for (const name of names) {
-      const option = document.createElement("option");
-      option.value = name;
-      option.textContent = mappedFrom.has(name) ? `${name} (mapped from ${mappedFrom.get(name)})` : name;
-      fileSelect.appendChild(option);
-    }
-    fileSelect.value = names.includes(previous) ? previous : (names[0] || "");
-    const selected = fileSelect.value;
-    const kind = selected ? fileKind(selected, files.get(selected)) : "";
-    const mappedTarget = selected ? [...mappedFrom.entries()].find(([target, source]) => target === selected || source === selected)?.[0] : "";
-    for (const button of [fileViewButton, fileDownloadButton, fileDeleteButton, fileUnmapButton]) button.disabled = !selected;
-    fileViewButton.disabled = !selected || !["certificate", "csr", "key", "public", "text", "pkcs12", "der"].includes(kind);
-    fileUnmapButton.disabled = !mappedTarget;
-    fileViewButton.setAttribute("aria-label", selected ? `View ${selected}` : "View selected file");
-    fileDownloadButton.setAttribute("aria-label", selected ? `Download ${selected}` : "Download selected file");
-    fileDeleteButton.setAttribute("aria-label", selected ? `Delete ${selected}` : "Delete selected file");
-    fileUnmapButton.setAttribute("aria-label", selected ? `Unmap ${selected}` : "Unmap selected file");
-  }
-
-  function selectedFile() {
-    return fileSelect.value && files.has(fileSelect.value) ? fileSelect.value : "";
   }
 
   function safeName(name) {
@@ -1919,10 +1925,11 @@
   function openFileInFiles(name) {
     if (!files.has(name)) return;
     showTab("files");
-    fileSelect.value = name;
-    renderFileSelect();
-    fileSelect.value = name;
-    fileSelect.focus({ preventScroll: true });
+    const row = fileList.querySelector(`[data-file="${CSS.escape(name)}"]`);
+    row?.scrollIntoView({ block: "center" });
+    row?.classList.add("selected");
+    row?.querySelector("button")?.focus({ preventScroll: true });
+    setTimeout(() => row?.classList.remove("selected"), 2000);
   }
 
   resultBackButton.addEventListener("click", () => {
@@ -2025,33 +2032,6 @@
     });
   }
   uploadButton.addEventListener("click", () => fileInput.click());
-  fileSelect.addEventListener("change", renderFileSelect);
-  fileViewButton.addEventListener("click", () => {
-    const name = selectedFile();
-    if (!name) return;
-    void inspectFile(name);
-  });
-  fileDownloadButton.addEventListener("click", () => {
-    const name = selectedFile();
-    if (name) downloadFile(name);
-  });
-  fileDeleteButton.addEventListener("click", async () => {
-    const name = selectedFile();
-    if (!name || !await confirmDialog(`Delete ${name}?`, { title: "Delete file", confirmText: "Delete", danger: true })) return;
-    files.delete(name);
-    for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
-    invalidateResults(`Deleted ${name}.`);
-    renderFiles();
-  });
-  fileUnmapButton.addEventListener("click", () => {
-    const name = selectedFile();
-    const target = [...mappedFrom.entries()].find(([mappedTarget, source]) => mappedTarget === name || source === name)?.[0];
-    if (!target) return;
-    files.delete(target);
-    mappedFrom.delete(target);
-    invalidateResults(`Unmapped ${name}.`);
-    renderFiles();
-  });
   window.addEventListener("dragenter", (event) => {
     event.preventDefault();
     document.body.classList.add("dragging");
