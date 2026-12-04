@@ -55,6 +55,30 @@
         <p class="outputs">Output: <code>cert.pem: OK</code>.</p>
         <button type="button" data-workflow="chain" aria-label="Run certificate chain verify workflow">Run workflow</button>
       </article>
+      <article class="workflow-card">
+        <h3>ML-KEM encap/decap</h3>
+        <p>Generate an ML-KEM keypair, encapsulate a shared secret, and recover it with the private key.</p>
+        <p class="outputs">Outputs: <code>ciphertext.bin</code>, <code>secret.enc</code>, and <code>secret.dec</code>.</p>
+        <button type="button" data-workflow="kem" aria-label="Run ML-KEM encapsulation and decapsulation workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>CMS sign + verify</h3>
+        <p>Sign a message with a certificate and key, verify the CMS envelope, and compare the recovered content.</p>
+        <p class="outputs">Outputs: <code>message.p7s</code> and <code>verified.txt</code>.</p>
+        <button type="button" data-workflow="cms" aria-label="Run CMS signing and verification workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>Local CA issuance</h3>
+        <p>Create a local CA, issue a leaf certificate for a CSR with SAN/EKU, and verify the chain.</p>
+        <p class="outputs">Outputs: <code>ca.pem</code>, <code>leaf.csr</code>, and <code>leaf.pem</code>.</p>
+        <button type="button" data-workflow="ca" aria-label="Run local CA issuance workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>TLS readiness check</h3>
+        <p>Check a certificate, private key, and chain for key match, validity, SANs, EKU, and chain verification.</p>
+        <p class="outputs">Uses <code>cert.pem</code>, <code>key.pem</code>, and optional <code>chain.pem</code>.</p>
+        <button type="button" data-workflow="tls" aria-label="Run TLS certificate readiness check">Run workflow</button>
+      </article>
     </div>
     <p id="workflow-result" class="workflow-result" role="status"></p>
   </section>

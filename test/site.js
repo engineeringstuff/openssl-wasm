@@ -84,6 +84,10 @@ function serve(request, response) {
       convert: "PEM / DER / PKCS#12",
       sign: "Digest + sign/verify",
       chain: "Certificate chain verify",
+      kem: "ML-KEM encap/decap",
+      cms: "CMS sign + verify",
+      ca: "Local CA issuance",
+      tls: "TLS readiness check",
     };
     await page.fill("#password", "test");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
@@ -121,7 +125,7 @@ function serve(request, response) {
     if ([...requestOrigins].some((origin) => origin !== `http://127.0.0.1:${port}`)) {
       throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
     }
-    console.log("Site console passed: version, upload, PQC keygen, five workflows, local-only requests, service worker");
+    console.log("Site console passed: version, upload, PQC keygen, nine workflows, local-only requests, service worker");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

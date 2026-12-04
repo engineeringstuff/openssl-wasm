@@ -325,8 +325,14 @@
 
   async function runWorkflow(name) {
     if (running) return;
-    if ((name === "pqc" || name === "sign") && !files.has("message.txt")) {
+    if ((name === "pqc" || name === "sign" || name === "cms") && !files.has("message.txt")) {
       writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
+    }
+    if (name === "ca" && !files.has("leaf.ext")) {
+      writeLocalFile(
+        "leaf.ext",
+        new TextEncoder().encode("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:service.example\n"),
+      );
     }
     const password = passwordInput.value;
     const quoteToken = (value) => /^[A-Za-z0-9_./:=+-]+$/.test(value)
@@ -377,7 +383,34 @@
         "x509 -req -in request.csr -signkey mldsa.pem -days 1 -out cert.pem",
         "verify -CAfile cert.pem cert.pem",
       ],
+      kem: [
+        "genpkey -algorithm ML-KEM-768 -out mlkem.pem",
+        "pkey -in mlkem.pem -pubout -out mlkem.pub",
+        "pkeyutl -encap -inkey mlkem.pub -out ciphertext.bin -secret secret.enc",
+        "pkeyutl -decap -inkey mlkem.pem -in ciphertext.bin -out secret.dec",
+        "dgst -sha256 secret.enc",
+        "dgst -sha256 secret.dec",
+      ],
+      cms: [
+        "req -x509 -newkey rsa:2048 -nodes -keyout cms-key.pem -out cms-cert.pem -days 1 -subj /CN=example.test -quiet",
+        "cms -sign -in message.txt -signer cms-cert.pem -inkey cms-key.pem -out message.p7s -nodetach -binary",
+        "cms -verify -in message.p7s -inform SMIME -CAfile cms-cert.pem -out verified.txt -binary",
+        "dgst -sha256 message.txt",
+        "dgst -sha256 verified.txt",
+      ],
+      ca: [
+        "genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ca-key.pem",
+        "req -x509 -new -key ca-key.pem -subj /CN=Local-Test-CA -days 365 -out ca.pem -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign -quiet",
+        "genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out leaf-key.pem",
+        "req -new -key leaf-key.pem -subj /CN=service.example -out leaf.csr -quiet",
+        "x509 -req -in leaf.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 30 -extfile leaf.ext -out leaf.pem",
+        "verify -CAfile ca.pem leaf.pem",
+      ],
     };
+    if (name === "tls") {
+      await runTlsWorkflow();
+      return;
+    }
     const commands = workflows[name];
     if (!commands) return;
     const labels = {
@@ -386,6 +419,10 @@
       convert: "PEM / DER / PKCS#12",
       sign: "Digest + sign/verify",
       chain: "Certificate chain verify",
+      kem: "ML-KEM encap/decap",
+      cms: "CMS sign + verify",
+      ca: "Local CA issuance",
+      tls: "TLS readiness check",
     };
     setRunning(true);
     workflowResult.className = "workflow-result";
@@ -404,6 +441,44 @@
     } catch (error) {
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `${labels[name]} failed: ${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runTlsWorkflow() {
+    setRunning(true);
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Checking TLS certificate readiness…";
+    append("--- TLS readiness check workflow ---");
+    try {
+      if (!files.has("cert.pem") || !files.has("key.pem")) {
+        await runLine(
+          "req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 1 -subj /CN=example.test -addext subjectAltName=DNS:example.test -addext extendedKeyUsage=serverAuth -quiet",
+          { keepRunning: true },
+        );
+      }
+      if (!files.has("chain.pem") && files.has("cert.pem")) {
+        writeLocalFile("chain.pem", files.get("cert.pem"));
+      }
+      const certPublic = await runLine("x509 -in cert.pem -pubkey -noout", { keepRunning: true });
+      const keyPublic = await runLine("pkey -in key.pem -pubout", { keepRunning: true });
+      const inspect = await runLine("x509 -in cert.pem -noout -subject -issuer -dates -ext subjectAltName -ext extendedKeyUsage", { keepRunning: true });
+      const chain = await runLine(`verify -CAfile ${files.has("chain.pem") ? "chain.pem" : "cert.pem"} cert.pem`, { keepRunning: true });
+      if (!certPublic || !keyPublic || certPublic.code !== 0 || keyPublic.code !== 0) {
+        throw new Error("unable to read certificate/key public material");
+      }
+      const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
+      if (normalize(certPublic.stdout) !== normalize(keyPublic.stdout)) {
+        throw new Error("certificate and private key do not match");
+      }
+      if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
+      if (!chain || chain.code !== 0) throw new Error("certificate chain verification failed");
+      workflowResult.textContent = "TLS readiness passed: key match, certificate fields inspected, chain verified.";
+      append("TLS readiness passed: key match, certificate fields inspected, chain verified.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `TLS readiness failed: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
       setRunning(false);
     }

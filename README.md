@@ -124,9 +124,10 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory site/dist
 It supports OpenSSL commands, uploads/downloads, file persistence across
 commands in the current tab, and a service worker for offline reloads. Open or
 drag in local certificate, CSR, key, DER, and PKCS#12 files for inspection and
-conversion; files remain in the tab and are not uploaded. The guided workflows cover PQC key generation and signing, CSR/certificate
-inspection, PEM/DER/PKCS#12 conversion, digest and file signing, and certificate
-chain validation. The [deployed console](https://engineeringstuff.github.io/openssl-wasm/)
+conversion; files remain in the tab and are not uploaded. The guided workflows cover PQC key generation and signing, ML-KEM encapsulation,
+CSR/certificate issuance, PEM/DER/PKCS#12 conversion, CMS signing, local CA
+issuance, TLS readiness checks, digest/file signing, and certificate-chain
+validation. The [deployed console](https://engineeringstuff.github.io/openssl-wasm/)
 is the same static build. The
 browser harness in `test/browser/` additionally verifies key generation,
 certificates, and all three browser engines. If

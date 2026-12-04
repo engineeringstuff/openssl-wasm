@@ -30,6 +30,10 @@ The sidebar runs complete local sequences for:
 - **PEM / DER / PKCS#12:** convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle. Outputs `cert.der` and `bundle.p12`.
 - **Digest + sign/verify:** compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature. Outputs digest text and `message.sig`.
 - **Certificate chain verify:** generate a self-signed certificate and validate it with `openssl verify` against a CA file. Output `cert.pem: OK`.
+- **ML-KEM encap/decap:** generate an ML-KEM keypair, encapsulate a secret, decapsulate it, and compare both digests.
+- **CMS sign + verify:** sign a message with a certificate, verify the CMS envelope, and compare the recovered content.
+- **Local CA issuance:** create a local CA, issue a leaf certificate with SAN/EKU, and verify the chain.
+- **TLS readiness check:** use `cert.pem`, `key.pem`, and optional `chain.pem` to check key match, certificate fields, and chain verification.
 
 ## Local files
 
