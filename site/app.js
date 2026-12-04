@@ -216,6 +216,7 @@
       const label = workflowLabels[name] || name;
       button.setAttribute("aria-label", missing ? `Set up inputs for ${label}` : `Run ${label} workflow`);
     }
+    updateInputsSummary();
   }
 
   function announce(text) {
