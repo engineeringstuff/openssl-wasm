@@ -97,7 +97,8 @@ main { display: block; width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
 .workspace-tabs [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .terminal-shell, .tools, .workflows-panel { width: 100%; max-height: none; overflow: visible; position: static; }
 .quick-launcher { width: 100%; margin: 0 0 1rem; }
-.result-panel { width: 100%; }
+.result-panel { width: 100%; grid-column: 1 / -1; }
+.workflow-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
 .terminal-shell, .tools {
   border: 1px solid var(--border);
@@ -249,8 +250,8 @@ summary { min-height: 44px; display: flex; align-items: center; }
   padding: .75rem;
 }
 .quick-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.quick-heading h2 { margin: 0; font-size: .9rem; }
-.quick-heading a { color: var(--accent); font-size: .8rem; }
+.quick-heading h3 { margin: 0; font-size: .9rem; }
+.quick-heading a { color: var(--accent); font-size: .8rem; min-height: 44px; display: inline-flex; align-items: center; }
 .quick-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .quick-links button { min-height: 44px; }
 .workflows-panel {
@@ -307,7 +308,7 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .card-status.running { color: #93c5fd; }
 .card-status.success { color: var(--accent); }
 .card-status.error { color: var(--danger); }
-.readiness { display: inline-block; margin: 0 0 .35rem; padding: .1rem .35rem; border-radius: 999px; font-size: .68rem; color: var(--muted); border: 1px solid var(--border); }
+.readiness { display: inline-block; margin: 0 0 .35rem; padding: .1rem .35rem; border-radius: 999px; font-size: .75rem; color: var(--muted); border: 1px solid var(--border); }
 .readiness.ready { color: var(--accent); border-color: #2f5d52; }
 .readiness.needs { color: #fcd34d; border-color: #78350f; }
 #reload-update, #install-button { min-height: 32px; padding: .25rem .45rem; font-size: .72rem; }
@@ -345,7 +346,7 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
 .result-actions { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .5rem; }
 .result-files { margin-top: .75rem; border-top: 1px solid var(--border); padding-top: .6rem; display: grid; gap: .35rem; }
 .result-file { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .8rem; }
-.result-file button { min-height: 36px; }
+.result-file button { min-height: 44px; }
 .card-tag { font-size: .62rem; color: var(--accent); border: 1px solid #2f5d52; border-radius: 999px; padding: .05rem .35rem; margin-left: .35rem; vertical-align: middle; }
 
 #file-list {

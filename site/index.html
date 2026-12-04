@@ -84,21 +84,10 @@
 
   <section id="panel-workflows" class="tab-panel" role="tabpanel" aria-labelledby="tab-workflows">
   <section class="workflows-panel" aria-labelledby="workflows-title">
-  <section class="quick-launcher" aria-labelledby="quick-title">
-    <div class="quick-heading">
-      <h2 id="quick-title">Start with a workflow</h2>
-      <a href="#workflows-title">All workflows</a>
-    </div>
-    <div class="quick-links">
-      <button type="button" data-quick="pqc">PQC keygen + signing</button>
-      <button type="button" data-quick="chain">Self-signed verify demo</button>
-      <button type="button" data-quick="kem">ML-KEM encap/decap</button>
-    </div>
-  </section>
   </section>
     <div class="section-heading">
       <h2 id="workflows-title" tabindex="-1">Workflows</h2>
-      <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
+      <p class="hint">Run a complete local workflow. Outputs appear in Files.</p>
       <nav class="workflow-jump" aria-label="Workflow groups">
         <a href="#workflow-group-validate">Validate</a>
         <a href="#workflow-group-create">Create</a>
@@ -107,6 +96,17 @@
         <a href="#workflow-group-convert">Convert</a>
       </nav>
     </div>
+
+  <section class="quick-launcher" aria-labelledby="quick-title">
+    <div class="quick-heading">
+      <h3 id="quick-title">Start with a workflow</h3>
+    </div>
+    <div class="quick-links">
+      <button type="button" data-quick="pqc">PQC keygen + signing</button>
+      <button type="button" data-quick="chain">Self-signed verify demo</button>
+      <button type="button" data-quick="kem">ML-KEM encap/decap</button>
+    </div>
+  </section>
 
 
 
@@ -192,7 +192,7 @@
       </article>
       <h3 class="workflow-group-title" id="workflow-group-pqc" tabindex="-1">PQC & key operations</h3>
       <article class="workflow-card featured">
-        <h4>PQC keygen + signing <span class="card-tag">PQC</span></h4>
+        <h4>PQC keygen + signing</h4>
         <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
         <p class="outputs">Outputs: <code>mlkem.pem</code>, <code>mldsa.pem</code>, public keys, and <code>message.sig</code>.</p>
         <p class="card-status" data-card-status="pqc" role="status"></p>
@@ -208,7 +208,7 @@
       <h3 class="workflow-group-title" id="workflow-group-convert" tabindex="-1">Convert & package</h3>
       <article class="workflow-card">
         <h4>PEM / DER / PKCS#12</h4>
-        <p>Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle. Requires the bundle password field.</p>
+        <p>Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle. Requires the bundle password under Files → Workflow inputs.</p>
         <p class="outputs">Outputs: <code>cert.der</code> and <code>bundle.p12</code>.</p>
         <p class="card-status" data-card-status="convert" role="status"></p>
         <button type="button" data-workflow="convert" aria-label="Run PEM, DER, and PKCS12 workflow">Run workflow</button>
@@ -218,7 +218,7 @@
   </section>
     <section class="tools tab-panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
       <h2 id="files-title">Files</h2>
-      <p class="hint">Files live in this tab. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
+      <p class="hint">Files never leave your browser. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
       <div class="buttons">
         <button id="upload-button" type="button">Open files</button>
         <button id="download-all" type="button">Download all (.tar)</button>

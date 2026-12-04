@@ -26,6 +26,8 @@
       const target = document.querySelector(link.getAttribute("href"));
       if (!target) return;
       event.preventDefault();
+      for (const item of document.querySelectorAll(".workflow-jump a")) item.removeAttribute("aria-current");
+      link.setAttribute("aria-current", "true");
       target.scrollIntoView({ block: "start" });
       target.focus({ preventScroll: true });
     });
@@ -106,6 +108,12 @@
     tls: { group: "validate", label: "TLS readiness check", outputs: [] },
   };
   const workflowOutputs = Object.fromEntries(Object.entries(workflowManifest).map(([name, item]) => [name, item.outputs]));
+  const workflowNeeds = {
+    pqc: "message.txt", csr: "generated key", convert: "bundle password", sign: "message.txt",
+    chain: "generated certificate", kem: "generated key", cms: "message.txt", ca: "generated CA",
+    "csr-sign": "request.csr + CA cert + CA key", inventory: "a certificate", "chain-builder": "leaf + chain/root",
+    "cms-encrypt": "message.txt", tls: "cert.pem + key.pem + root/chain",
+  };
   const workflowLabels = Object.fromEntries(Object.entries(workflowManifest).map(([name, item]) => [name, item.label]));
   const setupTargets = {
     tls: ["map-cert", "map-key", "map-root"],
@@ -120,6 +128,7 @@
   let readinessToken = 0;
   let sessionTouched = false;
   let updatePending = false;
+  let lastReadinessSignature = "";
   const mapKinds = {
     cert: ["certificate", "der"],
     key: ["key"],
@@ -181,14 +190,27 @@
 
   function readinessFor(name) {
     const hasCertificate = [...files.entries()].some(([file, bytes]) => ["certificate", "der"].includes(fileKind(file, bytes)));
-    if (name === "tls") return files.has("cert.pem") && files.has("key.pem") && (files.has("root.pem") || files.has("chain.pem")) ? null : "Needs leaf, key, and root/chain";
+    if (name === "tls") {
+      const missing = [];
+      if (!files.has("cert.pem")) missing.push("cert.pem");
+      if (!files.has("key.pem")) missing.push("key.pem");
+      if (!files.has("root.pem") && !files.has("chain.pem")) missing.push("root/chain");
+      return missing.length ? `Needs ${missing.join(", ")}` : null;
+    }
     if (name === "convert") return passwordInput.value.trim() ? null : "Needs bundle password";
     if (name === "inventory") return hasCertificate ? null : "Needs a certificate";
-    if (name === "chain-builder") return files.has("cert.pem") && (files.has("root.pem") || files.has("chain.pem") || files.has("intermediate.pem")) ? null : "Needs leaf and chain/root";
+    if (name === "chain-builder") {
+      const missing = [];
+      if (!files.has("cert.pem")) missing.push("leaf cert");
+      if (!files.has("root.pem") && !files.has("chain.pem") && !files.has("intermediate.pem")) missing.push("chain/root");
+      return missing.length ? `Needs ${missing.join(", ")}` : null;
+    }
     if (name === "csr-sign") {
-      const ca = files.has("ca.pem") || files.has("root.pem") || files.has("chain.pem");
-      const key = files.has("ca-key.pem") || files.has("key.pem");
-      return files.has("request.csr") && ca && key ? null : "Needs CSR, CA, and key";
+      const missing = [];
+      if (!files.has("request.csr")) missing.push("CSR");
+      if (!files.has("ca.pem") && !files.has("root.pem") && !files.has("chain.pem")) missing.push("CA cert");
+      if (!files.has("ca-key.pem") && !files.has("key.pem")) missing.push("CA key");
+      return missing.length ? `Needs ${missing.join(", ")}` : null;
     }
     return null;
   }
@@ -201,6 +223,24 @@
     summary.textContent = `Workflow inputs · ${ready} workflows ready${missing ? ` · ${missing} need setup` : ""}${passwordInput.value.trim() ? " · password set" : ""}`;
   }
 
+  function updateGroupCounts() {
+    for (const link of document.querySelectorAll(".workflow-jump a")) {
+      const target = document.querySelector(link.getAttribute("href"));
+      const section = target?.closest(".workflow-group") || target;
+      if (!section) continue;
+      const cards = [...section.querySelectorAll(".workflow-card")];
+      const ready = cards.filter((card) => !card.querySelector("[data-blocked='1']")).length;
+      const label = link.dataset.label || link.textContent.replace(/\s+\d+\/\d+$/, "");
+      link.dataset.label = label;
+      link.textContent = `${label} ${ready}/${cards.length}`;
+      const heading = section.querySelector(".workflow-group-title");
+      if (heading) {
+        if (!heading.dataset.label) heading.dataset.label = heading.textContent;
+        heading.textContent = `${heading.dataset.label} · ${ready}/${cards.length} ready`;
+      }
+    }
+  }
+
   function updateReadiness() {
     for (const button of workflowButtons) {
       const name = button.dataset.workflow;
@@ -211,6 +251,7 @@
         readiness.className = `readiness ${missing ? "needs" : "ready"}`;
       }
       button.dataset.blocked = missing ? "1" : "";
+      button.closest(".workflow-card")?.setAttribute("data-blocked", missing ? "1" : "0");
       button.title = missing || "";
       button.setAttribute("aria-disabled", "false");
       button.disabled = running;
@@ -220,6 +261,15 @@
     }
     updateInputsSummary();
     updateTabCounts();
+    updateGroupCounts();
+    const signature = workflowButtons.map((button) => `${button.dataset.workflow}:${button.dataset.blocked}`).join("|");
+    if (signature !== lastReadinessSignature) {
+      lastReadinessSignature = signature;
+      if (!running) {
+        const ready = workflowButtons.filter((button) => !button.dataset.blocked).length;
+        announce(`Workflows ready: ${ready} of ${workflowButtons.length}.`);
+      }
+    }
   }
 
   function announce(text) {
@@ -329,20 +379,31 @@
         const openFile = document.createElement("button");
         openFile.type = "button";
         openFile.textContent = "Open";
+        openFile.setAttribute("aria-label", `Open ${name} in Files`);
         openFile.addEventListener("click", () => openFileInFiles(name));
         const view = document.createElement("button");
         view.type = "button";
         view.textContent = "View";
+        view.setAttribute("aria-label", `View ${name}`);
         view.addEventListener("click", () => void inspectFile(name));
         const download = document.createElement("button");
         download.type = "button";
         download.textContent = "Download";
+        download.setAttribute("aria-label", `Download ${name}`);
         download.addEventListener("click", () => downloadFile(name));
         actions.append(openFile, view, download);
         row.append(label, actions);
         resultFiles.appendChild(row);
       }
       renderFiles();
+    }
+    if (workflowName) {
+      const card = document.querySelector(`[data-workflow="${workflowName}"]`)?.closest(".workflow-card");
+      if (card) {
+        document.querySelectorAll(".workflow-card.selected").forEach((entry) => entry.classList.remove("selected"));
+        card.classList.add("selected");
+        card.insertAdjacentElement("afterend", resultPanel);
+      }
     }
     resultPanel.scrollIntoView({ block: "start" });
     resultPanel.focus({ preventScroll: true });
@@ -1757,7 +1818,7 @@
   function updateTabCounts() {
     if (workflowCount) {
       const ready = workflowButtons.filter((button) => !button.dataset.blocked).length;
-      workflowCount.textContent = `· ${ready} ready`;
+      workflowCount.textContent = `· ${ready} of ${workflowButtons.length} ready`;
     }
     if (fileCount) {
       const count = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).length;
@@ -1790,8 +1851,8 @@
       const button = card.querySelector("[data-workflow]");
       button?.setAttribute("aria-label", `Run ${meta.label} workflow`);
       const outputs = card.querySelector(".outputs");
-      if (outputs && meta.outputs.length) {
-        outputs.textContent = `Creates: ${meta.outputs.slice(0, 4).join(", ")}${meta.outputs.length > 4 ? ", …" : ""}.`;
+      if (outputs) {
+        outputs.textContent = `Needs: ${workflowNeeds[name] || "workflow inputs"} · Creates: ${meta.outputs.slice(0, 3).join(", ")}${meta.outputs.length > 3 ? ", …" : ""}.`;
       }
     }
   }
@@ -1864,6 +1925,7 @@
   groupWorkflows();
   syncWorkflowMetadata();
   compactCards();
+  updateReadiness();
   showTab(initialTab, false);
   updateTabCounts();
   document.getElementById("onboarding-open-files").addEventListener("click", () => {
