@@ -218,7 +218,7 @@ button.danger { color: var(--danger); }
 }
 .workflow-card.featured { border-color: #2f5d52; background: #0c1c1b; }
 .workflow-card h3 { margin: 0 0 .35rem; font-size: .86rem; }
-.workflow-card p { margin: 0 0 .4rem; color: #c3d0e2; font-size: .8rem; line-height: 1.45; }
+.workflow-card p { margin: 0 0 .4rem; color: #c3d0e2; font-size: .82rem; line-height: 1.45; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
 .workflow-card button { width: 100%; min-height: 40px; margin-top: .15rem; }
@@ -234,6 +234,10 @@ button.danger { color: var(--danger); }
 .card-status.running { color: #93c5fd; }
 .card-status.success { color: var(--accent); }
 .card-status.error { color: var(--danger); }
+.readiness { display: inline-block; margin: 0 0 .35rem; padding: .1rem .35rem; border-radius: 999px; font-size: .68rem; color: var(--muted); border: 1px solid var(--border); }
+.readiness.ready { color: var(--accent); border-color: #2f5d52; }
+.readiness.needs { color: #fcd34d; border-color: #78350f; }
+#reload-update { min-height: 44px; }
 .workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
 .workflow-result.error { color: var(--danger); }
 .result-panel {
@@ -253,6 +257,7 @@ button.danger { color: var(--danger); }
 .table-scroll { overflow-x: auto; max-width: 100%; }
 .result-table { width: 100%; border-collapse: collapse; font-size: .78rem; min-width: 640px; }
 .result-table th, .result-table td { text-align: left; padding: .4rem .45rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.result-table caption { text-align: left; color: var(--muted); padding: .2rem 0 .5rem; font-size: .8rem; }
 .result-table th { color: var(--muted); font-weight: 600; }
 .result-table td { overflow-wrap: anywhere; }
 .result-note { color: var(--muted); font-size: .8rem; margin: .6rem 0 0; }
@@ -274,7 +279,7 @@ button.danger { color: var(--danger); }
 }
 #file-list .file-meta { min-width: 0; }
 #file-list .file-meta strong { display: block; overflow-wrap: anywhere; font-size: .78rem; }
-#file-list .file-meta small { color: var(--muted); font-size: .7rem; }
+#file-list .file-meta small { color: var(--muted); font-size: .75rem; }
 #file-list .file-actions { display: flex; gap: .25rem; flex-shrink: 0; }
 #file-list button { min-height: 44px; padding: .4rem .55rem; font-size: .75rem; }
 .examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
@@ -292,7 +297,7 @@ footer {
 footer a { color: var(--accent); }
 #offline-status { color: var(--accent); }
 #install-button { min-height: 44px; padding: .5rem .7rem; }
-footer a { padding: .45rem 0; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem 0; }
 
 body.dragging::after {
   content: "Drop files to open them locally";

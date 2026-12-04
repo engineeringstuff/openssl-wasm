@@ -58,6 +58,10 @@ Private-key files trigger a visible warning.
 Reset requires confirmation from the button, removes all files, clears the
 terminal, clears command history, and clears the password field.
 
+## Workflow readiness and results
+
+Workflow cards show **Ready** or a missing-input requirement. TLS, inventory, chain building, and CSR signing are disabled until their mapped inputs are available. Results are shown in structured checks/tables; inventory is sorted by expiry and supports DER certificates.
+
 ## PWA and log actions
 
 Once the service worker is ready, the footer shows `Offline ready · OpenSSL 3.5.10`.

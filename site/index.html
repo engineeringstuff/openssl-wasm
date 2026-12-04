@@ -37,14 +37,14 @@
       <form id="command-form" autocomplete="off">
         <span class="prompt" aria-hidden="true">$</span>
         <label class="sr-only" for="command">OpenSSL command</label>
-        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" aria-label="OpenSSL command" placeholder="version, dgst -sha256 message.txt, help">
+        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst -sha256 message.txt, help">
         <button type="submit">Run</button>
       </form>
     </section>
 
     <aside class="tools">
       <h2>Files</h2>
-      <p class="hint">Files live in this tab. Download anything you want to keep.</p>
+      <p class="hint">Files live in this tab. A sample <code>message.txt</code> is included. Download anything you want to keep.</p>
       <div class="buttons">
         <button id="upload-button" type="button">Open files</button>
         <button id="download-button" type="button">Download</button>
@@ -204,7 +204,9 @@ help</pre>
   <footer>
     <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
     <span id="offline-status" role="status">Checking offline cache…</span>
+    <button id="reload-update" type="button" hidden>Reload to update</button>
     <button id="install-button" type="button" hidden>Install app</button>
+    <span class="hint">Install via your browser menu if no install button appears.</span>
     <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
   </footer>
 
