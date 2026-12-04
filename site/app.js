@@ -6,6 +6,7 @@
   const input = document.getElementById("command");
   const status = document.getElementById("status");
   const fileList = document.getElementById("file-list");
+  const fileSummary = document.getElementById("file-summary");
   const uploadButton = document.getElementById("upload-button");
   const downloadButton = document.getElementById("download-button");
   const resetButton = document.getElementById("reset-button");
@@ -21,6 +22,8 @@
     const readiness = document.createElement("span");
     readiness.className = "readiness";
     readiness.dataset.readinessFor = button.dataset.workflow;
+    readiness.id = `readiness-${button.dataset.workflow}`;
+    button.setAttribute("aria-describedby", readiness.id);
     heading.after(readiness);
     readinessElements.set(button.dataset.workflow, readiness);
   }
@@ -29,6 +32,8 @@
   const downloadLogButton = document.getElementById("download-log");
   const installButton = document.getElementById("install-button");
   const reloadUpdateButton = document.getElementById("reload-update");
+  const installHint = document.getElementById("install-hint");
+  const announcer = document.getElementById("announcer");
   const offlineStatus = document.getElementById("offline-status");
   const resultPanel = document.getElementById("result-panel");
   const resultTitle = document.getElementById("result-title");
@@ -40,6 +45,7 @@
   const mapSelects = [...document.querySelectorAll("[data-map]")];
   const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => [element.dataset.cardStatus, element]));
   const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
+  const mappedFrom = new Map();
   const mapKinds = {
     cert: ["certificate"],
     key: ["key"],
@@ -124,6 +130,23 @@
     }
   }
 
+  function announce(text) {
+    if (announcer) announcer.textContent = text;
+  }
+
+  function isInternal(name) {
+    return internalFiles.has(name) || name.endsWith(".old") || /^\d+\.pem$/.test(name) || /^(serial|crlnumber|index\.txt)/.test(name);
+  }
+
+  function invalidateResults(reason) {
+    resultPanel.hidden = true;
+    resultBody.textContent = "";
+    for (const [name] of cardStatuses) setCardStatus(name, "", "");
+    workflowResult.textContent = "";
+    workflowResult.className = "workflow-result";
+    if (reason) announce(reason);
+  }
+
   function beginWorkflow(name, label) {
     resultPanel.hidden = true;
     resultBody.textContent = "";
@@ -133,13 +156,20 @@
 
   function finishWorkflow(name, ok, text) {
     setCardStatus(name, ok ? "success" : "error", text);
+    announce(text);
   }
 
-  function showResult(title, content) {
+  function showResult(title, content, workflowName) {
     resultPanel.hidden = false;
-    resultTitle.textContent = title;
+    resultTitle.textContent = `${title} · ${new Date().toLocaleTimeString()}`;
     resultBody.textContent = "";
     if (content) resultBody.appendChild(content);
+    if (workflowName) {
+      const card = document.querySelector(`[data-workflow="${workflowName}"]`)?.closest(".workflow-card");
+      if (card) card.insertAdjacentElement("afterend", resultPanel);
+    }
+    resultPanel.scrollIntoView({ block: "nearest" });
+    announce(`${title} result available.`);
   }
 
   function checksContent(checks) {
@@ -257,7 +287,7 @@
       select.appendChild(empty);
       const allowed = mapKinds[select.dataset.map] || [];
       for (const name of [...files.keys()].sort()) {
-        if (internalFiles.has(name)) continue;
+        if (isInternal(name)) continue;
         if (!allowed.includes(fileKind(name, files.get(name)))) continue;
         const option = document.createElement("option");
         option.value = name;
@@ -270,7 +300,9 @@
 
   function renderFiles() {
     fileList.textContent = "";
-    const names = [...files.keys()].filter((name) => !internalFiles.has(name)).sort();
+    const names = [...files.keys()].filter((name) => !isInternal(name)).sort();
+    const visibleTotal = names.reduce((sum, name) => sum + files.get(name).byteLength, 0);
+    fileSummary.textContent = `${names.length} visible file${names.length === 1 ? "" : "s"} · ${formatBytes(visibleTotal)} · limit 25 MB`;
     if (names.length === 0) {
       const empty = document.createElement("li");
       empty.textContent = "No files";
@@ -290,7 +322,9 @@
       const title = document.createElement("strong");
       title.textContent = name;
       const detail = document.createElement("small");
-      detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}`;
+      const mapped = mappedFrom.get(name);
+      const sourceFor = [...mappedFrom.entries()].find(([, source]) => source === name)?.[0];
+      detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}${mapped ? ` · from ${mapped}` : ""}${sourceFor ? ` · → ${sourceFor}` : ""}`;
       meta.append(title, detail);
 
       const actions = document.createElement("div");
@@ -313,7 +347,10 @@
       remove.textContent = "Delete";
       remove.setAttribute("aria-label", `Delete ${name}`);
       remove.addEventListener("click", () => {
+        if (!window.confirm(`Delete ${name}?`)) return;
         files.delete(name);
+        for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
+        invalidateResults(`Deleted ${name}.`);
         renderFiles();
       });
       actions.append(download, remove);
@@ -355,6 +392,7 @@
   }
 
   async function handleFiles(fileListToLoad) {
+    invalidateResults("Files changed; previous results cleared.");
     let total = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
     for (const file of fileListToLoad || []) {
       const name = safeName(file.name);
@@ -384,6 +422,8 @@
     const source = select.value;
     if (!source) {
       if (files.delete(target)) {
+        mappedFrom.delete(target);
+        invalidateResults(`Unmapped ${target}.`);
         append(`Unmapped ${target}`);
         renderFiles();
       }
@@ -392,6 +432,8 @@
     if (!files.has(source)) return;
     if (source !== target) {
       files.set(target, files.get(source));
+      mappedFrom.set(target, source);
+      invalidateResults(`Mapped ${source} to ${target}.`);
       append(`Mapped ${source} as ${target}`);
       renderFiles();
     }
@@ -404,9 +446,10 @@
     workflowResult.textContent = "Building certificate inventory…";
     append("--- Certificate inventory workflow ---");
     try {
-      const certificates = [...files.entries()].filter(([name, bytes]) => ["certificate", "der"].includes(fileKind(name, bytes)));
+      const certificates = [...files.entries()].filter(([name, bytes]) => !isInternal(name) && ["certificate", "der"].includes(fileKind(name, bytes)));
       if (certificates.length === 0) throw new Error("upload at least one certificate");
       const rows = [["file", "subject", "issuer", "serial", "notBefore", "notAfter", "san"]];
+      const seenCertificates = new Set();
       for (const [name, bytes] of certificates) {
         const inform = fileKind(name, bytes) === "der" ? ["-inform", "DER"] : [];
         const info = await runOpenSSL(["x509", ...inform, "-in", name, "-noout", "-subject", "-issuer", "-serial", "-dates"]);
@@ -414,7 +457,12 @@
         const san = await runOpenSSL(["x509", ...inform, "-in", name, "-noout", "-ext", "subjectAltName"]);
         const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
         const sanText = san && san.code === 0 ? (san.stdout.split("\n").find((line) => line.includes("DNS:") || line.includes("IP:")) || "").trim() : "";
-        rows.push([name, field(info.stdout, "subject"), field(info.stdout, "issuer"), field(info.stdout, "serial"), field(info.stdout, "notBefore"), field(info.stdout, "notAfter"), sanText]);
+        const subject = field(info.stdout, "subject");
+        const serial = field(info.stdout, "serial");
+        const identity = `${subject}\n${serial}`;
+        if (seenCertificates.has(identity)) continue;
+        seenCertificates.add(identity);
+        rows.push([name, subject, field(info.stdout, "issuer"), serial, field(info.stdout, "notBefore"), field(info.stdout, "notAfter"), sanText]);
       }
       const dataRows = rows.slice(1).sort((left, right) => Date.parse(left[5]) - Date.parse(right[5]));
       const escape = (value) => `"${String(value).replace(/"/g, '""')}"`;
@@ -427,8 +475,9 @@
       download.textContent = "Download inventory.csv";
       download.addEventListener("click", () => downloadFile("inventory.csv"));
       result.appendChild(download);
-      showResult("Certificate inventory", result);
-      const countText = certificates.length === 1 ? "1 certificate" : `${certificates.length} certificates`;
+      showResult("Certificate inventory", result, "inventory");
+      const inventoryCount = seenCertificates.size;
+      const countText = inventoryCount === 1 ? "1 certificate" : `${inventoryCount} certificates`;
       append(`Created inventory.csv with ${countText}.`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = `Certificate inventory finished: ${countText}, inventory.csv.`;
@@ -519,7 +568,7 @@
         { name: "Intermediate/root order resolved", ok: true, detail: `${ordered.length} certificate(s)` },
         { name: "Root is self-signed", ok: root.subject === root.issuer, detail: root.subject },
         { name: "Chain verification", ok: true, detail: "ordered bundle" },
-      ]));
+      ]), "chain-builder");
       append(`Built chain-built.pem (${chain.byteLength} bytes).`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Chain builder finished: ordered chain-built.pem created and verified.";
@@ -814,6 +863,9 @@
     workflowResult.textContent = `Running ${labels[name]}…`;
     append(`--- ${labels[name]} workflow ---`);
     try {
+      if (name === "convert" && !passwordInput.value.trim()) {
+        throw new Error("enter a non-empty password before creating the encrypted PKCS#12 bundle");
+      }
       for (const step of commands) {
         const command = typeof step === "string" ? step : step.command;
         const display = typeof step === "string" ? redactSecrets(step) : step.display;
@@ -821,6 +873,16 @@
         if (!result || result.code !== 0 || result.error) {
           throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
         }
+      }
+      if (name === "ca") {
+        const revocation = await runOpenSSL(["verify", "-crl_check", "-CAfile", "ca.pem", "-CRLfile", "ca.crl", "leaf.pem"]);
+        const revoked = Boolean(revocation && revocation.code !== 0);
+        showResult("Local CA + CRL", checksContent([
+          { name: "CA and leaf issued", ok: files.has("ca.pem") && files.has("leaf.pem") },
+          { name: "Leaf revoked in CRL", ok: revoked, detail: revoked ? "verify -crl_check rejected leaf" : "revocation not detected" },
+          { name: "CRL generated", ok: files.has("ca.crl"), detail: "ca.crl" },
+        ]), "ca");
+        if (!revoked) throw new Error("CRL did not reject the revoked leaf");
       }
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = `${labels[name]} finished. Generated files are listed under Files.`;
@@ -854,7 +916,7 @@
         { name: "CSR signature valid", ok: true },
         { name: "Signed certificate written", ok: files.has("signed.pem"), detail: "signed.pem" },
         { name: "Signed certificate verifies", ok: true, detail: caCert },
-      ]));
+      ]), "csr-sign");
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Sign uploaded CSR finished: signed.pem created and verified.";
       finishWorkflow("csr-sign", true, "Finished: signed.pem created and verified.");
@@ -875,47 +937,55 @@
     append("--- TLS readiness check workflow ---");
     const checks = [];
     try {
-      for (const required of ["cert.pem", "key.pem", "chain.pem"]) {
-        checks.push({ name: `${required} mapped`, ok: files.has(required) });
+      for (const required of ["cert.pem", "key.pem"]) checks.push({ name: `${required} mapped`, ok: files.has(required) });
+      const rootName = files.has("root.pem") ? "root.pem" : "chain.pem";
+      checks.push({ name: "root/chain mapped", ok: files.has(rootName), detail: rootName });
+      if (checks.some((check) => !check.ok)) throw new Error("map a leaf certificate, private key, and root/chain first");
+      if (files.get(rootName).every((byte, index) => byte === files.get("cert.pem")[index]) && files.get(rootName).byteLength === files.get("cert.pem").byteLength) {
+        throw new Error("mapped root/chain is the leaf certificate; map a CA root");
       }
-      if (checks.some((check) => !check.ok)) {
-        throw new Error("map a leaf certificate, private key, and chain/root first");
-      }
-      if (files.get("chain.pem").every((byte, index) => byte === files.get("cert.pem")[index]) && files.get("chain.pem").byteLength === files.get("cert.pem").byteLength) {
-        checks.push({ name: "Chain is not the leaf itself", ok: false });
-        throw new Error("mapped chain is the leaf certificate; map a CA/root chain");
-      }
+      const rootIdentity = await runOpenSSL(["x509", "-in", rootName, "-noout", "-subject", "-issuer"]);
+      if (!rootIdentity || rootIdentity.code !== 0) throw new Error("could not parse root certificate");
+      const rootSubject = (/^subject=(.+)$/m.exec(rootIdentity.stdout) || [])[1] || "";
+      const rootIssuer = (/^issuer=(.+)$/m.exec(rootIdentity.stdout) || [])[1] || "";
+      checks.push({ name: "Root is self-signed", ok: rootSubject === rootIssuer, detail: rootSubject });
       const certPublic = await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]);
       const keyPublic = await runOpenSSL(["pkey", "-in", "key.pem", "-pubout"]);
       const inspect = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-subject", "-issuer", "-dates"]);
       const san = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-ext", "subjectAltName"]);
       const eku = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-ext", "extendedKeyUsage"]);
-      const chain = await runOpenSSL(["verify", "-CAfile", "chain.pem", "cert.pem"]);
+      const verifyArgs = ["verify", "-CAfile", rootName];
+      if (files.has("intermediate.pem")) verifyArgs.push("-untrusted", "intermediate.pem");
+      if (files.has("ca.crl")) verifyArgs.push("-CRLfile", "ca.crl", "-crl_check");
+      verifyArgs.push("cert.pem");
+      const chain = await runOpenSSL(verifyArgs);
       if (!certPublic || !keyPublic || certPublic.code !== 0 || keyPublic.code !== 0) {
         throw new Error("unable to read certificate/key public material");
       }
       const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
       checks.push({ name: "Certificate and key match", ok: normalize(certPublic.stdout) === normalize(keyPublic.stdout) });
-      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0), detail: "CA/root chain" });
+      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0), detail: files.has("ca.crl") ? "CRL checked" : "CRL not supplied" });
       checks.push({ name: "Subject Alternative Name present", ok: Boolean(san && san.code === 0 && /DNS:|IP Address:/.test(san.stdout)), detail: "SAN" });
       checks.push({ name: "Extended Key Usage present", ok: Boolean(eku && eku.code === 0 && /TLS Web Server Authentication|serverAuth/.test(eku.stdout)), detail: "serverAuth" });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
       const notAfter = /notAfter=(.+)/.exec(inspect.stdout);
       const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
       checks.push({ name: "Certificate is not expired", ok: Number.isFinite(expires) && expires > Date.now(), detail: notAfter ? notAfter[1] : "unknown" });
-      showResult("TLS readiness", checksContent(checks));
+      showResult("TLS readiness", checksContent(checks), "tls");
       const failures = checks.filter((check) => !check.ok);
       if (failures.length) throw new Error(failures.map((check) => check.name).join(", "));
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "TLS readiness passed: key match, SAN/EKU present, chain verified.";
       finishWorkflow("tls", true, "TLS readiness passed.");
+      announce("TLS readiness passed.");
       append("TLS readiness passed: key match, SAN/EKU present, chain verified.");
     } catch (error) {
-      if (checks.length) showResult("TLS readiness", checksContent(checks));
-      else showResult("TLS readiness", document.createTextNode(error instanceof Error ? error.message : String(error)));
+      if (checks.length) showResult("TLS readiness", checksContent(checks), "tls");
+      else showResult("TLS readiness", document.createTextNode(error instanceof Error ? error.message : String(error)), "tls");
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `TLS readiness failed: ${error instanceof Error ? error.message : String(error)}`;
       finishWorkflow("tls", false, workflowResult.textContent);
+      announce(workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -983,6 +1053,7 @@
       if (!name || !files.delete(name)) {
         append(`No such file: ${tokens[1] || "(missing)"}`);
       } else {
+        invalidateResults(`Removed ${name}.`);
         renderFiles();
         append(`Removed ${name}`);
       }
@@ -1008,6 +1079,7 @@
   function resetWorkspace(confirmFirst) {
     if (confirmFirst && !window.confirm("Remove all files and clear terminal output?")) return;
     files.clear();
+    mappedFrom.clear();
     history.length = 0;
     historyIndex = 0;
     passwordInput.value = "";
@@ -1085,6 +1157,8 @@
       const names = payload.files.map((entry) => safeName(entry.name)).filter(Boolean);
       if (!window.confirm(`Importing ${names.length} valid file(s) replaces all current files. Continue?`)) return;
       files.clear();
+      mappedFrom.clear();
+      invalidateResults("Workspace imported; previous results cleared.");
       let total = 0;
       for (const entry of payload.files) {
         const name = safeName(entry.name);
@@ -1192,6 +1266,7 @@
     event.preventDefault();
     installPrompt = event;
     installButton.hidden = false;
+    installHint.hidden = true;
   });
   reloadUpdateButton.addEventListener("click", () => {
     if (window.confirm("Reload to apply the update? Current files will be cleared.")) window.location.reload();
@@ -1237,7 +1312,7 @@
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(async (registration) => {
       registration.update().catch(() => {});
       await navigator.serviceWorker.ready;
-      offlineStatus.textContent = "Offline ready · OpenSSL 3.5.10";
+      offlineStatus.textContent = "Available offline · OpenSSL 3.5.10";
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") registration.update().catch(() => {});
       });
@@ -1247,10 +1322,10 @@
   }
 
   window.addEventListener("online", () => {
-    if (offlineStatus.textContent.includes("Offline ready")) offlineStatus.textContent = "Online · offline ready";
+    offlineStatus.textContent = "Online · available offline";
   });
   window.addEventListener("offline", () => {
-    if (offlineStatus.textContent.includes("ready")) offlineStatus.textContent = "Offline ready";
+    offlineStatus.textContent = "Offline · available offline";
   });
 
   writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));

@@ -13,6 +13,19 @@
 
 * { box-sizing: border-box; }
 
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 20;
+  background: var(--accent);
+  color: #06231d;
+  padding: .6rem .8rem;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.skip-link:focus { top: 1rem; }
+
 body {
   margin: 0;
   background: radial-gradient(circle at top left, #162a45, var(--bg) 45%);
@@ -49,6 +62,8 @@ header {
 h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.4rem); letter-spacing: -0.03em; }
 h2 { margin-top: 0; font-size: 1rem; }
 .subtitle { margin: .3rem 0 0; color: var(--muted); }
+.jump-links { display: flex; gap: .75rem; align-items: center; margin-top: .6rem; font-size: .8rem; }
+.jump-links a { color: var(--accent); }
 
 .badge {
   border: 1px solid #2f5d52;
@@ -63,9 +78,19 @@ h2 { margin-top: 0; font-size: 1rem; }
 main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-areas:
+    "console files"
+    "workflows files"
+    "results files";
+  grid-template-rows: auto auto auto;
   gap: 1rem;
   align-items: start;
 }
+
+.terminal-shell { grid-area: console; }
+.tools { grid-area: files; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.workflows-panel { grid-area: workflows; }
+.result-panel { grid-area: results; grid-column: 1 / -1; }
 
 .terminal-shell, .tools {
   border: 1px solid var(--border);
@@ -217,7 +242,7 @@ button.danger { color: var(--danger); }
   padding: .7rem;
 }
 .workflow-card.featured { border-color: #2f5d52; background: #0c1c1b; }
-.workflow-card h3 { margin: 0 0 .35rem; font-size: .86rem; }
+.workflow-card h4 { margin: 0 0 .35rem; font-size: .86rem; }
 .workflow-card p { margin: 0 0 .4rem; color: #c3d0e2; font-size: .82rem; line-height: 1.45; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
@@ -241,8 +266,8 @@ button.danger { color: var(--danger); }
 .workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
 .workflow-result.error { color: var(--danger); }
 .result-panel {
-  width: min(1100px, calc(100% - 2rem));
-  margin: 0 auto 1rem;
+  width: 100%;
+  margin: 0 0 1rem;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 92%, transparent);
   border-radius: 14px;
@@ -268,19 +293,20 @@ button.danger { color: var(--danger); }
   margin: .5rem 0 1rem;
   font-family: var(--mono);
   font-size: .8rem;
+  max-height: 360px;
+  overflow: auto;
 }
 #file-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: .5rem;
-  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .3rem;
   padding: .5rem 0;
   border-bottom: 1px solid var(--border);
 }
 #file-list .file-meta { min-width: 0; }
 #file-list .file-meta strong { display: block; overflow-wrap: anywhere; font-size: .78rem; }
 #file-list .file-meta small { color: var(--muted); font-size: .75rem; }
-#file-list .file-actions { display: flex; gap: .25rem; flex-shrink: 0; }
+#file-list .file-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
 #file-list button { min-height: 44px; padding: .4rem .55rem; font-size: .75rem; }
 .examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
 
@@ -322,7 +348,17 @@ body.dragging::after {
 }
 
 @media (max-width: 800px) {
-  main { grid-template-columns: 1fr; }
+  main {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "console"
+      "workflows"
+      "results"
+      "files";
+    grid-template-rows: auto auto auto auto;
+  }
+  .tools { max-height: none; overflow: visible; }
+  .result-panel, .workflows-panel { grid-column: 1; }
   #file-list li { flex-direction: column; }
   #file-list .file-actions { width: 100%; }
   header { align-items: start; flex-direction: column; }

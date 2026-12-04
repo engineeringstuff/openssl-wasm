@@ -107,8 +107,8 @@ function serve(request, response) {
     const hashes = [...(await page.textContent("#terminal")).matchAll(/SHA2-256\((?:message|decrypted)\.txt\)= ([a-f0-9]+)/g)].map((match) => match[1]);
     if (hashes.length < 2 || hashes.at(-1) !== hashes.at(-2)) throw new Error("CMS encrypt/decrypt digests do not match");
 
-    await page.selectOption("#map-cert", "leaf.pem");
-    await page.selectOption("#map-key", "leaf-key.pem");
+    await page.selectOption("#map-cert", "signed.pem");
+    await page.selectOption("#map-key", "mldsa.pem");
     await page.selectOption("#map-chain", "ca.pem");
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("tls"));
     if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
@@ -139,7 +139,7 @@ function serve(request, response) {
 
     await page.evaluate(() => window.__CONSOLE_RUN__("not-a-command"));
     await page.waitForFunction(() => document.querySelector(".terminal-entry.error"));
-    if (!(await page.textContent("#offline-status")).includes("Offline ready")) {
+    if (!(await page.textContent("#offline-status")).includes("Available offline")) {
       throw new Error("offline status was not shown");
     }
 
