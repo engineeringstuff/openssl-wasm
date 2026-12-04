@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "3.5.10-2";
+const VERSION = "3.5.10-4";
 const CACHE = `openssl-wasm-console-${VERSION}`;
 const ASSETS = [
   "./",
@@ -35,12 +35,20 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request, { cache: "no-store" }).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+        return response;
+      }).catch(() => caches.match("./index.html")),
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
-      if (event.request.mode === "navigate") {
-        return caches.match("./index.html");
-      }
       return fetch(event.request);
     }),
   );
