@@ -1,6 +1,6 @@
 "use strict";
 
-window.WORKFLOW_MANIFEST = [
+const WORKFLOW_MANIFEST = [
   { id: "tls", group: "validate", groupTitle: "Validate & inspect", label: "TLS readiness check", description: "Check a certificate, private key, and root/chain for key match, validity, SANs, EKU, chain verification, and CRL status.", needs: "cert.pem + key.pem + root/chain", outputs: [] },
   { id: "inventory", group: "validate", groupTitle: "Validate & inspect", label: "Certificate inventory", description: "Inspect uploaded certificates and export subject, issuer, serial, validity, and SAN metadata.", needs: "a certificate", outputs: ["inventory.csv"] },
   { id: "chain-builder", group: "validate", groupTitle: "Validate & inspect", label: "Chain builder", description: "Order a leaf, intermediate, and root chain, verify it, and export the ordered PEM bundle.", needs: "leaf + chain/root", outputs: ["chain-built.pem"] },
@@ -15,3 +15,6 @@ window.WORKFLOW_MANIFEST = [
   { id: "kem", group: "pqc", groupTitle: "PQC & key operations", label: "ML-KEM encap/decap", description: "Generate an ML-KEM keypair, encapsulate a shared secret, and recover it with the private key.", needs: "generated key", outputs: ["mlkem.pem", "mlkem.pub", "ciphertext.bin", "secret.enc", "secret.dec"] },
   { id: "convert", group: "convert", groupTitle: "Convert & package", label: "PEM / DER / PKCS#12", description: "Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.", needs: "bundle password", outputs: ["mldsa.pem", "request.csr", "cert.pem", "cert.der", "bundle.p12"] },
 ];
+
+if (typeof window !== "undefined") window.WORKFLOW_MANIFEST = WORKFLOW_MANIFEST;
+if (typeof module !== "undefined") module.exports = WORKFLOW_MANIFEST;

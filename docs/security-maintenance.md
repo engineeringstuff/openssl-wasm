@@ -5,7 +5,7 @@ upstream OpenSSL CVEs.
 
 ## Cadence
 
-- Check OpenSSL 3.5.x security releases monthly.
+- Check OpenSSL 3.5.x security releases monthly with `./src/check-openssl-release.sh`.
 - Start a rebuild within one week of a 3.5.x security advisory.
 - Publish a patch wrapper for each security-relevant upstream patch.
 - Rebuild and re-test PQC operations whenever OpenSSL or emsdk changes.

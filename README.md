@@ -41,6 +41,9 @@ workflows. Files never leave the browser tab, and the PWA can reload offline.
 - [Security maintenance](docs/security-maintenance.md)
 - [Release trust and verification](docs/release-trust.md)
 - [Performance notes](docs/performance.md)
+- [User validation guide](docs/user-validation.md)
+- [Security review checklist](docs/security-review.md)
+- [Deployment](docs/deployment.md)
 - [Roadmap](ROADMAP.md)
 
 ## Requirements

@@ -16,6 +16,7 @@ try {
 
 const root = path.resolve(__dirname, "..");
 const site = path.join(root, "site", "dist");
+const axePath = require.resolve("axe-core/axe.min.js");
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -28,6 +29,14 @@ const mime = {
 
 function serve(request, response) {
   const pathname = decodeURIComponent((request.url || "/").split("?")[0]);
+  if (pathname === "/axe.min.js") {
+    fs.readFile(axePath, (error, data) => {
+      if (error) { response.writeHead(404); response.end("not found"); return; }
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      response.end(data);
+    });
+    return;
+  }
   const file = path.resolve(site, pathname === "/" ? "index.html" : pathname.replace(/^\/+/, ""));
   if (!file.startsWith(`${site}${path.sep}`) && file !== site) {
     response.writeHead(403);
@@ -197,6 +206,16 @@ function serve(request, response) {
     }));
     if (tabs.count !== 3 || tabs.panels !== 3 || tabs.selected !== 1) throw new Error("tab semantics are incomplete");
     if (tabs.nav > 10000) throw new Error(`site load exceeded budget: ${Math.round(tabs.nav)}ms`);
+
+    for (const tab of ["console", "workflows", "files"]) {
+      await page.click(`#tab-${tab}`);
+      await page.addScriptTag({ url: "/axe.min.js" });
+      const axeResult = await page.evaluate(() => axe.run(document, { resultTypes: ["violations"] }));
+      const serious = axeResult.violations.filter((violation) => ["serious", "critical"].includes(violation.impact));
+      if (serious.length) {
+        throw new Error(`accessibility violations in ${tab}: ${serious.map((violation) => violation.id).join(", ")}`);
+      }
+    }
 
     const serviceWorker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unavailable";

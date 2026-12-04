@@ -111,6 +111,9 @@ const expected = [
   "docs/post-quantum.md",
   "docs/release-checklist.md",
   "docs/release-policy.md",
+  "docs/user-validation.md",
+  "docs/security-review.md",
+  "docs/deployment.md",
   "docs/threat-model.md",
   "docs/security-maintenance.md",
   "docs/release-trust.md",
@@ -137,6 +140,7 @@ const expected = [
   "src/build-tag.sh",
   "src/build-wasm2js.sh",
   "src/check-reproducibility.sh",
+  "src/check-openssl-release.sh",
   "src/check-supply-chain.sh",
   "src/check-wasm2js.sh",
   "src/ci.sh",
@@ -168,6 +172,7 @@ const expected = [
   "test/site.js",
   "test/smoke.js",
   "test/types/import.ts",
+  "test/workflows.js",
 ].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   const missing = expected.filter((file) => !actual.includes(file));
