@@ -7,6 +7,16 @@
   const status = document.getElementById("status");
   const fileList = document.getElementById("file-list");
   const fileSummary = document.getElementById("file-summary");
+  const fileSearch = document.getElementById("file-search");
+  const fileFilter = document.getElementById("file-filter");
+  const fileSort = document.getElementById("file-sort");
+  const selectAll = document.getElementById("select-all");
+  const selectionBar = document.getElementById("selection-bar");
+  const selectionCount = document.getElementById("selection-count");
+  const bulkDownloadButton = document.getElementById("bulk-download");
+  const bulkDeleteButton = document.getElementById("bulk-delete");
+  const mappingSummary = document.getElementById("mapping-summary");
+  const selectedFiles = new Set();
   const uploadButton = document.getElementById("upload-button");
   const resetButton = document.getElementById("reset-button");
   const fileInput = document.getElementById("file-input");
@@ -87,6 +97,7 @@
   const appDialogLabel = document.getElementById("app-dialog-label");
   const appDialogInput = document.getElementById("app-dialog-input");
   const appDialogConfirm = document.getElementById("app-dialog-confirm");
+  const appDialogCancel = document.getElementById("app-dialog-cancel");
   const workspaceDialog = document.getElementById("workspace-dialog");
   const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
   const workspacePassword = document.getElementById("workspace-password");
@@ -534,7 +545,7 @@
   }
 
   function updateKeyWarning() {
-    const hasKey = [...files.entries()].some(([name, bytes]) => fileKind(name, bytes) === "key");
+    const hasKey = [...files.entries()].some(([name, bytes]) => ["key", "pkcs12"].includes(fileKind(name, bytes)));
     keyWarning.hidden = !hasKey;
   }
 
@@ -562,9 +573,23 @@
 
   function renderFiles() {
     fileList.textContent = "";
-    const names = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).sort();
+    const query = fileSearch.value.trim().toLowerCase();
+    let names = [...files.keys()].filter((name) => !isInternal(name));
+    if (query) names = names.filter((name) => name.toLowerCase().includes(query));
+    const filter = fileFilter.value;
+    if (filter) names = names.filter((name) => fileKind(name, files.get(name)) === filter);
+    const sort = fileSort.value;
+    names.sort((left, right) => sort === "size"
+      ? files.get(right).byteLength - files.get(left).byteLength
+      : sort === "type"
+        ? kindLabel(fileKind(left, files.get(left))).localeCompare(kindLabel(fileKind(right, files.get(right))))
+        : left.localeCompare(right));
     const visibleTotal = names.reduce((sum, name) => sum + files.get(name).byteLength, 0);
-    fileSummary.textContent = `${names.length} visible file${names.length === 1 ? "" : "s"} · ${formatBytes(visibleTotal)} · limit 25 MB`;
+    fileSummary.textContent = `${names.length} file${names.length === 1 ? "" : "s"} · ${formatBytes(visibleTotal)} · limit 25 MB`;
+    mappingSummary.textContent = `${mappedFrom.size} workflow input${mappedFrom.size === 1 ? "" : "s"} mapped`;
+    for (const name of [...selectedFiles]) if (!files.has(name)) selectedFiles.delete(name);
+    selectionBar.hidden = selectedFiles.size === 0;
+    selectionCount.textContent = `${selectedFiles.size} selected`;
     if (names.length === 0) {
       const empty = document.createElement("li");
       empty.textContent = "No files";
@@ -574,6 +599,8 @@
       renderMapping();
       updateReadiness();
       scheduleReadiness();
+      mappingSummary.textContent = `${mappedFrom.size} workflow input${mappedFrom.size === 1 ? "" : "s"} mapped`;
+      selectionBar.hidden = true;
       return;
     }
     for (const name of names) {
@@ -587,16 +614,27 @@
       const detail = document.createElement("small");
       const mapped = mappedFrom.get(name);
       const sourceFor = [...mappedFrom.entries()].find(([, source]) => source === name)?.[0];
-      detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}${mapped ? ` · from ${mapped}` : ""}${sourceFor ? ` · → ${sourceFor}` : ""}`;
+      const origin = fileOrigins.get(name);
+      detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}${mapped ? ` · from ${mapped}` : ""}${sourceFor ? ` · → ${sourceFor}` : ""}${origin ? ` · ${origin}` : ""}`;
       meta.append(title, detail);
+
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = selectedFiles.has(name);
+      check.setAttribute("aria-label", `Select ${name}`);
+      check.addEventListener("change", () => {
+        if (check.checked) selectedFiles.add(name);
+        else selectedFiles.delete(name);
+        renderFiles();
+      });
 
       const actions = document.createElement("div");
       actions.className = "file-actions";
       if (["certificate", "csr", "key", "public", "text", "pkcs12", "der"].includes(kind)) {
         const view = document.createElement("button");
         view.type = "button";
-        view.textContent = "View";
-        view.setAttribute("aria-label", `View ${name}`);
+        view.textContent = "Inspect";
+        view.setAttribute("aria-label", `Inspect ${name}`);
         view.addEventListener("click", () => void inspectFile(name));
         actions.appendChild(view);
       }
@@ -606,6 +644,15 @@
       download.setAttribute("aria-label", `Download ${name}`);
       download.addEventListener("click", () => downloadFile(name));
       actions.appendChild(download);
+      const map = document.createElement("button");
+      map.type = "button";
+      map.textContent = "Map";
+      map.setAttribute("aria-label", `Map ${name} to a workflow input`);
+      map.addEventListener("click", () => {
+        const targetId = kind === "key" ? "map-key" : kind === "csr" ? "map-csr" : kind === "text" ? "map-message" : "map-cert";
+        openSetup("", `Map ${name} to a workflow input.`, targetId);
+      });
+      actions.appendChild(map);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "Delete";
@@ -615,9 +662,11 @@
         if (!await confirmDialog(`Delete ${name}?`, { title: "Delete file", confirmText: "Delete", danger: true })) return;
         files.delete(name);
         fileOrigins.delete(name);
+        selectedFiles.delete(name);
         for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
         invalidateResults(`Deleted ${name}.`);
         renderFiles();
+        document.getElementById("files-title").focus();
       });
       actions.appendChild(remove);
       const mappedTarget = [...mappedFrom.entries()].find(([target, source]) => target === name || source === name)?.[0];
@@ -627,7 +676,6 @@
         unmap.textContent = "Unmap";
         unmap.setAttribute("aria-label", `Unmap ${name}`);
         unmap.addEventListener("click", () => {
-          files.delete(mappedTarget);
           mappedFrom.delete(mappedTarget);
           invalidateResults(`Unmapped ${name}.`);
           renderFiles();
@@ -635,7 +683,7 @@
         actions.appendChild(unmap);
       }
       item.dataset.file = name;
-      item.append(meta, actions);
+      item.append(check, meta, actions);
       fileList.appendChild(item);
     }
     updateKeyWarning();
@@ -923,6 +971,9 @@
     const kind = fileKind(safe, bytes);
     const head = new TextDecoder().decode(bytes.slice(0, 4096));
     const password = passwordInput.value;
+    if (resultPanel.open) resultPanel.close();
+    showTab("console");
+    const focusTarget = document.getElementById("terminal");
     let args;
     if (kind === "certificate" || kind === "pem") {
       args = ["x509", "-in", safe, "-text", "-noout"];
@@ -945,7 +996,6 @@
       append(`No inspector available for ${safe}`, "error");
       return;
     }
-    const focusTarget = document.activeElement;
     setRunning(true);
     invalidateResults(`Inspecting ${safe}.`);
     append(`Inspecting ${safe} (${kindLabel(kind)})`);
@@ -1608,7 +1658,7 @@
       };
       appDialog.addEventListener("close", onClose);
       appDialog.showModal();
-      (input ? appDialogInput : appDialogConfirm).focus();
+      (input ? appDialogInput : (danger ? appDialogCancel : appDialogConfirm)).focus();
     });
   }
 
@@ -1870,7 +1920,7 @@
       workflowCount.textContent = `· ${ready} of ${workflowButtons.length} ready`;
     }
     if (fileCount) {
-      const count = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).length;
+      const count = [...files.keys()].filter((name) => !isInternal(name)).length;
       fileCount.textContent = `· ${count}`;
     }
   }
@@ -1925,6 +1975,9 @@
   function openFileInFiles(name) {
     if (!files.has(name)) return;
     showTab("files");
+    fileSearch.value = "";
+    fileFilter.value = "";
+    renderFiles();
     const row = fileList.querySelector(`[data-file="${CSS.escape(name)}"]`);
     row?.scrollIntoView({ block: "center" });
     row?.classList.add("selected");
@@ -1941,7 +1994,10 @@
   });
   resultOpenFilesButton.addEventListener("click", () => {
     if (resultPanel.open) resultPanel.close();
-    showTab("files");
+    const outputs = workflowOutputs[lastWorkflowName] || [];
+    const target = outputs.find((name) => files.has(name));
+    if (target) openFileInFiles(target);
+    else showTab("files");
   });
   resultDismissButton.addEventListener("click", () => invalidateResults("Result dismissed."));
 
@@ -2032,6 +2088,39 @@
     });
   }
   uploadButton.addEventListener("click", () => fileInput.click());
+  document.getElementById("dropzone").addEventListener("click", (event) => {
+    if (event.target.closest("button")) return;
+    fileInput.click();
+  });
+  fileSearch.addEventListener("input", renderFiles);
+  fileFilter.addEventListener("change", renderFiles);
+  fileSort.addEventListener("change", renderFiles);
+  selectAll.addEventListener("change", () => {
+    const names = [...files.keys()].filter((name) => !isInternal(name));
+    if (selectAll.checked) for (const name of names) selectedFiles.add(name);
+    else selectedFiles.clear();
+    renderFiles();
+  });
+  bulkDownloadButton.addEventListener("click", async () => {
+    const entries = [...selectedFiles].filter((name) => files.has(name)).map((name) => [name, files.get(name)]);
+    if (entries.length === 0) return;
+    if (!await confirmDialog(`Download ${entries.length} selected file(s)?`, { title: "Download selected files", confirmText: "Download" })) return;
+    downloadBlob(createTar(entries).blob, "openssl-selected.tar");
+  });
+  bulkDeleteButton.addEventListener("click", async () => {
+    const names = [...selectedFiles].filter((name) => files.has(name));
+    if (names.length === 0) return;
+    if (!await confirmDialog(`Delete ${names.length} selected file(s)?`, { title: "Delete selected files", confirmText: "Delete", danger: true })) return;
+    for (const name of names) {
+      files.delete(name);
+      fileOrigins.delete(name);
+      for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
+    }
+    selectedFiles.clear();
+    invalidateResults("Selected files deleted.");
+    renderFiles();
+    document.getElementById("files-title").focus();
+  });
   window.addEventListener("dragenter", (event) => {
     event.preventDefault();
     document.body.classList.add("dragging");
@@ -2177,7 +2266,7 @@
   renderFiles();
   append("OpenSSL 3.5.10 LTS command console.");
   append("Type `help` for commands, or try a chip below.");
-  append("Files stay in this tab; refreshing clears them.");
+  append("Files never leave your browser; refreshing clears them.");
   document.getElementById("console-indicator").hidden = true;
   window.__CONSOLE_READY__ = true;
   window.__CONSOLE_RUN__ = runLine;

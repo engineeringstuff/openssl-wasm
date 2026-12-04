@@ -211,25 +211,56 @@
     <p id="workflow-result" class="workflow-result"></p>
   </section>
     <section class="tools tab-panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
-      <h2 id="files-title">Files</h2>
-      <p class="hint">Files never leave your browser. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
-      <div class="buttons">
-        <button id="upload-button" type="button">Open files</button>
-        <button id="download-all" type="button">Download all (.tar)</button>
-        <button id="export-workspace" type="button">Export workspace</button>
-        <button id="import-workspace" type="button">Import workspace</button>
-        <button id="open-setup" type="button">Set up workflow inputs</button>
-        <button id="reset-button" type="button" class="danger">Reset</button>
+      <h2 id="files-title" tabindex="-1">Files</h2>
+      <p class="hint">Files never leave your browser. A sample <code>message.txt</code> is created on first load; reset removes it.</p>
+
+      <div id="dropzone" class="dropzone">
+        <strong>Drop files here</strong>
+        <span>or</span>
+        <button id="upload-button" type="button">Choose files</button>
       </div>
       <input id="workspace-input" type="file" accept="application/json" hidden>
       <input id="file-input" type="file" multiple hidden>
-      <p id="file-result" class="file-result" role="status" hidden></p>
-      <p id="file-summary" class="hint"></p>
-      <div class="file-list-head" aria-hidden="true"><span>Name / details</span><span>Actions</span></div>
-      <ul id="file-list"></ul>
-      </div>
+
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
-      <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
+      <p id="file-result" class="file-result" role="status" hidden></p>
+
+      <div class="file-toolbar">
+        <label class="sr-only" for="file-search">Search files</label>
+        <input id="file-search" type="search" placeholder="Search files">
+        <label class="sr-only" for="file-filter">Filter by type</label>
+        <select id="file-filter">
+          <option value="">All types</option>
+          <option value="certificate">Certificates</option>
+          <option value="key">Private keys</option>
+          <option value="csr">CSRs</option>
+          <option value="pkcs12">PKCS#12</option>
+          <option value="der">DER</option>
+          <option value="text">Text</option>
+          <option value="signature">Signatures</option>
+        </select>
+        <label class="sr-only" for="file-sort">Sort files</label>
+        <select id="file-sort"><option value="name">Name</option><option value="size">Size</option><option value="type">Type</option></select>
+        <button id="open-setup" type="button">Workflow inputs</button>
+      </div>
+
+      <div id="mapping-summary" class="mapping-summary"></div>
+      <p id="file-summary" class="hint"></p>
+      <div id="selection-bar" class="selection-bar" hidden>
+        <span id="selection-count">0 selected</span>
+        <button id="bulk-download" type="button">Download selected</button>
+        <button id="bulk-delete" type="button" class="danger">Delete selected</button>
+      </div>
+      <div class="file-list-head"><label><input id="select-all" type="checkbox"> <span>Name / details</span></label><span>Actions</span></div>
+      <ul id="file-list" aria-label="Files"></ul>
+
+      <div class="buttons file-bulk-actions">
+        <button id="download-all" type="button">Download all (.tar)</button>
+        <button id="export-workspace" type="button">Export workspace</button>
+        <button id="import-workspace" type="button">Import workspace</button>
+        <button id="reset-button" type="button" class="danger">Reset</button>
+      </div>
+      <p class="hint">File size is limited to 10 MB per file and 25 MB total. This is a command console, not a general shell; network commands are unavailable.</p>
     </section>
   </main>
 
@@ -285,7 +316,7 @@
       <input id="app-dialog-input" type="text" hidden autocomplete="off">
       <div class="dialog-actions">
         <button id="app-dialog-confirm" value="confirm">Continue</button>
-        <button value="cancel">Cancel</button>
+        <button id="app-dialog-cancel" value="cancel">Cancel</button>
       </div>
     </form>
   </dialog>
@@ -296,7 +327,7 @@
       <input id="workspace-password" type="password" autocomplete="new-password">
       <div class="dialog-actions">
         <button id="workspace-confirm" value="confirm">Continue</button>
-        <button value="cancel">Cancel</button>
+        <button id="app-dialog-cancel" value="cancel">Cancel</button>
       </div>
     </form>
   </dialog>

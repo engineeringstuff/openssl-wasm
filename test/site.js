@@ -150,6 +150,7 @@ function serve(request, response) {
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Algorithm: ML-DSA-65"));
     await page.evaluate(() => window.__CONSOLE_INSPECT__("bundle.p12"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("PKCS7 Encrypted data"));
+    await page.click("#tab-files");
     if (await page.isHidden("#key-warning")) throw new Error("private key warning did not appear");
 
     await page.click("#reset-button");
