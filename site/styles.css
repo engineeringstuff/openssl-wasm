@@ -242,11 +242,8 @@ summary { min-height: 44px; display: flex; align-items: center; }
   margin-bottom: .75rem;
 }
 .section-heading h2 { margin: 0; }
-.workflow-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .65rem;
-}
+.workflow-grid { display: block; }
+.workflow-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-bottom: 1rem; }
 .workflow-card {
   border: 1px solid var(--border);
   background: #0d1728;
@@ -377,10 +374,7 @@ body.dragging::after {
 }
 
 @media (max-width: 900px) {
-  .workflow-grid {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    overflow: visible;
-  }
+  .workflow-group { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 }
 
 @media (max-width: 800px) {

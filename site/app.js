@@ -319,6 +319,7 @@
         row.append(label, actions);
         resultFiles.appendChild(row);
       }
+      renderFiles();
     }
     resultPanel.scrollIntoView({ block: "start" });
     resultPanel.focus({ preventScroll: true });
@@ -1746,6 +1747,39 @@
     }
   });
 
+  function groupWorkflows() {
+    const grid = document.querySelector(".workflow-grid");
+    const sections = [];
+    let current = null;
+    for (const child of [...grid.children]) {
+      if (child.matches(".workflow-group-title")) {
+        current = document.createElement("section");
+        current.className = "workflow-group";
+        current.setAttribute("aria-labelledby", child.id);
+        current.appendChild(child);
+        sections.push(current);
+      } else if (current) {
+        current.appendChild(child);
+      }
+    }
+    grid.replaceChildren(...sections);
+  }
+
+  function syncWorkflowMetadata() {
+    for (const [name, meta] of Object.entries(workflowManifest)) {
+      const card = document.querySelector(`[data-workflow="${name}"]`)?.closest(".workflow-card");
+      if (!card) continue;
+      const button = card.querySelector("[data-workflow]");
+      button?.setAttribute("aria-label", `Run ${meta.label} workflow`);
+      if (meta.outputs.length) {
+        const outputs = card.querySelector(".outputs");
+        if (outputs) {
+          outputs.textContent = `Outputs: ${meta.outputs.slice(0, 4).join(", ")}${meta.outputs.length > 4 ? ", …" : ""}.`;
+        }
+      }
+    }
+  }
+
   function openFileInFiles(name) {
     if (!files.has(name)) return;
     if (window.matchMedia("(max-width: 800px)").matches) {
@@ -1810,6 +1844,8 @@
     }
   });
 
+  groupWorkflows();
+  syncWorkflowMetadata();
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {

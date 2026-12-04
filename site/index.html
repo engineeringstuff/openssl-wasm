@@ -27,7 +27,7 @@
       <button id="install-button" type="button" hidden>Install app</button>
     </div>
     <nav class="jump-links" aria-label="Page sections">
-      <a href="#main">Console</a>
+      <a href="#terminal">Console</a>
       <a href="#workflows-title">Workflows</a>
       <a href="#result-panel" id="results-jump" hidden>Results</a>
       <a href="#files-panel">Files</a>
@@ -61,40 +61,13 @@ rand -hex 8
 dgst -sha256 message.txt
 genpkey -algorithm ML-KEM-768 -out mlkem.pem
 genpkey -algorithm ML-DSA-65 -out mldsa.pem
+# requires mldsa.pem from the previous command
 req -new -key mldsa.pem -subj /CN=example -out request.csr
 help</pre>
       </details>
     </section>
 
-    <aside class="tools" id="files-panel" aria-labelledby="files-title">
-      <button id="files-close" type="button" class="mobile-only">Close files</button>
-      <h2 id="files-title">Files</h2>
-      <p class="hint">Files live in this tab. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
-      <div class="buttons">
-        <button id="upload-button" type="button">Open files</button>
-        <button id="download-all" type="button">Download all (.tar)</button>
-        <button id="export-workspace" type="button">Export workspace</button>
-        <button id="import-workspace" type="button">Import workspace</button>
-        <button id="reset-button" type="button" class="danger">Reset</button>
-      </div>
-      <input id="workspace-input" type="file" accept="application/json" hidden>
-      <input id="file-input" type="file" multiple hidden>
-      <p id="file-result" class="file-result" role="status" hidden></p>
-      <p id="file-summary" class="hint"></p>
-      <ul id="file-list"></ul>
-      <div class="file-actions-global">
-        <label for="file-select">File actions</label>
-        <select id="file-select"></select>
-        <div class="buttons">
-          <button id="file-view" type="button">View</button>
-          <button id="file-download" type="button">Download</button>
-          <button id="file-delete" type="button" class="danger">Delete</button>
-          <button id="file-unmap" type="button">Unmap</button>
-        </div>
-      </div>
-      <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
-      <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
-    </aside>
+
 
 
 
@@ -250,6 +223,35 @@ help</pre>
     </div>
     <p id="workflow-result" class="workflow-result"></p>
   </section>
+    <aside class="tools" id="files-panel" aria-labelledby="files-title">
+      <button id="files-close" type="button" class="mobile-only">Close files</button>
+      <h2 id="files-title">Files</h2>
+      <p class="hint">Files live in this tab. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
+      <div class="buttons">
+        <button id="upload-button" type="button">Open files</button>
+        <button id="download-all" type="button">Download all (.tar)</button>
+        <button id="export-workspace" type="button">Export workspace</button>
+        <button id="import-workspace" type="button">Import workspace</button>
+        <button id="reset-button" type="button" class="danger">Reset</button>
+      </div>
+      <input id="workspace-input" type="file" accept="application/json" hidden>
+      <input id="file-input" type="file" multiple hidden>
+      <p id="file-result" class="file-result" role="status" hidden></p>
+      <p id="file-summary" class="hint"></p>
+      <ul id="file-list"></ul>
+      <div class="file-actions-global">
+        <label for="file-select">File actions</label>
+        <select id="file-select"></select>
+        <div class="buttons">
+          <button id="file-view" type="button">View</button>
+          <button id="file-download" type="button">Download</button>
+          <button id="file-delete" type="button" class="danger">Delete</button>
+          <button id="file-unmap" type="button">Unmap</button>
+        </div>
+      </div>
+      <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
+      <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
+    </aside>
   </main>
 
 
