@@ -58,6 +58,8 @@
   const reloadUpdateButton = document.getElementById("reload-update");
   const installHint = document.getElementById("install-hint");
   const announcer = document.getElementById("announcer");
+  const toast = document.getElementById("toast");
+  let toastTimer = 0;
   const offlineStatus = document.getElementById("offline-status");
   const resultPanel = document.getElementById("result-panel");
   const resultTitle = document.getElementById("result-title");
@@ -65,6 +67,7 @@
   const resultFiles = document.getElementById("result-files");
   const resultBackButton = document.getElementById("result-back");
   const resultOpenFilesButton = document.getElementById("result-open-files");
+  const resultDismissButton = document.getElementById("result-dismiss");
   const resultsJumpLink = document.getElementById("results-jump");
   let lastWorkflowName = "";
   const downloadAllButton = document.getElementById("download-all");
@@ -201,11 +204,22 @@
       button.title = missing || "";
       button.setAttribute("aria-disabled", missing ? "true" : "false");
       button.disabled = running;
+      button.textContent = missing ? "Set up inputs" : "Run workflow";
+      const label = workflowLabels[name] || name;
+      button.setAttribute("aria-label", missing ? `Set up inputs for ${label}` : `Run ${label} workflow`);
     }
   }
 
   function announce(text) {
     if (announcer) announcer.textContent = text;
+  }
+
+  function showToast(message, isError = false) {
+    toast.textContent = message;
+    toast.className = `toast${isError ? " error" : ""}`;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
   }
 
   function isMappedSource(name) {
@@ -589,6 +603,7 @@
         const message = `Skipped ${name}: larger than 10 MB`;
         append(message, "error");
         showFileResult(message, true);
+        showToast(message, true);
         continue;
       }
       const previous = files.get(name);
@@ -597,6 +612,7 @@
         const message = `Skipped ${name}: total file size would exceed 25 MB`;
         append(message, "error");
         showFileResult(message, true);
+        showToast(message, true);
         continue;
       }
       files.set(name, new Uint8Array(await file.arrayBuffer()));
@@ -1811,6 +1827,9 @@
     fileSelect.focus({ preventScroll: true });
   }
 
+  resultDismissButton.addEventListener("click", () => {
+    invalidateResults("Result dismissed.");
+  });
   resultOpenFilesButton.addEventListener("click", () => {
     if (window.matchMedia("(max-width: 800px)").matches) openFiles();
     else {
@@ -1854,6 +1873,7 @@
       sessionTouched = true;
       renderFiles();
       showFileResult("Sample TLS certificate, key, and chain generated.");
+      showToast("Sample TLS files generated; TLS readiness is ready.");
     } catch (error) {
       showFileResult(error instanceof Error ? error.message : String(error), true);
     } finally {

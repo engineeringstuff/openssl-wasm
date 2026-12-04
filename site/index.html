@@ -51,7 +51,7 @@
       <form id="command-form" autocomplete="off">
         <span class="prompt" aria-hidden="true">$</span>
         <label class="sr-only" for="command">OpenSSL command</label>
-        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst -sha256 message.txt, help">
+        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst, help">
         <button type="submit">Run</button>
       </form>
       <p class="onboarding">New here? Start with a workflow or raw command. <button id="onboarding-sample" type="button">Generate sample TLS files</button> <button id="onboarding-open-files" type="button">Open files</button></p>
@@ -121,7 +121,7 @@ help</pre>
     <h3 id="result-title">Result</h3>
     <div id="result-body"></div>
     <div id="result-files" class="result-files"></div>
-    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-dismiss" type="button">Dismiss result</button></div>
   </section>
     <div class="workflow-grid">
       <h3 class="workflow-group-title" id="workflow-group-validate" tabindex="-1">Validate & inspect</h3>
@@ -275,6 +275,7 @@ help</pre>
       </div>
     </form>
   </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <script src="./app.js" defer></script>
 </body>
