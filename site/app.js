@@ -68,7 +68,6 @@
   const resultBackButton = document.getElementById("result-back");
   const resultOpenFilesButton = document.getElementById("result-open-files");
   const resultDismissButton = document.getElementById("result-dismiss");
-  const resultsJumpLink = document.getElementById("results-jump");
   let lastWorkflowName = "";
   const downloadAllButton = document.getElementById("download-all");
   const exportWorkspaceButton = document.getElementById("export-workspace");
@@ -77,7 +76,6 @@
   const fileResult = document.getElementById("file-result");
   const filesCloseButton = document.getElementById("files-close");
   const filesToggleButton = document.getElementById("files-toggle");
-  const filesJumpLink = document.querySelector('a[href="#files-panel"]');
   const workspaceDialog = document.getElementById("workspace-dialog");
   const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
   const workspacePassword = document.getElementById("workspace-password");
@@ -244,7 +242,6 @@
     resultBody.textContent = "";
     resultFiles.textContent = "";
     fileResult.hidden = true;
-    resultsJumpLink.hidden = true;
     lastWorkflowName = "";
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     workflowResult.textContent = "";
@@ -296,7 +293,6 @@
     resultBody.textContent = "";
     resultFiles.textContent = "";
     fileResult.hidden = true;
-    resultsJumpLink.hidden = true;
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     setCardStatus(name, "running", `Running ${label}…`);
   }
@@ -310,7 +306,6 @@
 
   function showResult(title, content, workflowName) {
     resultPanel.hidden = false;
-    resultsJumpLink.hidden = false;
     lastWorkflowName = workflowName || "";
     resultTitle.textContent = title;
     resultBody.textContent = "";
@@ -1475,7 +1470,6 @@
     resultPanel.hidden = true;
     resultBody.textContent = "";
     fileResult.hidden = true;
-    resultsJumpLink.hidden = true;
     lastWorkflowName = "";
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     renderFiles();
@@ -1745,10 +1739,9 @@
     for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
       document.querySelectorAll(selector).forEach((element) => { element.inert = false; });
     }
-    (filesReturnFocus && document.contains(filesReturnFocus) ? filesReturnFocus : filesJumpLink)?.focus();
+    (filesReturnFocus && document.contains(filesReturnFocus) ? filesReturnFocus : filesToggleButton)?.focus();
     filesReturnFocus = null;
   }
-  filesJumpLink?.addEventListener("click", openFiles);
   filesToggleButton?.addEventListener("click", openFiles);
   filesCloseButton.addEventListener("click", closeFiles);
   document.addEventListener("keydown", (event) => {
