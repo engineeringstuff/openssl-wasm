@@ -32,8 +32,13 @@ The sidebar runs complete local sequences for:
 - **Certificate chain verify:** generate a self-signed certificate and validate it with `openssl verify` against a CA file. Output `cert.pem: OK`.
 - **ML-KEM encap/decap:** generate an ML-KEM keypair, encapsulate a secret, decapsulate it, and compare both digests.
 - **CMS sign + verify:** sign a message with a certificate, verify the CMS envelope, and compare the recovered content.
-- **Local CA issuance:** create a local CA, issue a leaf certificate with SAN/EKU, and verify the chain.
+- **Local CA + CRL:** create a local CA, issue a leaf certificate with SAN/EKU, verify the chain, and generate a CRL.
 - **TLS readiness check:** use `cert.pem`, `key.pem`, and optional `chain.pem` to check key match, certificate fields, and chain verification.
+- **Certificate inventory:** inspect all uploaded certificates and export CSV metadata.
+- **Chain builder:** combine a mapped leaf and chain, verify it, and export `chain-built.pem`.
+- **CMS encrypt/decrypt:** encrypt a message for a certificate, decrypt it with the matching key, and compare digests.
+
+Workflow inputs can be mapped to uploaded files from the **Workflow inputs** selectors. The canonical names are `cert.pem`, `key.pem`, `chain.pem`, and `message.txt`.
 
 ## Local files
 

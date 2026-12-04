@@ -88,6 +88,9 @@ function serve(request, response) {
       cms: "CMS sign + verify",
       ca: "Local CA issuance",
       tls: "TLS readiness check",
+      inventory: "Certificate inventory",
+      "chain-builder": "Chain builder",
+      "cms-encrypt": "CMS encrypt/decrypt",
     };
     await page.fill("#password", "test");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
@@ -100,6 +103,14 @@ function serve(request, response) {
         throw new Error(`workflow ${workflow} contained a failed command`);
       }
     }
+
+    const filesText = await page.textContent("#file-list");
+    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {
+      if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);
+    }
+    if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
+    const hashes = [...(await page.textContent("#terminal")).matchAll(/SHA2-256\((?:message|decrypted)\.txt\)= ([a-f0-9]+)/g)].map((match) => match[1]);
+    if (hashes.length < 2 || hashes.at(-1) !== hashes.at(-2)) throw new Error("CMS encrypt/decrypt digests do not match");
 
     await page.evaluate(() => window.__CONSOLE_INSPECT__("request.csr"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Certificate Request"));
@@ -125,7 +136,7 @@ function serve(request, response) {
     if ([...requestOrigins].some((origin) => origin !== `http://127.0.0.1:${port}`)) {
       throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
     }
-    console.log("Site console passed: version, upload, PQC keygen, nine workflows, local-only requests, service worker");
+    console.log("Site console passed: version, upload, PQC keygen, twelve workflows, local-only requests, service worker");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

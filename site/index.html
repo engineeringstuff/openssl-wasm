@@ -68,9 +68,9 @@
         <button type="button" data-workflow="cms" aria-label="Run CMS signing and verification workflow">Run workflow</button>
       </article>
       <article class="workflow-card">
-        <h3>Local CA issuance</h3>
-        <p>Create a local CA, issue a leaf certificate for a CSR with SAN/EKU, and verify the chain.</p>
-        <p class="outputs">Outputs: <code>ca.pem</code>, <code>leaf.csr</code>, and <code>leaf.pem</code>.</p>
+        <h3>Local CA + CRL</h3>
+        <p>Create a local CA, issue a leaf certificate with SAN/EKU, verify the chain, and generate a CRL.</p>
+        <p class="outputs">Outputs: <code>ca.pem</code>, <code>leaf.pem</code>, and <code>ca.crl</code>.</p>
         <button type="button" data-workflow="ca" aria-label="Run local CA issuance workflow">Run workflow</button>
       </article>
       <article class="workflow-card">
@@ -78,6 +78,24 @@
         <p>Check a certificate, private key, and chain for key match, validity, SANs, EKU, and chain verification.</p>
         <p class="outputs">Uses <code>cert.pem</code>, <code>key.pem</code>, and optional <code>chain.pem</code>.</p>
         <button type="button" data-workflow="tls" aria-label="Run TLS certificate readiness check">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>Certificate inventory</h3>
+        <p>Inspect all uploaded certificates and export subject, issuer, serial, validity, and SAN metadata.</p>
+        <p class="outputs">Output: <code>inventory.csv</code>.</p>
+        <button type="button" data-workflow="inventory" aria-label="Run certificate inventory workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>Chain builder</h3>
+        <p>Combine a leaf certificate with a mapped chain, verify it, and export the ordered PEM bundle.</p>
+        <p class="outputs">Uses <code>cert.pem</code> and <code>chain.pem</code>; outputs <code>chain-built.pem</code>.</p>
+        <button type="button" data-workflow="chain-builder" aria-label="Run certificate chain builder workflow">Run workflow</button>
+      </article>
+      <article class="workflow-card">
+        <h3>CMS encrypt/decrypt</h3>
+        <p>Encrypt a message for a certificate, decrypt it with the matching key, and compare the content digests.</p>
+        <p class="outputs">Outputs: <code>message.p7m</code> and <code>decrypted.txt</code>.</p>
+        <button type="button" data-workflow="cms-encrypt" aria-label="Run CMS encryption and decryption workflow">Run workflow</button>
       </article>
     </div>
     <p id="workflow-result" class="workflow-result" role="status"></p>
@@ -105,6 +123,18 @@
       <p class="hint">Drop files here or open them from disk. Files are read into this tab and never sent to a server.</p>
       <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
       <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
+      <div class="mapping">
+        <h2>Workflow inputs</h2>
+        <p class="hint">Map uploaded files to the names used by workflows.</p>
+        <label for="map-cert">Certificate</label>
+        <select id="map-cert" data-map="cert"></select>
+        <label for="map-key">Private key</label>
+        <select id="map-key" data-map="key"></select>
+        <label for="map-chain">Chain / CA bundle</label>
+        <select id="map-chain" data-map="chain"></select>
+        <label for="map-message">Message</label>
+        <select id="map-message" data-map="message"></select>
+      </div>
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
       <input id="file-input" type="file" multiple hidden>
       <ul id="file-list"></ul>

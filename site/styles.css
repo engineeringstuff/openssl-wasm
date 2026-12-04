@@ -140,6 +140,19 @@ button.danger { color: var(--danger); }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .password-label { display: block; margin: .85rem 0 .35rem; font-size: .8rem; color: var(--muted); }
 .password-label span { color: #a8b6c9; }
+.mapping { border-top: 1px solid var(--border); margin-top: .9rem; padding-top: .8rem; }
+.mapping h2 { font-size: .9rem; margin-bottom: .35rem; }
+.mapping label { display: block; margin: .45rem 0 .2rem; color: var(--muted); font-size: .76rem; }
+.mapping select {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  background: #0b1424;
+  color: var(--text);
+  border-radius: 8px;
+  padding: .4rem .5rem;
+  font: inherit;
+}
 #password {
   width: 100%;
   min-height: 40px;
