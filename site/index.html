@@ -57,7 +57,6 @@
       <p class="hint">Files live in this tab. A sample <code>message.txt</code> is included. Download anything you want to keep.</p>
       <div class="buttons">
         <button id="upload-button" type="button">Open files</button>
-        <button id="download-button" type="button">Download</button>
         <button id="reset-button" type="button" class="danger">Reset</button>
         <button id="download-all" type="button">Download all (.tar)</button>
         <button id="export-workspace" type="button">Export workspace</button>
@@ -68,6 +67,8 @@
       <p class="hint">Drop files here or open them from disk. Files are read into this tab and never sent to a server.</p>
       <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
       <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
+      <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
+      <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
       <div class="mapping">
         <h2>Workflow inputs</h2>
         <p class="hint">Map uploaded files to the names used by workflows.</p>
@@ -89,6 +90,16 @@
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
       <input id="file-input" type="file" multiple hidden>
       <p id="file-summary" class="hint"></p>
+      <div class="file-actions-global">
+        <label for="file-select">File actions</label>
+        <select id="file-select"></select>
+        <div class="buttons">
+          <button id="file-view" type="button">View</button>
+          <button id="file-download" type="button">Download</button>
+          <button id="file-delete" type="button" class="danger">Delete</button>
+          <button id="file-unmap" type="button">Unmap</button>
+        </div>
+      </div>
       <ul id="file-list"></ul>
       <details>
         <summary>Examples</summary>

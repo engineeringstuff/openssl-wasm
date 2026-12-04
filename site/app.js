@@ -8,10 +8,15 @@
   const fileList = document.getElementById("file-list");
   const fileSummary = document.getElementById("file-summary");
   const uploadButton = document.getElementById("upload-button");
-  const downloadButton = document.getElementById("download-button");
+  const fileSelect = document.getElementById("file-select");
+  const fileViewButton = document.getElementById("file-view");
+  const fileDownloadButton = document.getElementById("file-download");
+  const fileDeleteButton = document.getElementById("file-delete");
+  const fileUnmapButton = document.getElementById("file-unmap");
   const resetButton = document.getElementById("reset-button");
   const fileInput = document.getElementById("file-input");
   const passwordInput = document.getElementById("password");
+  const tlsHostInput = document.getElementById("tls-host");
   const keyWarning = document.getElementById("key-warning");
   const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
   const readinessElements = new Map();
@@ -289,12 +294,14 @@
     input.disabled = value;
     form.querySelector("button").disabled = value;
     uploadButton.disabled = value;
-    downloadButton.disabled = value;
+    fileSelect.disabled = value;
+    for (const button of [fileViewButton, fileDownloadButton, fileDeleteButton, fileUnmapButton]) button.disabled = value;
     resetButton.disabled = value;
     for (const button of workflowButtons) button.disabled = value;
     for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton]) button.disabled = value;
     for (const select of mapSelects) select.disabled = value;
     passwordInput.disabled = value;
+    tlsHostInput.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
     if (!value) updateReadiness();
   }
@@ -374,7 +381,7 @@
       renderMapping();
       updateReadiness();
       scheduleReadiness();
-      downloadButton.hidden = true;
+      renderFileSelect();
       return;
     }
     for (const name of names) {
@@ -391,62 +398,45 @@
       detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}${mapped ? ` · from ${mapped}` : ""}${sourceFor ? ` · → ${sourceFor}` : ""}`;
       meta.append(title, detail);
 
-      const menu = document.createElement("details");
-      menu.className = "file-menu";
-      const summary = document.createElement("summary");
-      summary.textContent = "Actions";
-      summary.setAttribute("aria-label", `Actions for ${name}`);
-      const actions = document.createElement("div");
-      actions.className = "file-actions";
-      if (kind !== "file" && kind !== "pem") {
-        const view = document.createElement("button");
-        view.type = "button";
-        view.textContent = "View";
-        view.setAttribute("aria-label", `View ${name}`);
-        view.addEventListener("click", () => void inspectFile(name));
-        actions.appendChild(view);
-      }
-      const download = document.createElement("button");
-      download.type = "button";
-      download.textContent = "Download";
-      download.setAttribute("aria-label", `Download ${name}`);
-      download.addEventListener("click", () => downloadFile(name));
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "Delete";
-      remove.setAttribute("aria-label", `Delete ${name}`);
-      remove.addEventListener("click", () => {
-        if (!window.confirm(`Delete ${name}?`)) return;
-        files.delete(name);
-        for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
-        invalidateResults(`Deleted ${name}.`);
-        renderFiles();
-      });
-      actions.append(download, remove);
-      const mappedTarget = [...mappedFrom.entries()].find(([target, source]) => target === name || source === name)?.[0];
-      if (mappedTarget) {
-        const unmap = document.createElement("button");
-        unmap.type = "button";
-        unmap.textContent = "Unmap";
-        unmap.setAttribute("aria-label", `Unmap ${name}`);
-        unmap.addEventListener("click", () => {
-          files.delete(mappedTarget);
-          mappedFrom.delete(mappedTarget);
-          invalidateResults(`Unmapped ${name}.`);
-          renderFiles();
-        });
-        actions.appendChild(unmap);
-      }
-      menu.append(summary, actions);
-      item.append(meta, menu);
+      item.append(meta);
       fileList.appendChild(item);
     }
     updateKeyWarning();
     renderMapping();
     updateReadiness();
     scheduleReadiness();
-    downloadButton.hidden = names.length !== 1;
-    downloadButton.textContent = "Download file";
+    renderFileSelect();
+  }
+
+  function renderFileSelect() {
+    const names = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).sort();
+    const previous = fileSelect.value;
+    fileSelect.textContent = "";
+    const empty = document.createElement("option");
+    empty.value = "";
+    empty.textContent = names.length ? "Select a file" : "No files";
+    fileSelect.appendChild(empty);
+    for (const name of names) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = mappedFrom.has(name) ? `${name} (mapped from ${mappedFrom.get(name)})` : name;
+      fileSelect.appendChild(option);
+    }
+    fileSelect.value = names.includes(previous) ? previous : (names[0] || "");
+    const selected = fileSelect.value;
+    const kind = selected ? fileKind(selected, files.get(selected)) : "";
+    const mappedTarget = selected ? [...mappedFrom.entries()].find(([target, source]) => target === selected || source === selected)?.[0] : "";
+    for (const button of [fileViewButton, fileDownloadButton, fileDeleteButton, fileUnmapButton]) button.disabled = !selected;
+    fileViewButton.disabled = !selected || !["certificate", "csr", "key", "public", "text", "pkcs12", "der"].includes(kind);
+    fileUnmapButton.disabled = !mappedTarget;
+    fileViewButton.setAttribute("aria-label", selected ? `View ${selected}` : "View selected file");
+    fileDownloadButton.setAttribute("aria-label", selected ? `Download ${selected}` : "Download selected file");
+    fileDeleteButton.setAttribute("aria-label", selected ? `Delete ${selected}` : "Delete selected file");
+    fileUnmapButton.setAttribute("aria-label", selected ? `Unmap ${selected}` : "Unmap selected file");
+  }
+
+  function selectedFile() {
+    return fileSelect.value && files.has(fileSelect.value) ? fileSelect.value : "";
   }
 
   function safeName(name) {
@@ -1070,6 +1060,17 @@
     }
   }
 
+  function sanMatchesHost(sanText, hostname) {
+    if (!hostname) return true;
+    const target = hostname.trim().toLowerCase();
+    for (const match of sanText.matchAll(/DNS:([^,\s]+)/g)) {
+      const name = match[1].toLowerCase();
+      if (name === target) return true;
+      if (name.startsWith("*.") && target.endsWith(name.slice(1)) && target.split(".").length === name.split(".").length) return true;
+    }
+    return false;
+  }
+
   async function runTlsWorkflow() {
     setRunning(true);
     beginWorkflow("tls", "TLS readiness check");
@@ -1141,6 +1142,10 @@
         : (files.has("ca.crl") ? "CRL checked" : "CRL not supplied");
       checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0), detail: chainDetail });
       checks.push({ name: "Subject Alternative Name present", ok: Boolean(san && san.code === 0 && /DNS:|IP Address:/.test(san.stdout)), detail: "SAN" });
+      const tlsHost = tlsHostInput.value.trim();
+      if (tlsHost) {
+        checks.push({ name: `SAN matches ${tlsHost}`, ok: Boolean(san && san.code === 0 && sanMatchesHost(san.stdout, tlsHost)), detail: "hostname" });
+      }
       checks.push({ name: "Extended Key Usage present", ok: Boolean(eku && eku.code === 0 && /TLS Web Server Authentication|serverAuth/.test(eku.stdout)), detail: "serverAuth" });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
       const notBefore = /notBefore=(.+)/.exec(inspect.stdout);
@@ -1486,6 +1491,32 @@
   }
 
   uploadButton.addEventListener("click", () => fileInput.click());
+  fileSelect.addEventListener("change", renderFileSelect);
+  fileViewButton.addEventListener("click", () => {
+    const name = selectedFile();
+    if (name) void inspectFile(name);
+  });
+  fileDownloadButton.addEventListener("click", () => {
+    const name = selectedFile();
+    if (name) downloadFile(name);
+  });
+  fileDeleteButton.addEventListener("click", () => {
+    const name = selectedFile();
+    if (!name || !window.confirm(`Delete ${name}?`)) return;
+    files.delete(name);
+    for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
+    invalidateResults(`Deleted ${name}.`);
+    renderFiles();
+  });
+  fileUnmapButton.addEventListener("click", () => {
+    const name = selectedFile();
+    const target = [...mappedFrom.entries()].find(([mappedTarget, source]) => mappedTarget === name || source === name)?.[0];
+    if (!target) return;
+    files.delete(target);
+    mappedFrom.delete(target);
+    invalidateResults(`Unmapped ${name}.`);
+    renderFiles();
+  });
   window.addEventListener("dragenter", (event) => {
     event.preventDefault();
     document.body.classList.add("dragging");
@@ -1498,10 +1529,6 @@
     event.preventDefault();
     document.body.classList.remove("dragging");
     void handleFiles(event.dataTransfer.files);
-  });
-  downloadButton.addEventListener("click", () => {
-    if (files.size === 1) downloadFile([...files.keys()][0]);
-    else append("Usage: download FILE");
   });
   resetButton.addEventListener("click", () => resetWorkspace(true));
 
@@ -1556,7 +1583,8 @@
   downloadAllButton.addEventListener("click", () => {
     if (files.size === 0) return append("No files to download.");
     if (!window.confirm("The archive includes private keys and other sensitive files. Continue?")) return;
-    const archive = createTar([...files.entries()]);
+    const archiveEntries = [...files.entries()].filter(([name]) => !isInternal(name) && !isMappedSource(name));
+    const archive = createTar(archiveEntries);
     if (archive.truncated > 0) append(`${archive.truncated} long file name(s) were truncated in the TAR archive.`);
     downloadBlob(archive.blob, "openssl-workspace.tar");
   });

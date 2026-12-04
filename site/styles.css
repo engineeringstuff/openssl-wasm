@@ -197,7 +197,7 @@ button.danger { color: var(--danger); }
   padding: .4rem .5rem;
   font: inherit;
 }
-#password {
+#password, #tls-host {
   width: 100%;
   min-height: 40px;
   border: 1px solid var(--border);
@@ -315,9 +315,10 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
 #file-list .file-meta { min-width: 0; }
 #file-list .file-meta strong { display: block; overflow-wrap: anywhere; font-size: .78rem; }
 #file-list .file-meta small { color: var(--muted); font-size: .75rem; }
-.file-menu { margin-top: .25rem; }
-.file-menu summary { cursor: pointer; color: var(--accent); font-size: .75rem; min-height: 32px; display: inline-flex; align-items: center; }
-.file-menu .file-actions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+.file-actions-global { margin: .5rem 0; }
+.file-actions-global label { display: block; color: var(--muted); font-size: .78rem; margin-bottom: .25rem; }
+.file-actions-global select { width: 100%; min-height: 44px; border: 1px solid var(--border); background: #0b1424; color: var(--text); border-radius: 8px; padding: .4rem .5rem; margin-bottom: .4rem; font: inherit; }
+.file-actions-global .buttons { margin-bottom: .25rem; }
 #file-list button { min-height: 44px; padding: .4rem .55rem; font-size: .75rem; }
 .examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
 
