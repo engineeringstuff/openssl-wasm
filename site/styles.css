@@ -93,7 +93,7 @@ main {
 }
 
 .terminal-shell { grid-area: console; }
-.tools { grid-area: files; grid-row: 1; max-height: calc(100vh - 12rem); overflow-y: auto; }
+.tools { grid-area: files; grid-row: 1; max-height: calc(100vh - 12rem); overflow-y: auto; position: sticky; top: 1rem; }
 .workflows-panel { grid-area: workflows; width: 100%; }
 .result-panel { width: 100%; grid-column: 1 / -1; }
 
@@ -120,9 +120,9 @@ main {
 .terminal-bar div { display: flex; gap: .35rem; }
 .terminal-bar button { min-height: 44px; padding: .45rem .7rem; font-size: .78rem; }
 #terminal {
-  min-height: 300px;
-  height: clamp(300px, 45vh, 500px);
-  max-height: 52vh;
+  min-height: 220px;
+  height: clamp(220px, 34vh, 420px);
+  max-height: 40vh;
   overflow: auto;
   margin: 0;
   padding: 1rem;
@@ -235,12 +235,14 @@ summary { min-height: 44px; display: flex; align-items: center; }
   margin-bottom: 1rem;
 }
 .section-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .35rem 1rem;
   margin-bottom: .75rem;
 }
+.section-heading .hint { grid-column: 1 / -1; margin: 0; }
+.section-heading .workflow-jump { grid-column: 1 / -1; }
 .section-heading h2 { margin: 0; }
 .workflow-grid { display: block; }
 .workflow-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-bottom: 1rem; }
@@ -256,7 +258,11 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
 .workflow-card button { width: 100%; min-height: 40px; margin-top: .15rem; }
-.onboarding { margin: .5rem 0 0; color: #c3d0e2; font-size: .82rem; }
+.onboarding { margin: 0; padding: .65rem .8rem; border-top: 1px solid var(--border); color: #c3d0e2; font-size: .82rem; background: #0b1424; }
+.onboarding button { margin-left: .4rem; }
+.card-details { border-top: 1px solid var(--border); margin-top: .35rem; padding-top: .25rem; }
+.card-details summary { min-height: 32px; color: var(--muted); font-size: .76rem; }
+.card-details p { margin-bottom: .35rem; }
 .workflow-inputs.inputs-panel { border: 1px solid var(--border); border-radius: 10px; padding: .75rem; margin: 1rem 0; background: #0d1728; }
 .workflow-inputs.inputs-panel summary { font-size: .9rem; color: var(--accent); }
 .inputs-panel .mapping { margin-top: .5rem; }

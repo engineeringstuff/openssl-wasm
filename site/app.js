@@ -1671,6 +1671,7 @@
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
         const inputsPanel = document.querySelector(".inputs-panel");
+        if (inputsPanel) inputsPanel.open = true;
         inputsPanel?.scrollIntoView({ block: "start" });
         const targets = setupTargets[button.dataset.workflow] || ["upload-button"];
         const focusTarget = targets.find((id) => {
@@ -1765,6 +1766,22 @@
     grid.replaceChildren(...sections);
   }
 
+  function compactCards() {
+    for (const card of document.querySelectorAll(".workflow-card")) {
+      const details = document.createElement("details");
+      details.className = "card-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Details";
+      details.appendChild(summary);
+      for (const child of [...card.children]) {
+        if (child.matches("p:not(.card-status)")) details.appendChild(child);
+      }
+      const status = card.querySelector(".card-status");
+      if (status) card.insertBefore(details, status);
+      else card.appendChild(details);
+    }
+  }
+
   function syncWorkflowMetadata() {
     for (const [name, meta] of Object.entries(workflowManifest)) {
       const card = document.querySelector(`[data-workflow="${name}"]`)?.closest(".workflow-card");
@@ -1816,7 +1833,7 @@
   }
   document.getElementById("onboarding-open-files").addEventListener("click", () => {
     if (window.matchMedia("(max-width: 800px)").matches) openFiles();
-    else document.getElementById("upload-button").focus({ preventScroll: true });
+    else fileInput.click();
   });
   document.getElementById("onboarding-sample").addEventListener("click", async () => {
     setRunning(true);
@@ -1846,6 +1863,7 @@
 
   groupWorkflows();
   syncWorkflowMetadata();
+  compactCards();
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {

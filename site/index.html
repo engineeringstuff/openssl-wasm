@@ -54,7 +54,8 @@
         <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst -sha256 message.txt, help">
         <button type="submit">Run</button>
       </form>
-      <details class="console-examples" open>
+      <p class="onboarding">New here? Start with a workflow or raw command. <button id="onboarding-sample" type="button">Generate sample TLS files</button> <button id="onboarding-open-files" type="button">Open files</button></p>
+      <details class="console-examples">
         <summary>Examples</summary>
         <pre class="examples">version
 rand -hex 8
@@ -83,10 +84,9 @@ help</pre>
         <a href="#workflow-group-pqc">PQC</a>
         <a href="#workflow-group-convert">Convert</a>
       </nav>
-      <p class="onboarding">New here? Start with TLS readiness or certificate inventory. The console is for raw OpenSSL commands; workflows guide common tasks. <button id="onboarding-sample" type="button">Generate sample TLS files</button> <button id="onboarding-open-files" type="button">Open files</button></p>
     </div>
 
-      <details class="workflow-inputs inputs-panel" open>
+      <details class="workflow-inputs inputs-panel" id="inputs-details">
         <summary>Workflow inputs</summary>
         <label class="password-label" for="password">Bundle/key password <span>(required for Convert; never logged)</span></label>
         <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
