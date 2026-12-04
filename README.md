@@ -24,6 +24,15 @@ for OpenSSL tags and branches.
 > The npm package ships only `bin/openssl-3.5.10`; the other retained artifacts
 > live in the repository.
 
+## Try it in the browser
+
+**[Open the live OpenSSL WASM console](https://engineeringstuff.github.io/openssl-wasm/#console)**
+
+The console runs OpenSSL 3.5.10 LTS locally in the browser: command execution,
+file upload/download, workflow setup, certificate and CSR inspection, CMS,
+PKCS#12, TLS readiness, local CA/CRL, and post-quantum key and signing
+workflows. Files never leave the browser tab, and the PWA can reload offline.
+
 ## Requirements
 
 - Docker with a running daemon for builds.
@@ -129,7 +138,7 @@ CSR/certificate issuance, PEM/DER/PKCS#12 conversion, CMS signing, local CA
 issuance, uploaded-CSR signing, TLS readiness checks, certificate inventory,
 chain building, CMS encryption, digest/file signing, and certificate-chain
 validation. Workflow results can be inspected in structured checks/tables, and
-files can be exported as a TAR archive or an explicit workspace JSON. The [deployed console](https://engineeringstuff.github.io/openssl-wasm/)
+files can be exported as a TAR archive or an explicit workspace JSON. The [deployed console](https://engineeringstuff.github.io/openssl-wasm/#console)
 is the same static build. The
 browser harness in `test/browser/` additionally verifies key generation,
 certificates, and all three browser engines. If
