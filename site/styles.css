@@ -68,6 +68,7 @@ h2 { margin-top: 0; font-size: 1rem; }
 #main, #workflows-title, #files-panel { scroll-margin-top: 1rem; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.mobile-only { display: none; }
 .badge {
   border: 1px solid #2f5d52;
   background: #0f2b26;
@@ -374,7 +375,21 @@ body.dragging::after {
       "files";
     grid-template-rows: auto auto auto;
   }
-  .tools { max-height: none; overflow: visible; grid-row: auto; }
+  .tools {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    max-height: none;
+    overflow-y: auto;
+    border-radius: 0;
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform .2s ease;
+  }
+  .tools.open { transform: none; visibility: visible; }
+  body.files-open { overflow: hidden; }
+  .mobile-only { display: inline-flex; }
+  #files-close { position: sticky; top: .5rem; float: right; z-index: 1; }
   .result-panel, .workflows-panel { grid-column: 1; }
   #file-list li { flex-direction: column; }
   #file-list .file-actions { width: 100%; }

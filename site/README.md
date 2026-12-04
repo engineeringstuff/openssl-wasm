@@ -43,6 +43,10 @@ Workflow inputs can be mapped to uploaded files from the **Workflow inputs** sel
 
 Results are shown in a structured panel where workflows produce checks or tables. Workflow cards show inline running, success, and failure status. **Download all (.tar)**, **Export workspace**, and **Import workspace** are explicit actions. Workspace export is password-encrypted with AES-GCM; archives and imported data can still contain private keys, so store them securely. Private-key log viewing, copying, and downloading also require confirmation.
 
+## Local files and mobile access
+
+On mobile, the **Files** jump opens a full-screen Files panel; use **Close files** or Escape to return. DER certificates can be mapped into PEM certificate slots and are converted with `openssl x509`.
+
 ## Local files
 
 Use **Open files** or drag files onto the page to work with real certificates,

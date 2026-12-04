@@ -48,6 +48,8 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
+  const filesCloseButton = document.getElementById("files-close");
+  const filesJumpLink = document.querySelector('a[href="#files-panel"]');
   const workspaceDialog = document.getElementById("workspace-dialog");
   const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
   const workspacePassword = document.getElementById("workspace-password");
@@ -62,11 +64,11 @@
   let readinessTimer = 0;
   let readinessToken = 0;
   const mapKinds = {
-    cert: ["certificate"],
+    cert: ["certificate", "der"],
     key: ["key"],
-    intermediate: ["certificate"],
-    root: ["certificate"],
-    chain: ["certificate"],
+    intermediate: ["certificate", "der"],
+    root: ["certificate", "der"],
+    chain: ["certificate", "der"],
     csr: ["csr"],
     message: ["text", "file"],
   };
@@ -219,6 +221,7 @@
 
   function finishWorkflow(name, ok, text) {
     setCardStatus(name, ok ? "success" : "error", text);
+    announce(text);
   }
 
   function showResult(title, content, workflowName) {
@@ -516,7 +519,18 @@
     }
     if (!files.has(source)) return;
     if (source !== target) {
-      files.set(target, files.get(source));
+      let bytes = files.get(source);
+      if (fileKind(source, bytes) === "der" && target.endsWith(".pem")) {
+        const temp = "__mapped-cert.pem";
+        const converted = await runOpenSSL(["x509", "-inform", "DER", "-in", source, "-outform", "PEM", "-out", temp]);
+        const output = converted?.files?.find((entry) => entry.name === temp);
+        if (!converted || converted.code !== 0 || !output) {
+          showFileResult(`Could not convert ${source} from DER to PEM.`);
+          return;
+        }
+        bytes = output.data;
+      }
+      files.set(target, bytes);
       mappedFrom.set(target, source);
       invalidateResults(`Mapped ${source} to ${target}.`);
       append(`Mapped ${source} as ${target}`);
@@ -1489,6 +1503,24 @@
   for (const select of mapSelects) {
     select.addEventListener("change", () => void applyMapping(select));
   }
+
+  function openFiles(event) {
+    if (!window.matchMedia("(max-width: 800px)").matches) return;
+    if (event) event.preventDefault();
+    document.getElementById("files-panel").classList.add("open");
+    document.body.classList.add("files-open");
+    filesCloseButton.focus();
+  }
+  function closeFiles() {
+    document.getElementById("files-panel").classList.remove("open");
+    document.body.classList.remove("files-open");
+    filesJumpLink?.focus();
+  }
+  filesJumpLink?.addEventListener("click", openFiles);
+  filesCloseButton.addEventListener("click", closeFiles);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.getElementById("files-panel").classList.contains("open")) closeFiles();
+  });
 
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);

@@ -53,6 +53,7 @@
     </section>
 
     <aside class="tools" id="files-panel">
+      <button id="files-close" type="button" class="mobile-only">Close files</button>
       <h2>Files</h2>
       <p class="hint">Files live in this tab. A sample <code>message.txt</code> is included. Download anything you want to keep.</p>
       <div class="buttons">
@@ -123,7 +124,7 @@ help</pre>
       <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
     </div>
 
-  <section id="result-panel" class="result-panel" aria-labelledby="result-title" aria-live="polite" tabindex="-1" hidden>
+  <section id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1" hidden>
     <h2 id="result-title">Result</h2>
     <div id="result-body"></div>
   </section>
@@ -223,7 +224,7 @@ help</pre>
         <button type="button" data-workflow="cms-encrypt" aria-label="Run CMS encryption and decryption workflow">Run workflow</button>
       </article>
     </div>
-    <p id="workflow-result" class="workflow-result" role="status"></p>
+    <p id="workflow-result" class="workflow-result"></p>
   </section>
   </main>
 
