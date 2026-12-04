@@ -1777,9 +1777,15 @@
     else if (name === "terminal" || name === "main") showTab("console", false);
   });
 
-  const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "workflows";
+  const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "console";
   showTab(initialTab, false);
   updateTabCounts();
+  for (const button of document.querySelectorAll("[data-command]")) {
+    button.addEventListener("click", () => {
+      showTab("console");
+      void submit(button.dataset.command);
+    });
+  }
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {

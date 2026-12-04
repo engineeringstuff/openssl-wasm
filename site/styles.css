@@ -106,25 +106,33 @@ main { display: block; width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
   box-shadow: 0 20px 60px rgb(0 0 0 / 25%);
 }
 
-.terminal-shell { overflow: hidden; }
+.terminal-shell { overflow: hidden; display: flex; flex-direction: column; height: clamp(420px, calc(100vh - 250px), 680px); }
 .console-title { margin: 0; font-size: .8rem; color: var(--muted); font-weight: 500; }
 .terminal-bar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: .5rem;
+  gap: .6rem;
   padding: .55rem .8rem;
   border-bottom: 1px solid var(--border);
-  background: #0b1424;
+  background: #080f1b;
   color: var(--muted);
   font-size: .78rem;
 }
+.terminal-dots { display: inline-flex; gap: .3rem; margin-right: .2rem; }
+.terminal-dots i { width: 9px; height: 9px; border-radius: 50%; background: #334155; }
+.terminal-dots i:first-child { background: #f87171; }
+.terminal-dots i:nth-child(2) { background: #fbbf24; }
+.terminal-dots i:nth-child(3) { background: #34d399; }
+.terminal-bar > div { margin-left: auto; display: flex; gap: .35rem; }
+.terminal-chips { display: flex; flex-wrap: wrap; gap: .35rem; padding: .55rem .8rem; border-top: 1px solid var(--border); background: #0b1424; }
+.terminal-chips button { min-height: 34px; padding: .3rem .55rem; font-size: .74rem; font-family: var(--mono); }
 .terminal-bar div { display: flex; gap: .35rem; }
 .terminal-bar button { min-height: 44px; padding: .45rem .7rem; font-size: .78rem; }
 #terminal {
   min-height: 180px;
-  height: clamp(180px, 28vh, 320px);
-  max-height: 32vh;
+  flex: 1;
+  height: auto;
+  max-height: none;
   overflow: auto;
   margin: 0;
   padding: 1rem;
@@ -273,8 +281,6 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
 .workflow-card button { width: 100%; min-height: 40px; margin-top: .15rem; }
-.onboarding { margin: 0; padding: .65rem .8rem; border-top: 1px solid var(--border); color: #c3d0e2; font-size: .82rem; background: #0b1424; }
-.onboarding button { margin-left: .4rem; }
 .card-details { border-top: 1px solid var(--border); margin-top: .35rem; padding-top: .25rem; }
 .toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 40; max-width: min(90vw, 560px); background: #0f2b26; color: var(--accent); border: 1px solid #2f5d52; border-radius: 10px; padding: .65rem .9rem; box-shadow: 0 10px 30px rgb(0 0 0 / 35%); font-size: .82rem; }
 .toast.error { color: var(--danger); border-color: #7f1d1d; background: #2a1114; }

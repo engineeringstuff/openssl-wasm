@@ -42,7 +42,8 @@
     <section id="panel-console" class="tab-panel" role="tabpanel" aria-labelledby="tab-console" hidden>
     <section class="terminal-shell" aria-label="OpenSSL command console">
       <div class="terminal-bar">
-        <h2 class="console-title">Console</h2>
+        <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h2 class="console-title">openssl-wasm · /work</h2>
         <div>
           <button id="copy-log" type="button">Copy log</button>
           <button id="download-log" type="button">Download log</button>
@@ -55,7 +56,13 @@
         <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst, help">
         <button type="submit">Run</button>
       </form>
-      <p class="onboarding">New here? Start with a workflow or raw command. <button id="onboarding-sample" type="button">Generate sample TLS files</button> <button id="onboarding-open-files" type="button">Open files</button></p>
+      <div class="terminal-chips" aria-label="Common commands">
+        <button type="button" data-command="version">version</button>
+        <button type="button" data-command="help">help</button>
+        <button type="button" data-command="ls">ls</button>
+        <button id="onboarding-sample" type="button">Generate sample TLS files</button>
+        <button id="onboarding-open-files" type="button">Open files</button>
+      </div>
       <details class="console-examples">
         <summary>Examples</summary>
         <pre class="examples">version
