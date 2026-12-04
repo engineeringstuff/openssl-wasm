@@ -33,6 +33,14 @@
     heading.after(readiness);
     readinessElements.set(button.dataset.workflow, readiness);
   }
+  for (const card of document.querySelectorAll(".workflow-card")) {
+    const heading = card.querySelector("h4");
+    const button = card.querySelector("[data-workflow]");
+    if (heading && button) {
+      heading.id = `workflow-title-${button.dataset.workflow}`;
+      card.setAttribute("aria-labelledby", heading.id);
+    }
+  }
   const workflowResult = document.getElementById("workflow-result");
   const copyLogButton = document.getElementById("copy-log");
   const downloadLogButton = document.getElementById("download-log");
@@ -241,7 +249,7 @@
     resultTitle.textContent = `${title} · ${new Date().toLocaleTimeString()}`;
     resultBody.textContent = "";
     if (content) resultBody.appendChild(content);
-    resultPanel.scrollIntoView({ block: "nearest" });
+    resultPanel.scrollIntoView({ block: "start" });
     resultPanel.focus({ preventScroll: true });
   }
 
@@ -1777,7 +1785,7 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || refreshing) return;
       reloadUpdateButton.hidden = false;
-      status.textContent = "update ready · local only";
+      status.textContent = "update ready · local only · no uploads";
       append("A new version is ready. Reload to apply it; this clears the current files.");
     });
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(async (registration) => {
