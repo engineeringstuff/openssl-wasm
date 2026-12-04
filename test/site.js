@@ -92,6 +92,7 @@ function serve(request, response) {
       inventory: "Certificate inventory",
       "cms-encrypt": "CMS encrypt/decrypt",
     };
+    await page.click("#tab-files");
     await page.click("#inputs-details summary");
     await page.fill("#password", "test");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
@@ -116,11 +117,13 @@ function serve(request, response) {
     if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
       throw new Error("TLS readiness did not pass with mapped CA chain");
     }
+    await page.click("#tab-workflows");
     if (await page.isHidden("#result-panel")) throw new Error("structured result panel was not shown");
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("chain-builder"));
     if (!(await page.textContent("#workflow-result")).includes("Chain builder finished")) {
       throw new Error("chain builder did not finish after mapping");
     }
+    await page.click("#tab-files");
     const filesText = await page.textContent("#file-list");
     for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {
       if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);

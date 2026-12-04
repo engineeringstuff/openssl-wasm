@@ -22,7 +22,6 @@
     <div class="header-actions">
       <div class="badge" id="status" role="status">local only · no uploads</div>
       <button id="reload-update" type="button" hidden>Reload to update</button>
-      <button id="files-toggle" type="button" class="mobile-only" aria-controls="files-panel" aria-expanded="false">Files</button>
       <span id="offline-status" role="status">Checking offline cache…</span>
       <button id="install-button" type="button" hidden>Install app</button>
     </div>
@@ -32,19 +31,15 @@
 
 
 
-  <section class="quick-launcher" aria-labelledby="quick-title">
-    <div class="quick-heading">
-      <h2 id="quick-title">Start with a workflow</h2>
-      <a href="#workflows-title">All workflows</a>
-    </div>
-    <div class="quick-links">
-      <button type="button" data-quick="tls">TLS readiness</button>
-      <button type="button" data-quick="inventory">Certificate inventory</button>
-      <button type="button" data-quick="pqc">PQC keygen + signing</button>
-    </div>
-  </section>
+
+  <nav class="workspace-tabs" role="tablist" aria-label="Workspace sections">
+    <button id="tab-console" role="tab" aria-controls="panel-console" aria-selected="false" tabindex="-1">Console</button>
+    <button id="tab-workflows" role="tab" aria-controls="panel-workflows" aria-selected="true" tabindex="0">Workflows <span id="workflow-count"></span></button>
+    <button id="tab-files" role="tab" aria-controls="panel-files" aria-selected="false" tabindex="-1">Files <span id="file-count"></span></button>
+  </nav>
 
   <main id="main" tabindex="-1">
+    <section id="panel-console" class="tab-panel" role="tabpanel" aria-labelledby="tab-console" hidden>
     <section class="terminal-shell" aria-label="OpenSSL command console">
       <div class="terminal-bar">
         <h2 class="console-title">Console</h2>
@@ -73,13 +68,27 @@ req -new -key mldsa.pem -subj /CN=example -out request.csr
 help</pre>
       </details>
     </section>
+    </section>
 
 
 
 
 
 
+  <section id="panel-workflows" class="tab-panel" role="tabpanel" aria-labelledby="tab-workflows">
   <section class="workflows-panel" aria-labelledby="workflows-title">
+  <section class="quick-launcher" aria-labelledby="quick-title">
+    <div class="quick-heading">
+      <h2 id="quick-title">Start with a workflow</h2>
+      <a href="#workflows-title">All workflows</a>
+    </div>
+    <div class="quick-links">
+      <button type="button" data-quick="tls">TLS readiness</button>
+      <button type="button" data-quick="inventory">Certificate inventory</button>
+      <button type="button" data-quick="pqc">PQC keygen + signing</button>
+    </div>
+  </section>
+  </section>
     <div class="section-heading">
       <h2 id="workflows-title" tabindex="-1">Workflows</h2>
       <p class="hint">Run a complete local workflow. Files stay in this tab.</p>
@@ -92,35 +101,6 @@ help</pre>
       </nav>
     </div>
 
-      <details class="workflow-inputs inputs-panel" id="inputs-details">
-        <summary>Workflow inputs</summary>
-        <label class="password-label" for="password">Bundle/key password <span>(required for Convert; never logged)</span></label>
-        <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
-        <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
-        <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
-        <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
-        <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
-        <div class="mapping">
-          <h3>Mapping</h3>
-          <p class="hint">Map uploaded files to the names used by workflows.</p>
-          <label for="map-cert">Leaf certificate → cert.pem</label>
-          <select id="map-cert" data-map="cert"></select>
-          <label for="map-key">Private key → key.pem</label>
-          <select id="map-key" data-map="key"></select>
-          <label for="map-ca-key">CA private key → ca-key.pem</label>
-          <select id="map-ca-key" data-map="ca-key"></select>
-          <label for="map-intermediate">Intermediate → intermediate.pem</label>
-          <select id="map-intermediate" data-map="intermediate"></select>
-          <label for="map-root">Root / CA certificate → root.pem</label>
-          <select id="map-root" data-map="root"></select>
-          <label for="map-chain">Chain bundle → chain.pem</label>
-          <select id="map-chain" data-map="chain"></select>
-          <label for="map-csr">CSR → request.csr</label>
-          <select id="map-csr" data-map="csr"></select>
-          <label for="map-message">Message → message.txt</label>
-          <select id="map-message" data-map="message"></select>
-        </div>
-      </details>
 
 
   <section id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1" hidden>
@@ -229,8 +209,7 @@ help</pre>
     </div>
     <p id="workflow-result" class="workflow-result"></p>
   </section>
-    <aside class="tools" id="files-panel" aria-labelledby="files-title">
-      <button id="files-close" type="button" class="mobile-only">Close files</button>
+    <section class="tools tab-panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
       <h2 id="files-title">Files</h2>
       <p class="hint">Files live in this tab. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
       <div class="buttons">
@@ -256,8 +235,37 @@ help</pre>
         </div>
       </div>
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
+      <details class="workflow-inputs inputs-panel" id="inputs-details">
+        <summary>Workflow inputs</summary>
+        <label class="password-label" for="password">Bundle/key password <span>(required for Convert; never logged)</span></label>
+        <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
+        <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
+        <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
+        <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
+        <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
+        <div class="mapping">
+          <h3>Mapping</h3>
+          <p class="hint">Map uploaded files to the names used by workflows.</p>
+          <label for="map-cert">Leaf certificate → cert.pem</label>
+          <select id="map-cert" data-map="cert"></select>
+          <label for="map-key">Private key → key.pem</label>
+          <select id="map-key" data-map="key"></select>
+          <label for="map-ca-key">CA private key → ca-key.pem</label>
+          <select id="map-ca-key" data-map="ca-key"></select>
+          <label for="map-intermediate">Intermediate → intermediate.pem</label>
+          <select id="map-intermediate" data-map="intermediate"></select>
+          <label for="map-root">Root / CA certificate → root.pem</label>
+          <select id="map-root" data-map="root"></select>
+          <label for="map-chain">Chain bundle → chain.pem</label>
+          <select id="map-chain" data-map="chain"></select>
+          <label for="map-csr">CSR → request.csr</label>
+          <select id="map-csr" data-map="csr"></select>
+          <label for="map-message">Message → message.txt</label>
+          <select id="map-message" data-map="message"></select>
+        </div>
+      </details>
       <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
-    </aside>
+    </section>
   </main>
 
 

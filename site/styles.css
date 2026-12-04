@@ -77,21 +77,27 @@ h2 { margin-top: 0; font-size: 1rem; }
   white-space: nowrap;
 }
 
-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  grid-template-areas:
-    "console files"
-    "workflows workflows";
-  grid-template-rows: auto auto;
-  gap: 1rem;
-  align-items: start;
+main { display: block; width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
+.tab-panel[hidden] { display: none; }
+.workspace-tabs {
+  width: min(1100px, calc(100% - 2rem));
+  margin: 0 auto 1rem;
+  display: flex;
+  gap: .25rem;
+  padding: .25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0b1424;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
-
-.terminal-shell { grid-area: console; }
-.tools { grid-area: files; grid-row: 1; max-height: 420px; overflow-y: auto; position: static; }
-.workflows-panel { grid-area: workflows; width: 100%; }
-.result-panel { width: 100%; grid-column: 1 / -1; }
+.workspace-tabs [role="tab"] { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--muted); border-radius: 7px; }
+.workspace-tabs [role="tab"][aria-selected="true"] { background: var(--panel-2); color: var(--text); }
+.workspace-tabs [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.terminal-shell, .tools, .workflows-panel { width: 100%; max-height: none; overflow: visible; position: static; }
+.quick-launcher { width: 100%; margin: 0 0 1rem; }
+.result-panel { width: 100%; }
 
 .terminal-shell, .tools {
   border: 1px solid var(--border);
@@ -401,31 +407,9 @@ body.dragging::after {
   .result-table tr { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .55rem; margin-bottom: .5rem; }
   .result-table td, .result-table th[scope="row"] { display: grid; grid-template-columns: minmax(90px, 35%) 1fr; gap: .5rem; border: 0; padding: .2rem 0; text-align: left; }
   .result-table td::before, .result-table th[scope="row"]::before { content: attr(data-label); color: var(--muted); font-size: .72rem; font-weight: 400; }
-  main {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "console"
-      "workflows"
-      "files";
-    grid-template-rows: auto auto auto;
-  }
-  .tools {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    max-height: none;
-    overflow-y: auto;
-    border-radius: 0;
-    background: var(--bg);
-    transform: translateY(105%);
-    visibility: hidden;
-    transition: transform .2s ease;
-  }
-  .tools.open { transform: none; visibility: visible; }
-  body.files-open { overflow: hidden; }
+  .workspace-tabs { gap: .15rem; padding: .2rem; }
+  .workspace-tabs [role="tab"] { font-size: .78rem; padding: .35rem .25rem; }
   .mobile-only { display: inline-flex; }
-  #files-close { position: sticky; top: .5rem; float: right; z-index: 1; }
-  .result-panel, .workflows-panel { grid-column: 1; }
   #file-list li { flex-direction: column; }
   #file-list .file-actions { width: 100%; }
   header { display: flex; align-items: start; flex-direction: column; padding: 1rem 0 .5rem; gap: .45rem; }

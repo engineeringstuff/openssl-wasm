@@ -74,8 +74,10 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
-  const filesCloseButton = document.getElementById("files-close");
-  const filesToggleButton = document.getElementById("files-toggle");
+  const tabButtons = [...document.querySelectorAll(".workspace-tabs [role=tab]")];
+  const tabPanels = [...document.querySelectorAll(".tab-panel")];
+  const workflowCount = document.getElementById("workflow-count");
+  const fileCount = document.getElementById("file-count");
   const workspaceDialog = document.getElementById("workspace-dialog");
   const workspaceDialogTitle = document.getElementById("workspace-dialog-title");
   const workspacePassword = document.getElementById("workspace-password");
@@ -215,6 +217,7 @@
       button.setAttribute("aria-label", missing ? `Set up inputs for ${label}` : `Run ${label} workflow`);
     }
     updateInputsSummary();
+    updateTabCounts();
   }
 
   function announce(text) {
@@ -529,6 +532,7 @@
     updateReadiness();
     scheduleReadiness();
     renderFileSelect();
+    updateTabCounts();
   }
 
   function renderFileSelect() {
@@ -1689,6 +1693,7 @@
   for (const button of workflowButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
+        showTab("files");
         const inputsPanel = document.querySelector(".inputs-panel");
         if (inputsPanel) inputsPanel.open = true;
         inputsPanel?.scrollIntoView({ block: "start" });
@@ -1709,197 +1714,77 @@
     select.addEventListener("change", () => void applyMapping(select));
   }
 
-  let filesReturnFocus = null;
-  function filesFocusable() {
-    return [...document.getElementById("files-panel").querySelectorAll("button, input, select, summary, a[href]")]
-      .filter((element) => !element.disabled && element.offsetParent !== null);
-  }
-  function openFiles(event) {
-    if (!window.matchMedia("(max-width: 800px)").matches) return;
-    if (event) event.preventDefault();
-    const panel = document.getElementById("files-panel");
-    filesReturnFocus = document.activeElement;
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-modal", "true");
-    filesToggleButton?.setAttribute("aria-expanded", "true");
-    panel.classList.add("open");
-    document.body.classList.add("files-open");
-    for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
-      document.querySelectorAll(selector).forEach((element) => { element.inert = true; });
+  function showTab(name, focus = true) {
+    const target = tabButtons.find((button) => button.id === `tab-${name}`);
+    if (!target) return;
+    for (const button of tabButtons) {
+      const active = button === target;
+      button.setAttribute("aria-selected", active ? "true" : "false");
+      button.tabIndex = active ? 0 : -1;
     }
-    filesCloseButton.focus();
-  }
-  function closeFiles() {
-    const panel = document.getElementById("files-panel");
-    panel.classList.remove("open");
-    panel.removeAttribute("role");
-    panel.removeAttribute("aria-modal");
-    filesToggleButton?.setAttribute("aria-expanded", "false");
-    document.body.classList.remove("files-open");
-    for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
-      document.querySelectorAll(selector).forEach((element) => { element.inert = false; });
-    }
-    (filesReturnFocus && document.contains(filesReturnFocus) ? filesReturnFocus : filesToggleButton)?.focus();
-    filesReturnFocus = null;
-  }
-  filesToggleButton?.addEventListener("click", openFiles);
-  filesCloseButton.addEventListener("click", closeFiles);
-  document.addEventListener("keydown", (event) => {
-    const panel = document.getElementById("files-panel");
-    if (!panel.classList.contains("open") || workspaceDialog.open) return;
-    if (event.key === "Escape") {
-      closeFiles();
-      return;
-    }
-    if (event.key === "Tab") {
-      const focusable = filesFocusable();
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-  });
-
-  function groupWorkflows() {
-    const grid = document.querySelector(".workflow-grid");
-    const sections = [];
-    let current = null;
-    for (const child of [...grid.children]) {
-      if (child.matches(".workflow-group-title")) {
-        current = document.createElement("section");
-        current.className = "workflow-group";
-        current.setAttribute("aria-labelledby", child.id);
-        current.appendChild(child);
-        sections.push(current);
-      } else if (current) {
-        current.appendChild(child);
-      }
-    }
-    grid.replaceChildren(...sections);
+    for (const panel of tabPanels) panel.hidden = panel.id !== `panel-${name}`;
+    if (location.hash !== `#${name}`) window.history.replaceState(null, "", `#${name}`);
+    if (focus) target.focus({ preventScroll: true });
   }
 
-  function compactCards() {
-    for (const card of document.querySelectorAll(".workflow-card")) {
-      const details = document.createElement("details");
-      details.className = "card-details";
-      const summary = document.createElement("summary");
-      summary.textContent = "Details";
-      details.appendChild(summary);
-      for (const child of [...card.children]) {
-        if (child.matches("p:not(.card-status)")) details.appendChild(child);
-      }
-      const status = card.querySelector(".card-status");
-      if (status) card.insertBefore(details, status);
-      else card.appendChild(details);
+  function updateTabCounts() {
+    if (workflowCount) {
+      const ready = workflowButtons.filter((button) => !button.dataset.blocked).length;
+      workflowCount.textContent = `· ${ready} ready`;
     }
-  }
-
-  function syncWorkflowMetadata() {
-    for (const [name, meta] of Object.entries(workflowManifest)) {
-      const card = document.querySelector(`[data-workflow="${name}"]`)?.closest(".workflow-card");
-      if (!card) continue;
-      const button = card.querySelector("[data-workflow]");
-      button?.setAttribute("aria-label", `Run ${meta.label} workflow`);
-      if (meta.outputs.length) {
-        const outputs = card.querySelector(".outputs");
-        if (outputs) {
-          outputs.textContent = `Outputs: ${meta.outputs.slice(0, 4).join(", ")}${meta.outputs.length > 4 ? ", …" : ""}.`;
-        }
-      }
+    if (fileCount) {
+      const count = [...files.keys()].filter((name) => !isInternal(name) && !isMappedSource(name)).length;
+      fileCount.textContent = `· ${count}`;
     }
   }
 
   function openFileInFiles(name) {
     if (!files.has(name)) return;
-    if (window.matchMedia("(max-width: 800px)").matches) {
-      openFiles();
-      renderFileSelect();
-    } else {
-      document.getElementById("files-panel").scrollIntoView({ block: "start" });
-    }
+    showTab("files");
     fileSelect.value = name;
     renderFileSelect();
     fileSelect.value = name;
     fileSelect.focus({ preventScroll: true });
   }
 
-  resultDismissButton.addEventListener("click", () => {
-    invalidateResults("Result dismissed.");
-  });
-  resultOpenFilesButton.addEventListener("click", () => {
-    if (window.matchMedia("(max-width: 800px)").matches) openFiles();
-    else {
-      document.getElementById("files-panel").scrollIntoView({ block: "start" });
-      document.getElementById("file-select").focus({ preventScroll: true });
-    }
-  });
-  resultBackButton.addEventListener("click", () => {
-    const target = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`) : document.getElementById("workflows-title");
-    if (target) {
-      target.scrollIntoView({ block: "center" });
-      target.focus({ preventScroll: true });
-    }
-  });
-  for (const field of [passwordInput, tlsHostInput, csrSanInput]) {
-    field.addEventListener("input", () => {
-      invalidateResults("Inputs changed; previous results cleared.");
-      scheduleReadiness();
+  function openFiles() {
+    showTab("files");
+    document.getElementById("upload-button")?.focus({ preventScroll: true });
+  }
+
+  for (const button of tabButtons) {
+    button.addEventListener("click", () => showTab(button.id.replace("tab-", ""), false));
+    button.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const index = tabButtons.indexOf(button);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabButtons.length - 1
+        : event.key === "ArrowRight" ? (index + 1) % tabButtons.length : (index - 1 + tabButtons.length) % tabButtons.length;
+      showTab(tabButtons[next].id.replace("tab-", ""), true);
     });
   }
-  document.getElementById("onboarding-open-files").addEventListener("click", () => {
-    if (window.matchMedia("(max-width: 800px)").matches) openFiles();
-    else fileInput.click();
-  });
-  document.getElementById("onboarding-sample").addEventListener("click", async () => {
-    setRunning(true);
-    try {
-      const result = await runOpenSSL([
-        "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-        "-keyout", "key.pem", "-out", "cert.pem", "-days", "1",
-        "-subj", "/CN=example.test", "-addext", "subjectAltName=DNS:example.test",
-        "-addext", "extendedKeyUsage=serverAuth", "-quiet",
-      ]);
-      if (!result || result.code !== 0) throw new Error("sample generation failed");
-      files.clear();
-      for (const file of result.files || []) files.set(file.name, file.data);
-      files.set("chain.pem", files.get("cert.pem"));
-      fileOrigins.set("cert.pem", "sample TLS certificate");
-      fileOrigins.set("key.pem", "sample TLS key");
-      fileOrigins.set("chain.pem", "sample TLS chain");
-      sessionTouched = true;
-      renderFiles();
-      showFileResult("Sample TLS certificate, key, and chain generated.");
-      showToast("Sample TLS files generated; TLS readiness is ready.");
-    } catch (error) {
-      showFileResult(error instanceof Error ? error.message : String(error), true);
-    } finally {
-      setRunning(false);
-    }
+
+  document.querySelector(".skip-link")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    showTab("console");
+    document.getElementById("terminal")?.focus();
   });
 
-  groupWorkflows();
-  syncWorkflowMetadata();
-  compactCards();
-  for (const button of document.querySelectorAll("[data-quick]")) {
-    button.addEventListener("click", () => {
-      const card = document.querySelector(`[data-workflow="${button.dataset.quick}"]`)?.closest(".workflow-card");
-      if (!card) return;
-      card.scrollIntoView({ block: "center" });
-      card.querySelector("[data-workflow]")?.focus({ preventScroll: true });
-    });
-  }
+  window.addEventListener("hashchange", () => {
+    const name = location.hash.replace(/^#/, "");
+    if (["console", "workflows", "files"].includes(name)) showTab(name, false);
+    else if (name.startsWith("workflow-") || name === "result-panel") showTab("workflows", false);
+    else if (name === "terminal" || name === "main") showTab("console", false);
+  });
+
+  const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "workflows";
+  showTab(initialTab, false);
+  updateTabCounts();
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {
     const name = selectedFile();
     if (!name) return;
-    if (document.getElementById("files-panel").classList.contains("open")) closeFiles();
     void inspectFile(name);
   });
   fileDownloadButton.addEventListener("click", () => {

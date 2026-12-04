@@ -45,7 +45,7 @@ Results are shown in a structured panel where workflows produce checks or tables
 
 ## Local files and mobile access
 
-On mobile, the **Files** jump opens a full-screen Files panel; use **Close files** or Escape to return. DER certificates can be mapped into PEM certificate slots and are converted with `openssl x509`.
+Console, Workflows, and Files are workspace tabs. The Files tab is full-width on desktop and mobile; DER certificates can be mapped into PEM certificate slots and are converted with `openssl x509`.
 
 ## Local files
 
