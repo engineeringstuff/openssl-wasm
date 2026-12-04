@@ -13,7 +13,7 @@
 </head>
 <body>
   <noscript><p class="noscript">This console requires JavaScript and WebAssembly.</p></noscript>
-  <a class="skip-link" href="#main">Skip to console</a>
+  <a class="skip-link" href="#terminal">Skip to console</a>
   <header>
     <div>
       <h1>openssl-wasm console</h1>
@@ -41,7 +41,7 @@
   <main id="main" tabindex="-1">
     <section class="terminal-shell" aria-label="OpenSSL command console">
       <div class="terminal-bar">
-        <span>Output</span>
+        <h2 class="console-title">Console</h2>
         <div>
           <button id="copy-log" type="button">Copy log</button>
           <button id="download-log" type="button">Download log</button>
@@ -72,10 +72,10 @@ help</pre>
       <p class="hint">Files live in this tab. A sample <code>message.txt</code> is created on first load; reset removes it. Download anything you want to keep.</p>
       <div class="buttons">
         <button id="upload-button" type="button">Open files</button>
-        <button id="reset-button" type="button" class="danger">Reset</button>
         <button id="download-all" type="button">Download all (.tar)</button>
         <button id="export-workspace" type="button">Export workspace</button>
         <button id="import-workspace" type="button">Import workspace</button>
+        <button id="reset-button" type="button" class="danger">Reset</button>
       </div>
       <input id="workspace-input" type="file" accept="application/json" hidden>
       <input id="file-input" type="file" multiple hidden>
@@ -128,6 +128,8 @@ help</pre>
           <select id="map-cert" data-map="cert"></select>
           <label for="map-key">Private key</label>
           <select id="map-key" data-map="key"></select>
+          <label for="map-ca-key">CA private key</label>
+          <select id="map-ca-key" data-map="ca-key"></select>
           <label for="map-intermediate">Intermediate</label>
           <select id="map-intermediate" data-map="intermediate"></select>
           <label for="map-root">Root / CA certificate</label>
@@ -143,8 +145,9 @@ help</pre>
 
 
   <section id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1" hidden>
-    <h2 id="result-title">Result</h2>
+    <h3 id="result-title">Result</h3>
     <div id="result-body"></div>
+    <div id="result-files" class="result-files"></div>
     <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button></div>
   </section>
     <div class="workflow-grid">
@@ -223,7 +226,7 @@ help</pre>
       </article>
       <h3 class="workflow-group-title" id="workflow-group-pqc" tabindex="-1">PQC & key operations</h3>
       <article class="workflow-card featured">
-        <h4>PQC keygen + signing</h4>
+        <h4>PQC keygen + signing <span class="card-tag">PQC</span></h4>
         <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
         <p class="outputs">Outputs: <code>mlkem.pem</code>, <code>mldsa.pem</code>, public keys, and <code>message.sig</code>.</p>
         <p class="card-status" data-card-status="pqc" role="status"></p>

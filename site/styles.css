@@ -105,6 +105,7 @@ main {
 }
 
 .terminal-shell { overflow: hidden; }
+.console-title { margin: 0; font-size: .8rem; color: var(--muted); font-weight: 500; }
 .terminal-bar {
   display: flex;
   justify-content: space-between;
@@ -298,7 +299,7 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
   border-radius: 14px;
   padding: 1rem;
 }
-.result-panel h2 { margin: 0 0 .6rem; }
+.result-panel h3 { margin: 0 0 .6rem; font-size: 1rem; }
 .result-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .result-check { display: flex; gap: .5rem; align-items: baseline; font-size: .84rem; }
 .result-check .status { font-weight: 700; }
@@ -312,6 +313,10 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
 .result-table td { overflow-wrap: anywhere; }
 .result-note { color: var(--muted); font-size: .8rem; margin: .6rem 0 0; }
 .result-actions { margin-top: .75rem; }
+.result-files { margin-top: .75rem; border-top: 1px solid var(--border); padding-top: .6rem; display: grid; gap: .35rem; }
+.result-file { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .8rem; }
+.result-file button { min-height: 36px; }
+.card-tag { font-size: .62rem; color: var(--accent); border: 1px solid #2f5d52; border-radius: 999px; padding: .05rem .35rem; margin-left: .35rem; vertical-align: middle; }
 
 #file-list {
   list-style: none;
@@ -419,7 +424,6 @@ body.dragging::after {
   header .header-actions .badge { font-size: .7rem; padding: .25rem .5rem; }
   #offline-status { font-size: .72rem; }
   .jump-links { font-size: .75rem; gap: .5rem; }
-  .workflow-card p.outputs { display: none; }
   .section-heading { display: block; }
   .section-heading .hint { margin-top: .3rem; }
   #terminal { min-height: 220px; height: 36vh; max-height: 40vh; }
