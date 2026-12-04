@@ -333,6 +333,23 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
   padding: 1rem;
 }
 .result-panel h3 { margin: 0 0 .6rem; font-size: 1rem; }
+dialog.result-panel {
+  position: fixed;
+  inset: 0;
+  width: min(900px, calc(100vw - 2rem));
+  height: fit-content;
+  max-width: min(900px, calc(100vw - 2rem));
+  max-height: 85vh;
+  margin: auto;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  grid-column: auto;
+}
+dialog.result-panel::backdrop { background: rgb(0 0 0 / 65%); }
 .result-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .result-check { display: flex; gap: .5rem; align-items: baseline; font-size: .84rem; }
 .result-check .status { font-weight: 700; }
