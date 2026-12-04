@@ -26,6 +26,17 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const mapSelects = [...document.querySelectorAll("[data-map]")];
+  const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => [element.dataset.cardStatus, element]));
+  const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
+  const mapKinds = {
+    cert: ["certificate"],
+    key: ["key"],
+    intermediate: ["certificate"],
+    root: ["certificate"],
+    chain: ["certificate"],
+    csr: ["csr"],
+    message: ["text", "file"],
+  };
   const mapTargets = {
     cert: "cert.pem",
     key: "key.pem",
@@ -66,6 +77,24 @@
     if (window.matchMedia("(min-width: 801px)").matches) input.focus({ preventScroll: true });
   }
 
+  function setCardStatus(name, state, text) {
+    const element = cardStatuses.get(name);
+    if (!element) return;
+    element.className = `card-status ${state}`;
+    element.textContent = text;
+  }
+
+  function beginWorkflow(name, label) {
+    resultPanel.hidden = true;
+    resultBody.textContent = "";
+    for (const [name] of cardStatuses) setCardStatus(name, "", "");
+    setCardStatus(name, "running", `Running ${label}…`);
+  }
+
+  function finishWorkflow(name, ok, text) {
+    setCardStatus(name, ok ? "success" : "error", text);
+  }
+
   function showResult(title, content) {
     resultPanel.hidden = false;
     resultTitle.textContent = title;
@@ -81,7 +110,7 @@
       item.className = "result-check";
       const status = document.createElement("span");
       status.className = `status ${check.ok ? "ok" : "fail"}`;
-      status.textContent = check.ok ? "PASS" : "FAIL";
+      status.textContent = check.ok ? "PASS " : "FAIL ";
       const text = document.createElement("span");
       text.textContent = `${check.name}${check.detail ? ` — ${check.detail}` : ""}`;
       item.append(status, text);
@@ -112,7 +141,10 @@
       body.appendChild(tr);
     }
     table.append(head, body);
-    return table;
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-scroll";
+    wrapper.appendChild(table);
+    return wrapper;
   }
 
   function setRunning(value) {
@@ -123,8 +155,10 @@
     downloadButton.disabled = value;
     resetButton.disabled = value;
     for (const button of workflowButtons) button.disabled = value;
+    for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton]) button.disabled = value;
+    for (const select of mapSelects) select.disabled = value;
+    passwordInput.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
-    if (!value) focusCommand();
   }
 
   function fileKind(name, bytes) {
@@ -175,7 +209,10 @@
       empty.value = "";
       empty.textContent = files.size ? "Not mapped" : "No files";
       select.appendChild(empty);
+      const allowed = mapKinds[select.dataset.map] || [];
       for (const name of [...files.keys()].sort()) {
+        if (internalFiles.has(name)) continue;
+        if (!allowed.includes(fileKind(name, files.get(name)))) continue;
         const option = document.createElement("option");
         option.value = name;
         option.textContent = name;
@@ -187,7 +224,7 @@
 
   function renderFiles() {
     fileList.textContent = "";
-    const names = [...files.keys()].sort();
+    const names = [...files.keys()].filter((name) => !internalFiles.has(name)).sort();
     if (names.length === 0) {
       const empty = document.createElement("li");
       empty.textContent = "No files";
@@ -297,7 +334,14 @@
   async function applyMapping(select) {
     const target = mapTargets[select.dataset.map];
     const source = select.value;
-    if (!source || !files.has(source)) return;
+    if (!source) {
+      if (files.delete(target)) {
+        append(`Unmapped ${target}`);
+        renderFiles();
+      }
+      return;
+    }
+    if (!files.has(source)) return;
     if (source !== target) {
       files.set(target, files.get(source));
       append(`Mapped ${source} as ${target}`);
@@ -307,6 +351,7 @@
 
   async function runInventory() {
     setRunning(true);
+    beginWorkflow("inventory", "Certificate inventory");
     workflowResult.className = "workflow-result";
     workflowResult.textContent = "Building certificate inventory…";
     append("--- Certificate inventory workflow ---");
@@ -330,9 +375,11 @@
       append(`Created inventory.csv with ${certificates.length} certificate(s).`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = `Certificate inventory finished: ${certificates.length} certificate(s), inventory.csv.`;
+      finishWorkflow("inventory", true, `Finished: ${certificates.length} certificate(s), inventory.csv.`);
     } catch (error) {
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `Certificate inventory failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("inventory", false, workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -340,6 +387,7 @@
 
   async function runChainBuilder() {
     setRunning(true);
+    beginWorkflow("chain-builder", "Chain builder");
     workflowResult.className = "workflow-result";
     workflowResult.textContent = "Building certificate chain…";
     append("--- Chain builder workflow ---");
@@ -373,9 +421,11 @@
       append(`Built chain-built.pem (${chain.byteLength} bytes).`);
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Chain builder finished: chain-built.pem created and verified.";
+      finishWorkflow("chain-builder", true, "Finished: chain-built.pem created and verified.");
     } catch (error) {
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `Chain builder failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("chain-builder", false, workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -394,6 +444,7 @@
     } else if (kind === "csr") {
       args = ["req", "-in", safe, "-text", "-noout"];
     } else if (kind === "key") {
+      if (!window.confirm("This will display private key material in the terminal. Continue?")) return;
       args = ["pkey", "-in", safe, "-text", "-noout"];
       if (head.includes("ENCRYPTED PRIVATE KEY")) args.push("-passin", `pass:${password}`);
     } else if (kind === "public") {
@@ -656,6 +707,7 @@
       "csr-sign": "Sign uploaded CSR",
     };
     setRunning(true);
+    beginWorkflow(name, labels[name]);
     workflowResult.className = "workflow-result";
     workflowResult.textContent = `Running ${labels[name]}…`;
     append(`--- ${labels[name]} workflow ---`);
@@ -670,9 +722,11 @@
       }
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = `${labels[name]} finished. Generated files are listed under Files.`;
+      finishWorkflow(name, true, "Finished. Outputs are listed under Files.");
     } catch (error) {
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `${labels[name]} failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow(name, false, workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -680,6 +734,7 @@
 
   async function runCsrSign() {
     setRunning(true);
+    beginWorkflow("csr-sign", "Sign uploaded CSR");
     workflowResult.className = "workflow-result";
     workflowResult.textContent = "Signing uploaded CSR…";
     append("--- Sign uploaded CSR workflow ---");
@@ -700,9 +755,11 @@
       ]));
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Sign uploaded CSR finished: signed.pem created and verified.";
+      finishWorkflow("csr-sign", true, "Finished: signed.pem created and verified.");
     } catch (error) {
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `Sign uploaded CSR failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("csr-sign", false, workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -710,33 +767,37 @@
 
   async function runTlsWorkflow() {
     setRunning(true);
+    beginWorkflow("tls", "TLS readiness check");
     workflowResult.className = "workflow-result";
     workflowResult.textContent = "Checking TLS certificate readiness…";
     append("--- TLS readiness check workflow ---");
     const checks = [];
     try {
-      if (!files.has("cert.pem") || !files.has("key.pem")) {
-        await runLine(
-          "req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 1 -subj /CN=example.test -addext subjectAltName=DNS:example.test -addext extendedKeyUsage=serverAuth -quiet",
-          { keepRunning: true },
-        );
+      for (const required of ["cert.pem", "key.pem", "chain.pem"]) {
+        checks.push({ name: `${required} mapped`, ok: files.has(required) });
       }
-      if (!files.has("chain.pem") && files.has("cert.pem")) {
-        writeLocalFile("chain.pem", files.get("cert.pem"));
+      if (checks.some((check) => !check.ok)) {
+        throw new Error("map a leaf certificate, private key, and chain/root first");
       }
-      const certPublic = await runLine("x509 -in cert.pem -pubkey -noout", { keepRunning: true });
-      const keyPublic = await runLine("pkey -in key.pem -pubout", { keepRunning: true });
-      const inspect = await runLine("x509 -in cert.pem -noout -subject -issuer -dates -ext subjectAltName -ext extendedKeyUsage", { keepRunning: true });
-      const chain = await runLine(`verify -CAfile ${files.has("chain.pem") ? "chain.pem" : "cert.pem"} cert.pem`, { keepRunning: true });
+      if (files.get("chain.pem").every((byte, index) => byte === files.get("cert.pem")[index]) && files.get("chain.pem").byteLength === files.get("cert.pem").byteLength) {
+        checks.push({ name: "Chain is not the leaf itself", ok: false });
+        throw new Error("mapped chain is the leaf certificate; map a CA/root chain");
+      }
+      const certPublic = await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]);
+      const keyPublic = await runOpenSSL(["pkey", "-in", "key.pem", "-pubout"]);
+      const inspect = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-subject", "-issuer", "-dates"]);
+      const san = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-ext", "subjectAltName"]);
+      const eku = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-ext", "extendedKeyUsage"]);
+      const chain = await runOpenSSL(["verify", "-CAfile", "chain.pem", "cert.pem"]);
       if (!certPublic || !keyPublic || certPublic.code !== 0 || keyPublic.code !== 0) {
         throw new Error("unable to read certificate/key public material");
       }
       const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
       checks.push({ name: "Certificate and key match", ok: normalize(certPublic.stdout) === normalize(keyPublic.stdout) });
-      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0) });
+      checks.push({ name: "Certificate chain verifies", ok: Boolean(chain && chain.code === 0), detail: "CA/root chain" });
+      checks.push({ name: "Subject Alternative Name present", ok: Boolean(san && san.code === 0 && /DNS:|IP Address:/.test(san.stdout)), detail: "SAN" });
+      checks.push({ name: "Extended Key Usage present", ok: Boolean(eku && eku.code === 0 && /TLS Web Server Authentication|serverAuth/.test(eku.stdout)), detail: "serverAuth" });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
-      checks.push({ name: "Subject Alternative Name present", ok: /Subject Alternative Name:/i.test(inspect.stdout), detail: "SAN" });
-      checks.push({ name: "Extended Key Usage present", ok: /Extended Key Usage:/i.test(inspect.stdout), detail: "EKU" });
       const notAfter = /notAfter=(.+)/.exec(inspect.stdout);
       const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
       checks.push({ name: "Certificate is not expired", ok: Number.isFinite(expires) && expires > Date.now(), detail: notAfter ? notAfter[1] : "unknown" });
@@ -744,13 +805,15 @@
       const failures = checks.filter((check) => !check.ok);
       if (failures.length) throw new Error(failures.map((check) => check.name).join(", "));
       workflowResult.className = "workflow-result success";
-      workflowResult.textContent = "TLS readiness passed: key match, certificate fields inspected, chain verified.";
-      append("TLS readiness passed: key match, certificate fields inspected, chain verified.");
+      workflowResult.textContent = "TLS readiness passed: key match, SAN/EKU present, chain verified.";
+      finishWorkflow("tls", true, "TLS readiness passed.");
+      append("TLS readiness passed: key match, SAN/EKU present, chain verified.");
     } catch (error) {
-      if (!resultPanel.hidden && checks.length) showResult("TLS readiness", checksContent(checks));
+      if (checks.length) showResult("TLS readiness", checksContent(checks));
       else showResult("TLS readiness", document.createTextNode(error instanceof Error ? error.message : String(error)));
       workflowResult.className = "workflow-result error";
       workflowResult.textContent = `TLS readiness failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("tls", false, workflowResult.textContent);
     } finally {
       setRunning(false);
     }
@@ -851,6 +914,7 @@
     workflowResult.className = "workflow-result";
     resultPanel.hidden = true;
     resultBody.textContent = "";
+    for (const [name] of cardStatuses) setCardStatus(name, "", "");
     renderFiles();
     append("Removed all files and cleared the terminal.");
     focusCommand();
@@ -918,10 +982,15 @@
       if (!Array.isArray(payload.files)) throw new Error("invalid workspace");
       if (!window.confirm("Importing this workspace replaces all current files. Continue?")) return;
       files.clear();
+      let total = 0;
       for (const entry of payload.files) {
         const name = safeName(entry.name);
         if (!name || typeof entry.data !== "string") continue;
         const binary = atob(entry.data);
+        if (binary.length > maxFileBytes || total + binary.length > maxTotalBytes) {
+          throw new Error("workspace exceeds the file size limits");
+        }
+        total += binary.length;
         files.set(name, Uint8Array.from(binary, (character) => character.charCodeAt(0)));
       }
       renderFiles();
@@ -942,7 +1011,7 @@
     try {
       await runLine(value);
     } finally {
-      if (!running) focusCommand();
+      if (!running) input.focus({ preventScroll: true });
     }
   }
 
@@ -991,16 +1060,22 @@
   resetButton.addEventListener("click", () => resetWorkspace(true));
 
   copyLogButton.addEventListener("click", async () => {
+    const output = terminal.textContent || "";
+    if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
+        !window.confirm("The log contains private key material. Copy it anyway?")) return;
     try {
-      await navigator.clipboard.writeText(terminal.textContent || "");
-      status.textContent = "log copied";
+      await navigator.clipboard.writeText(output);
+      append("Log copied to clipboard.", "success");
     } catch {
       append("Clipboard access was denied. Select the output and copy it manually.", "error");
     }
   });
 
   downloadLogButton.addEventListener("click", () => {
-    const blob = new Blob([terminal.textContent || ""], { type: "text/plain" });
+    const output = terminal.textContent || "";
+    if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
+        !window.confirm("The log contains private key material. Download it anyway?")) return;
+    const blob = new Blob([output], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -1083,5 +1158,4 @@
   window.__CONSOLE_RUN__ = runLine;
   window.__CONSOLE_WORKFLOW__ = runWorkflow;
   window.__CONSOLE_INSPECT__ = inspectFile;
-  focusCommand();
 })();

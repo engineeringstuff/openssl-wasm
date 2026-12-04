@@ -87,7 +87,7 @@ main {
   font-size: .78rem;
 }
 .terminal-bar div { display: flex; gap: .35rem; }
-.terminal-bar button { min-height: 30px; padding: .3rem .55rem; font-size: .74rem; }
+.terminal-bar button { min-height: 44px; padding: .45rem .7rem; font-size: .78rem; }
 #terminal {
   min-height: 300px;
   height: clamp(300px, 45vh, 500px);
@@ -162,7 +162,7 @@ button.danger { color: var(--danger); }
 .mapping label { display: block; margin: .45rem 0 .2rem; color: var(--muted); font-size: .76rem; }
 .mapping select {
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   border: 1px solid var(--border);
   background: #0b1424;
   color: var(--text);
@@ -221,7 +221,19 @@ button.danger { color: var(--danger); }
 .workflow-card p { margin: 0 0 .4rem; color: #c3d0e2; font-size: .8rem; line-height: 1.45; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
-.workflow-card button { width: 100%; min-height: 36px; margin-top: .15rem; }
+.workflow-card button { width: 100%; min-height: 40px; margin-top: .15rem; }
+.workflow-group-title {
+  grid-column: 1 / -1;
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.card-status { min-height: 1.1em; margin: .35rem 0 0; font-size: .76rem; color: var(--muted); }
+.card-status.running { color: #93c5fd; }
+.card-status.success { color: var(--accent); }
+.card-status.error { color: var(--danger); }
 .workflow-result { color: var(--accent); font-size: .82rem; min-height: 1.2em; margin: .75rem 0 0; }
 .workflow-result.error { color: var(--danger); }
 .result-panel {
@@ -238,7 +250,8 @@ button.danger { color: var(--danger); }
 .result-check .status { font-weight: 700; }
 .result-check .status.ok { color: var(--accent); }
 .result-check .status.fail { color: var(--danger); }
-.result-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.result-table { width: 100%; border-collapse: collapse; font-size: .78rem; min-width: 640px; }
 .result-table th, .result-table td { text-align: left; padding: .4rem .45rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .result-table th { color: var(--muted); font-weight: 600; }
 .result-table td { overflow-wrap: anywhere; }
@@ -263,7 +276,7 @@ button.danger { color: var(--danger); }
 #file-list .file-meta strong { display: block; overflow-wrap: anywhere; font-size: .78rem; }
 #file-list .file-meta small { color: var(--muted); font-size: .7rem; }
 #file-list .file-actions { display: flex; gap: .25rem; flex-shrink: 0; }
-#file-list button { min-height: 32px; padding: .35rem .5rem; font-size: .75rem; }
+#file-list button { min-height: 44px; padding: .4rem .55rem; font-size: .75rem; }
 .examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
 
 footer {
@@ -278,7 +291,8 @@ footer {
 }
 footer a { color: var(--accent); }
 #offline-status { color: var(--accent); }
-#install-button { min-height: 34px; }
+#install-button { min-height: 44px; padding: .5rem .7rem; }
+footer a { padding: .45rem 0; }
 
 body.dragging::after {
   content: "Drop files to open them locally";
@@ -297,21 +311,20 @@ body.dragging::after {
 
 @media (max-width: 900px) {
   .workflow-grid {
-    grid-template-columns: repeat(5, minmax(240px, 78vw));
-    overflow-x: auto;
-    padding-bottom: .35rem;
-    scroll-snap-type: x proximity;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    overflow: visible;
   }
-  .workflow-card { scroll-snap-align: start; }
 }
 
 @media (max-width: 800px) {
   main { grid-template-columns: 1fr; }
+  #file-list li { flex-direction: column; }
+  #file-list .file-actions { width: 100%; }
   header { align-items: start; flex-direction: column; }
   .section-heading { display: block; }
   .section-heading .hint { margin-top: .3rem; }
   #terminal { min-height: 260px; height: 42vh; max-height: 45vh; }
   .file-actions button { min-height: 40px; }
   .workflow-card button { min-height: 44px; }
-  button { min-height: 40px; }
+  button { min-height: 44px; }
 }

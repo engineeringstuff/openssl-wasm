@@ -88,9 +88,7 @@ function serve(request, response) {
       cms: "CMS sign + verify",
       ca: "Local CA issuance",
       "csr-sign": "Sign uploaded CSR",
-      tls: "TLS readiness check",
       inventory: "Certificate inventory",
-      "chain-builder": "Chain builder",
       "cms-encrypt": "CMS encrypt/decrypt",
     };
     await page.fill("#password", "test");
@@ -105,14 +103,26 @@ function serve(request, response) {
       }
     }
 
+    if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
+    const hashes = [...(await page.textContent("#terminal")).matchAll(/SHA2-256\((?:message|decrypted)\.txt\)= ([a-f0-9]+)/g)].map((match) => match[1]);
+    if (hashes.length < 2 || hashes.at(-1) !== hashes.at(-2)) throw new Error("CMS encrypt/decrypt digests do not match");
+
+    await page.selectOption("#map-cert", "leaf.pem");
+    await page.selectOption("#map-key", "leaf-key.pem");
+    await page.selectOption("#map-chain", "ca.pem");
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("tls"));
+    if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
+      throw new Error("TLS readiness did not pass with mapped CA chain");
+    }
     if (await page.isHidden("#result-panel")) throw new Error("structured result panel was not shown");
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("chain-builder"));
+    if (!(await page.textContent("#workflow-result")).includes("Chain builder finished")) {
+      throw new Error("chain builder did not finish after mapping");
+    }
     const filesText = await page.textContent("#file-list");
     for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {
       if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);
     }
-    if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
-    const hashes = [...(await page.textContent("#terminal")).matchAll(/SHA2-256\((?:message|decrypted)\.txt\)= ([a-f0-9]+)/g)].map((match) => match[1]);
-    if (hashes.length < 2 || hashes.at(-1) !== hashes.at(-2)) throw new Error("CMS encrypt/decrypt digests do not match");
 
     await page.evaluate(() => window.__CONSOLE_INSPECT__("request.csr"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Certificate Request"));
