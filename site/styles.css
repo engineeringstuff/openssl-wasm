@@ -91,7 +91,7 @@ main {
 }
 
 .terminal-shell { grid-area: console; }
-.tools { grid-area: files; grid-row: 1; max-height: 420px; overflow-y: auto; }
+.tools { grid-area: files; grid-row: 1; max-height: none; overflow: visible; }
 .workflows-panel { grid-area: workflows; width: 100%; }
 .result-panel { width: 100%; grid-column: 1 / -1; }
 
@@ -186,7 +186,9 @@ button.danger { color: var(--danger); }
 .password-label { display: block; margin: .85rem 0 .35rem; font-size: .8rem; color: var(--muted); }
 .password-label span { color: #a8b6c9; }
 .mapping { border-top: 1px solid var(--border); margin-top: .9rem; padding-top: .8rem; }
-.mapping h2 { font-size: .9rem; margin-bottom: .35rem; }
+.mapping h3 { font-size: .9rem; margin: 0 0 .35rem; }
+.workflow-inputs { border-top: 1px solid var(--border); margin-top: .8rem; padding-top: .8rem; }
+.workflow-inputs summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); cursor: pointer; }
 .mapping label { display: block; margin: .45rem 0 .2rem; color: var(--muted); font-size: .76rem; }
 .mapping select {
   width: 100%;
@@ -218,6 +220,7 @@ button.danger { color: var(--danger); }
   font-size: .78rem;
 }
 .file-result { color: var(--accent); font-size: .8rem; margin: .5rem 0; }
+.file-result.error { color: var(--danger); }
 .workflows-panel {
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -296,6 +299,7 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
 .result-table th { color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; }
 .result-table td { overflow-wrap: anywhere; }
 .result-note { color: var(--muted); font-size: .8rem; margin: .6rem 0 0; }
+.result-actions { margin-top: .75rem; }
 
 #file-list {
   list-style: none;
@@ -382,6 +386,7 @@ body.dragging::after {
     max-height: none;
     overflow-y: auto;
     border-radius: 0;
+    background: var(--bg);
     transform: translateY(105%);
     visibility: hidden;
     transition: transform .2s ease;
@@ -400,4 +405,8 @@ body.dragging::after {
   .file-actions button { min-height: 40px; }
   .workflow-card button { min-height: 44px; }
   button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tools { transition: none; }
 }

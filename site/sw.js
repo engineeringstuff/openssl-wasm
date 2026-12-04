@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "3.5.10-28";
+const VERSION = "3.5.10-29";
 const CACHE = `openssl-wasm-console-${VERSION}`;
 const ASSETS = [
   "./",

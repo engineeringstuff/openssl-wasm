@@ -25,7 +25,7 @@
     </div>
     <nav class="jump-links" aria-label="Page sections">
       <a href="#workflows-title">Workflows</a>
-      <a href="#result-panel">Results</a>
+      <a href="#result-panel" id="results-jump" hidden>Results</a>
       <a href="#files-panel">Files</a>
     </nav>
   </header>
@@ -43,7 +43,7 @@
           <button id="download-log" type="button">Download log</button>
         </div>
       </div>
-      <pre id="terminal" role="region" aria-label="OpenSSL output"></pre>
+      <pre id="terminal" role="region" tabindex="0" aria-label="OpenSSL output"></pre>
       <form id="command-form" autocomplete="off">
         <span class="prompt" aria-hidden="true">$</span>
         <label class="sr-only" for="command">OpenSSL command</label>
@@ -52,9 +52,9 @@
       </form>
     </section>
 
-    <aside class="tools" id="files-panel">
+    <aside class="tools" id="files-panel" aria-labelledby="files-title">
       <button id="files-close" type="button" class="mobile-only">Close files</button>
-      <h2>Files</h2>
+      <h2 id="files-title">Files</h2>
       <p class="hint">Files live in this tab. A sample <code>message.txt</code> is included. Download anything you want to keep.</p>
       <div class="buttons">
         <button id="upload-button" type="button">Open files</button>
@@ -64,35 +64,10 @@
         <button id="import-workspace" type="button">Import workspace</button>
       </div>
       <input id="workspace-input" type="file" accept="application/json" hidden>
-      <p id="file-result" class="file-result" role="status" hidden></p>
-      <p class="hint">Drop files here or open them from disk. Files are read into this tab and never sent to a server.</p>
-      <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
-      <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
-      <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
-      <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
-      <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
-      <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
-      <div class="mapping">
-        <h2>Workflow inputs</h2>
-        <p class="hint">Map uploaded files to the names used by workflows.</p>
-        <label for="map-cert">Leaf certificate</label>
-        <select id="map-cert" data-map="cert"></select>
-        <label for="map-key">Private key</label>
-        <select id="map-key" data-map="key"></select>
-        <label for="map-intermediate">Intermediate</label>
-        <select id="map-intermediate" data-map="intermediate"></select>
-        <label for="map-root">Root / CA certificate</label>
-        <select id="map-root" data-map="root"></select>
-        <label for="map-chain">Chain bundle</label>
-        <select id="map-chain" data-map="chain"></select>
-        <label for="map-csr">CSR</label>
-        <select id="map-csr" data-map="csr"></select>
-        <label for="map-message">Message</label>
-        <select id="map-message" data-map="message"></select>
-      </div>
-      <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
       <input id="file-input" type="file" multiple hidden>
+      <p id="file-result" class="file-result" role="status" hidden></p>
       <p id="file-summary" class="hint"></p>
+      <ul id="file-list"></ul>
       <div class="file-actions-global">
         <label for="file-select">File actions</label>
         <select id="file-select"></select>
@@ -103,7 +78,7 @@
           <button id="file-unmap" type="button">Unmap</button>
         </div>
       </div>
-      <ul id="file-list"></ul>
+      <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
       <details>
         <summary>Examples</summary>
         <pre class="examples">version
@@ -113,6 +88,33 @@ genpkey -algorithm ML-KEM-768 -out mlkem.pem
 genpkey -algorithm ML-DSA-65 -out mldsa.pem
 req -new -key mldsa.pem -subj /CN=example -out request.csr
 help</pre>
+      </details>
+      <details class="workflow-inputs" open>
+        <summary>Workflow inputs</summary>
+        <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
+        <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
+        <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
+        <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
+        <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
+        <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
+        <div class="mapping">
+          <h3>Mapping</h3>
+          <p class="hint">Map uploaded files to the names used by workflows.</p>
+          <label for="map-cert">Leaf certificate</label>
+          <select id="map-cert" data-map="cert"></select>
+          <label for="map-key">Private key</label>
+          <select id="map-key" data-map="key"></select>
+          <label for="map-intermediate">Intermediate</label>
+          <select id="map-intermediate" data-map="intermediate"></select>
+          <label for="map-root">Root / CA certificate</label>
+          <select id="map-root" data-map="root"></select>
+          <label for="map-chain">Chain bundle</label>
+          <select id="map-chain" data-map="chain"></select>
+          <label for="map-csr">CSR</label>
+          <select id="map-csr" data-map="csr"></select>
+          <label for="map-message">Message</label>
+          <select id="map-message" data-map="message"></select>
+        </div>
       </details>
       <p class="hint">This is a command console, not a general shell. Network commands such as s_client and s_server are unavailable. File size is limited to 10 MB per file and 25 MB total.</p>
     </aside>
@@ -129,6 +131,7 @@ help</pre>
   <section id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1" hidden>
     <h2 id="result-title">Result</h2>
     <div id="result-body"></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button></div>
   </section>
     <div class="workflow-grid">
       <h3 class="workflow-group-title">Keys, certificates, and hashes</h3>
@@ -248,8 +251,8 @@ help</pre>
       <label for="workspace-password">Password</label>
       <input id="workspace-password" type="password" autocomplete="new-password">
       <div class="dialog-actions">
-        <button value="cancel">Cancel</button>
         <button id="workspace-confirm" value="confirm">Continue</button>
+        <button value="cancel">Cancel</button>
       </div>
     </form>
   </dialog>

@@ -44,6 +44,9 @@
   const resultPanel = document.getElementById("result-panel");
   const resultTitle = document.getElementById("result-title");
   const resultBody = document.getElementById("result-body");
+  const resultBackButton = document.getElementById("result-back");
+  const resultsJumpLink = document.getElementById("results-jump");
+  let lastWorkflowName = "";
   const downloadAllButton = document.getElementById("download-all");
   const exportWorkspaceButton = document.getElementById("export-workspace");
   const importWorkspaceButton = document.getElementById("import-workspace");
@@ -166,6 +169,8 @@
     resultPanel.hidden = true;
     resultBody.textContent = "";
     fileResult.hidden = true;
+    resultsJumpLink.hidden = true;
+    lastWorkflowName = "";
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     workflowResult.textContent = "";
     workflowResult.className = "workflow-result";
@@ -215,7 +220,7 @@
     resultPanel.hidden = true;
     resultBody.textContent = "";
     fileResult.hidden = true;
-    fileResult.hidden = true;
+    resultsJumpLink.hidden = true;
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     setCardStatus(name, "running", `Running ${label}…`);
   }
@@ -229,6 +234,8 @@
 
   function showResult(title, content, workflowName) {
     resultPanel.hidden = false;
+    resultsJumpLink.hidden = false;
+    lastWorkflowName = workflowName || "";
     resultTitle.textContent = `${title} · ${new Date().toLocaleTimeString()}`;
     resultBody.textContent = "";
     if (content) resultBody.appendChild(content);
@@ -236,8 +243,9 @@
     resultPanel.focus({ preventScroll: true });
   }
 
-  function showFileResult(message) {
+  function showFileResult(message, isError = false) {
     fileResult.textContent = message;
+    fileResult.className = `file-result${isError ? " error" : ""}`;
     fileResult.hidden = false;
   }
 
@@ -529,7 +537,7 @@
         const converted = await runOpenSSL(["x509", "-inform", "DER", "-in", source, "-outform", "PEM", "-out", temp]);
         const output = converted?.files?.find((entry) => entry.name === temp);
         if (!converted || converted.code !== 0 || !output) {
-          showFileResult(`Could not convert ${source} from DER to PEM.`);
+          showFileResult(`Could not convert ${source} from DER to PEM.`, true);
           return;
         }
         bytes = output.data;
@@ -740,7 +748,9 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
-      if (!options.keepRunning && failed) announce(`Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.`);
+      if (!options.keepRunning) {
+        announce(failed ? `Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : "Command completed.");
+      }
       files.clear();
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
@@ -839,7 +849,9 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
-      if (!options.keepRunning && failed) announce(`Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.`);
+      if (!options.keepRunning) {
+        announce(failed ? `Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : "Command completed.");
+      }
       if (!result.error) {
         files.clear();
         for (const file of result.files || []) writeLocalFile(file.name, file.data);
@@ -1043,7 +1055,7 @@
       finishWorkflow(name, false, workflowResult.textContent);
     } finally {
       setRunning(false);
-      if (focusTarget) focusTarget.focus({ preventScroll: true });
+      if (focusTarget && resultPanel.hidden) focusTarget.focus({ preventScroll: true });
     }
   }
 
@@ -1306,6 +1318,8 @@
     resultPanel.hidden = true;
     resultBody.textContent = "";
     fileResult.hidden = true;
+    resultsJumpLink.hidden = true;
+    lastWorkflowName = "";
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     renderFiles();
     append("Removed all files and cleared the terminal.");
@@ -1435,7 +1449,7 @@
       downloadBlob(new Blob([JSON.stringify(payload)], { type: "application/json" }), "openssl-workspace.json");
       showFileResult("Encrypted workspace exported. Store the password separately.");
     } catch (error) {
-      showFileResult(error instanceof Error ? error.message : String(error));
+      showFileResult(error instanceof Error ? error.message : String(error), true);
     }
   }
 
@@ -1475,7 +1489,7 @@
       renderFiles();
       showFileResult(`Imported ${files.size} file(s). Treat the contents as sensitive.`);
     } catch (error) {
-      showFileResult(error?.name === "OperationError" ? "Incorrect password or invalid workspace." : (error instanceof Error ? error.message : String(error)));
+      showFileResult(error?.name === "OperationError" ? "Incorrect password or invalid workspace." : (error instanceof Error ? error.message : String(error)), true);
     }
   }
 
@@ -1525,24 +1539,71 @@
     select.addEventListener("change", () => void applyMapping(select));
   }
 
+  let filesReturnFocus = null;
+  function filesFocusable() {
+    return [...document.getElementById("files-panel").querySelectorAll("button, input, select, summary, a[href]")]
+      .filter((element) => !element.disabled && element.offsetParent !== null);
+  }
   function openFiles(event) {
     if (!window.matchMedia("(max-width: 800px)").matches) return;
     if (event) event.preventDefault();
-    document.getElementById("files-panel").classList.add("open");
+    const panel = document.getElementById("files-panel");
+    filesReturnFocus = document.activeElement;
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.classList.add("open");
     document.body.classList.add("files-open");
+    for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
+      document.querySelectorAll(selector).forEach((element) => { element.inert = true; });
+    }
     filesCloseButton.focus();
   }
   function closeFiles() {
-    document.getElementById("files-panel").classList.remove("open");
+    const panel = document.getElementById("files-panel");
+    panel.classList.remove("open");
+    panel.removeAttribute("role");
+    panel.removeAttribute("aria-modal");
     document.body.classList.remove("files-open");
-    filesJumpLink?.focus();
+    for (const selector of ["header", ".terminal-shell", ".workflows-panel", ".result-panel", "footer", ".skip-link"]) {
+      document.querySelectorAll(selector).forEach((element) => { element.inert = false; });
+    }
+    (filesReturnFocus && document.contains(filesReturnFocus) ? filesReturnFocus : filesJumpLink)?.focus();
+    filesReturnFocus = null;
   }
   filesJumpLink?.addEventListener("click", openFiles);
   filesCloseButton.addEventListener("click", closeFiles);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && document.getElementById("files-panel").classList.contains("open")) closeFiles();
+    const panel = document.getElementById("files-panel");
+    if (!panel.classList.contains("open")) return;
+    if (event.key === "Escape") {
+      closeFiles();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = filesFocusable();
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
   });
 
+  resultBackButton.addEventListener("click", () => {
+    const target = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`) : document.getElementById("workflows-title");
+    if (target) target.focus({ preventScroll: true });
+  });
+  for (const field of [passwordInput, tlsHostInput, csrSanInput]) {
+    field.addEventListener("input", () => {
+      invalidateResults("Inputs changed; previous results cleared.");
+      scheduleReadiness();
+    });
+  }
   uploadButton.addEventListener("click", () => fileInput.click());
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {
