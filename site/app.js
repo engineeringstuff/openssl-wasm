@@ -299,7 +299,7 @@
   }
 
   function invalidateResults(reason) {
-    resultPanel.hidden = true;
+    if (resultPanel.open) resultPanel.close();
     resultBody.textContent = "";
     resultFiles.textContent = "";
     fileResult.hidden = true;
@@ -350,7 +350,7 @@
   }
 
   function beginWorkflow(name, label) {
-    resultPanel.hidden = true;
+    if (resultPanel.open) resultPanel.close();
     resultBody.textContent = "";
     resultFiles.textContent = "";
     fileResult.hidden = true;
@@ -366,7 +366,7 @@
   }
 
   function showResult(title, content, workflowName) {
-    resultPanel.hidden = false;
+    if (resultPanel.open) resultPanel.close();
     lastWorkflowName = workflowName || "";
     resultTitle.textContent = title;
     resultBody.textContent = "";
@@ -408,10 +408,9 @@
       if (card) {
         document.querySelectorAll(".workflow-card.selected").forEach((entry) => entry.classList.remove("selected"));
         card.classList.add("selected");
-        card.insertAdjacentElement("afterend", resultPanel);
       }
     }
-    resultPanel.scrollIntoView({ block: "start" });
+    resultPanel.showModal();
     resultPanel.focus({ preventScroll: true });
   }
 
@@ -1267,7 +1266,7 @@
       finishWorkflow(name, false, workflowResult.textContent);
     } finally {
       setRunning(false);
-      if (focusTarget && resultPanel.hidden) focusTarget.focus({ preventScroll: true });
+      if (focusTarget && !resultPanel.open) focusTarget.focus({ preventScroll: true });
     }
   }
 
@@ -1541,7 +1540,7 @@
     terminal.textContent = "";
     workflowResult.textContent = "";
     workflowResult.className = "workflow-result";
-    resultPanel.hidden = true;
+    if (resultPanel.open) resultPanel.close();
     resultBody.textContent = "";
     fileResult.hidden = true;
     lastWorkflowName = "";
@@ -1919,12 +1918,16 @@
   }
 
   resultBackButton.addEventListener("click", () => {
+    if (resultPanel.open) resultPanel.close();
     showTab("workflows");
     const card = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`)?.closest(".workflow-card") : null;
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("[data-workflow]")?.focus({ preventScroll: true });
   });
-  resultOpenFilesButton.addEventListener("click", () => showTab("files"));
+  resultOpenFilesButton.addEventListener("click", () => {
+    if (resultPanel.open) resultPanel.close();
+    showTab("files");
+  });
   resultDismissButton.addEventListener("click", () => invalidateResults("Result dismissed."));
 
   function openFiles() {

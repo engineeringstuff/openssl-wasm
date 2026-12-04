@@ -110,12 +110,6 @@
 
 
 
-  <section id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1" hidden>
-    <h3 id="result-title">Result</h3>
-    <div id="result-body"></div>
-    <div id="result-files" class="result-files"></div>
-    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-dismiss" type="button">Dismiss result</button></div>
-  </section>
     <div class="workflow-grid">
       <h3 class="workflow-group-title" id="workflow-group-validate" tabindex="-1">Validate & inspect</h3>
       <article class="workflow-card">
@@ -308,6 +302,12 @@
         <button value="cancel">Cancel</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1">
+    <h3 id="result-title">Result</h3>
+    <div id="result-body"></div>
+    <div id="result-files" class="result-files"></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-dismiss" type="button">Dismiss result</button></div>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>

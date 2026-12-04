@@ -123,12 +123,13 @@ function serve(request, response) {
     if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
       throw new Error("TLS readiness did not pass with mapped CA chain");
     }
-    await page.click("#tab-workflows");
-    if (await page.isHidden("#result-panel")) throw new Error("structured result panel was not shown");
+    if (!(await page.evaluate(() => document.querySelector("#result-panel").open))) throw new Error("structured result panel was not shown");
+    await page.click("#result-dismiss");
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("chain-builder"));
     if (!(await page.textContent("#workflow-result")).includes("Chain builder finished")) {
       throw new Error("chain builder did not finish after mapping");
     }
+    await page.click("#result-dismiss");
     await page.click("#tab-files");
     const filesText = await page.textContent("#file-list");
     for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {
