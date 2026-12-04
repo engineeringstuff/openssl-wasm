@@ -28,7 +28,7 @@ openssl.wasm 5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55
 - A second independent build matched the checked-in `openssl.js`,
   `openssl.wasm`, `build.json`, `SHA256SUMS`, and `sbom.json`.
 - Evidence is recorded in `docs/reproducibility-evidence.json`.
-- The artifact is unsigned and has no npm provenance; see `docs/supply-chain.md`.
+- The artifact metadata has committed detached signatures and the signed pointer tag `v3.5.10-signed`; the original `v3.5.10` tag and npm tarball remain unsigned, and npm provenance is not available. See `docs/release-signing.md`.
 
 ## Upstream support
 

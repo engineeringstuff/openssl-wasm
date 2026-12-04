@@ -1,7 +1,18 @@
 # Release signing
 
-The project does not currently have a maintainer release key. The published
-`3.5.10` release is unsigned and has no npm provenance; do not imply otherwise.
+A dedicated project release key was created on 2026-12-04:
+
+```text
+openssl-wasm release signing <release@openssl-wasm.invalid>
+Fingerprint: B2F8DF290EC002EAF073BA0A32499492B4926B1A
+Public key: docs/keys/openssl-wasm-release.asc
+```
+
+The original `v3.5.10` tag was already published before the key existed and
+remains an unsigned annotated tag. A signed pointer tag, `v3.5.10-signed`, points
+at the same release commit. Detached artifact signatures are committed under
+`bin/openssl-3.5.10/`. The npm tarball was published before this key existed and
+still has no npm provenance.
 
 ## Trust policy
 
@@ -30,8 +41,9 @@ gpg --fingerprint <fingerprint>
 ```
 
 Commit the public key and fingerprint, and record the key owner and rotation
-process in `docs/release-policy.md`. Keep the secret key out of the repository
-and out of CI logs.
+process in `docs/release-policy.md`. Keep the secret key and its passphrase file
+out of the repository and out of CI logs. The project key passphrase is stored
+outside the repository with mode `0600`; never copy it into the package.
 
 ## Signing a future release
 

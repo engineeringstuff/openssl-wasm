@@ -36,10 +36,12 @@ Preferred release trust chain, in order of availability:
 3. npm provenance from an approved OIDC-capable publisher.
 4. Committed checksums, provenance, and SBOM verified locally.
 
-This repository currently has no maintainer signing key configured and does not
-use GitHub Actions. A release may omit signatures only when that limitation is
-explicitly recorded in the release notes and `docs/supply-chain.md`. Do not
-claim signed or provenance-backed releases when those artifacts are absent.
+The project release key fingerprint is
+`B2F8DF290EC002EAF073BA0A32499492B4926B1A`; its public key is committed at
+`docs/keys/openssl-wasm-release.asc`. The original `v3.5.10` tag predates the key;
+`v3.5.10-signed` is the signed pointer to the same release commit. Do not claim
+npm provenance when it is absent, and do not move the original release tag to
+retroactively add signatures.
 
 ## Post-release changes
 

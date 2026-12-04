@@ -43,9 +43,10 @@ refresh process.
 
 ## Release and supply-chain verification
 
-- Release tags are annotated. A signed tag and artifact signature bundle are
-  used when a maintainer signing key is available. The published `3.5.10`
-  release is unsigned and has no npm provenance; see `docs/supply-chain.md`.
+- Release tags are annotated. The `3.5.10` release has a signed pointer tag
+  (`v3.5.10-signed`), committed artifact signatures, and a published project
+  public key; the original `v3.5.10` tag remains unsigned. The npm tarball has no
+  npm provenance. See `docs/release-signing.md` and `docs/supply-chain.md`.
 - Committed artifacts include `SHA256SUMS`, `build.json`, `provenance.json`, and
   `sbom.json`; verify them before relying on an artifact.
 - npm provenance requires an OIDC-capable CI provider. This project does not use

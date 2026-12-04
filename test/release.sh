@@ -87,6 +87,31 @@ else
 fi
 unset GNUPGHOME
 
+# Verify the committed public key, detached metadata signatures, and signed tag.
+verify_home="$tmp/verify-gnupg"
+mkdir -m 700 "$verify_home"
+GNUPGHOME="$verify_home" gpg --batch --import "$repo_root/docs/keys/openssl-wasm-release.asc" >/dev/null 2>&1 || true
+if GNUPGHOME="$verify_home" gpg --batch --list-keys B2F8DF290EC002EAF073BA0A32499492B4926B1A >/dev/null 2>&1; then
+    pass "release public key imports"
+    verified=1
+    for file in SHA256SUMS build.json provenance.json sbom.json; do
+        if ! gpgv --keyring "$verify_home/pubring.kbx" "$artifact/$file.asc" "$artifact/$file" >/dev/null 2>&1; then
+            verified=0
+        fi
+    done
+    if (( verified == 1 )); then
+        pass "committed release signatures verify"
+    else
+        fail "committed release signatures verify"
+    fi
+    if GNUPGHOME="$verify_home" git -C "$repo_root" tag -v "v${package_version}-signed" >/dev/null 2>&1; then
+        pass "signed release pointer verifies"
+    else
+        fail "signed release pointer verifies"
+    fi
+else
+    fail "release public key imports"
+fi
 
 # Exercise the release-guard happy path in a clean temporary repository.
 guard_repo="$tmp/guard-repo"

@@ -31,13 +31,21 @@ fi
 verify_artifact "$dir"
 verify_provenance "$dir"
 
+gpg_args=(--batch --yes --armor --detach-sign --local-user "$key")
+if [[ -n "${RELEASE_SIGNING_PASSPHRASE_FILE:-}" ]]; then
+    if [[ ! -f "${RELEASE_SIGNING_PASSPHRASE_FILE}" ]]; then
+        echo "error: signing passphrase file not found" >&2
+        exit 1
+    fi
+    gpg_args+=(--pinentry-mode loopback --passphrase-file "${RELEASE_SIGNING_PASSPHRASE_FILE}")
+fi
+
 for file in SHA256SUMS build.json provenance.json sbom.json; do
     if [[ ! -f "$dir/$file" ]]; then
         echo "error: missing $dir/$file" >&2
         exit 1
     fi
-    gpg --batch --yes --armor --detach-sign --local-user "$key" \
-        --output "$dir/$file.asc" "$dir/$file"
+    gpg "${gpg_args[@]}" --output "$dir/$file.asc" "$dir/$file"
     gpg --batch --verify "$dir/$file.asc" "$dir/$file" >/dev/null
     echo "Signed and verified $dir/$file"
 done

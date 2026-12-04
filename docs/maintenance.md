@@ -49,8 +49,11 @@ in the npm package through the `docs/` entry.
   `docs/release-policy.md`; preserve an accidental old target with an alias tag
   and publish a follow-up version.
 - npm provenance is not generated because no OIDC-capable CI provider is in use.
-- Detached artifact signatures can be created with
-  `RELEASE_SIGNING_KEY=<key> ./src/sign-release.sh <ref>`.
+- The project release key fingerprint is
+  `B2F8DF290EC002EAF073BA0A32499492B4926B1A`; its public key is in
+  `docs/keys/openssl-wasm-release.asc`. Sign future releases with
+  `RELEASE_SIGNING_KEY=<key>` and the protected passphrase file; see
+  `docs/release-signing.md`.
 - Consumers should verify committed `SHA256SUMS`, `build.json`,
   `provenance.json`, `sbom.json`, and any available signatures before relying on
   an artifact.

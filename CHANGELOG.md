@@ -8,6 +8,9 @@ All notable changes to this project are documented here.
 
 - Added `docs/release-signing.md`, a `sign:release` script alias, and an explicit
   OpenSSL 3.5.x security-release monitoring cadence.
+- Created the project release key
+  `B2F8DF290EC002EAF073BA0A32499492B4926B1A`, signed `v3.5.10` artifact metadata,
+  and published the public key and a `v3.5.10-signed` pointer.
 
 ## 3.5.10 — 2026-12-04
 
