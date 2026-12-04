@@ -160,6 +160,7 @@
     entry.textContent = value;
     terminal.appendChild(entry);
     terminal.scrollTop = terminal.scrollHeight;
+    if (document.getElementById("panel-console")?.hidden) document.getElementById("console-indicator").hidden = false;
   }
 
   function redactSecrets(line) {
@@ -418,6 +419,7 @@
     for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton]) button.disabled = value;
     for (const select of mapSelects) select.disabled = value;
     passwordInput.disabled = value;
+    for (const button of document.querySelectorAll("[data-command]")) button.disabled = value;
     tlsHostInput.disabled = value;
     csrSanInput.disabled = value;
     status.textContent = value ? "running locally…" : (updatePending ? "update ready · local only · no uploads" : "local only · no uploads");
@@ -1723,6 +1725,7 @@
       button.tabIndex = active ? 0 : -1;
     }
     for (const panel of tabPanels) panel.hidden = panel.id !== `panel-${name}`;
+    if (name === "console") document.getElementById("console-indicator").hidden = true;
     if (location.hash !== `#${name}`) window.history.replaceState(null, "", `#${name}`);
     if (focus) target.focus({ preventScroll: true });
   }
@@ -1780,6 +1783,37 @@
   const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "console";
   showTab(initialTab, false);
   updateTabCounts();
+  document.getElementById("onboarding-open-files").addEventListener("click", () => {
+    showTab("files");
+    fileInput.click();
+  });
+  document.getElementById("onboarding-sample").addEventListener("click", async () => {
+    setRunning(true);
+    try {
+      const result = await runOpenSSL([
+        "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+        "-keyout", "key.pem", "-out", "cert.pem", "-days", "1",
+        "-subj", "/CN=example.test", "-addext", "subjectAltName=DNS:example.test",
+        "-addext", "extendedKeyUsage=serverAuth", "-quiet",
+      ]);
+      if (!result || result.code !== 0) throw new Error("sample generation failed");
+      files.clear();
+      for (const file of result.files || []) files.set(file.name, file.data);
+      files.set("chain.pem", files.get("cert.pem"));
+      fileOrigins.set("cert.pem", "sample TLS certificate");
+      fileOrigins.set("key.pem", "sample TLS key");
+      fileOrigins.set("chain.pem", "sample TLS chain");
+      sessionTouched = true;
+      renderFiles();
+      showFileResult("Sample TLS certificate, key, and chain generated.");
+      showToast("Sample TLS files generated; TLS readiness is ready.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error), true);
+    } finally {
+      setRunning(false);
+    }
+  });
+
   for (const button of document.querySelectorAll("[data-command]")) {
     button.addEventListener("click", () => {
       showTab("console");
@@ -1829,6 +1863,10 @@
   });
   resetButton.addEventListener("click", () => resetWorkspace(true));
 
+  document.getElementById("clear-log").addEventListener("click", () => {
+    terminal.textContent = "";
+    append("OpenSSL 3.5.10 LTS command console. Type `help` for commands.");
+  });
   copyLogButton.addEventListener("click", async () => {
     const output = terminal.textContent || "";
     if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
@@ -1953,6 +1991,7 @@
   renderFiles();
   append("OpenSSL 3.5.10 LTS command console.");
   append("Type `help` for commands. Files stay in this tab; refreshing clears them.");
+  document.getElementById("console-indicator").hidden = true;
   window.__CONSOLE_READY__ = true;
   window.__CONSOLE_RUN__ = runLine;
   window.__CONSOLE_WORKFLOW__ = runWorkflow;

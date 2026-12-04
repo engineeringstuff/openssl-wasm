@@ -33,7 +33,7 @@
 
 
   <nav class="workspace-tabs" role="tablist" aria-label="Workspace sections">
-    <button id="tab-console" role="tab" aria-controls="panel-console" aria-selected="false" tabindex="-1">Console</button>
+    <button id="tab-console" role="tab" aria-controls="panel-console" aria-selected="false" tabindex="-1">Console <span id="console-indicator" hidden>•</span></button>
     <button id="tab-workflows" role="tab" aria-controls="panel-workflows" aria-selected="true" tabindex="0">Workflows <span id="workflow-count"></span></button>
     <button id="tab-files" role="tab" aria-controls="panel-files" aria-selected="false" tabindex="-1">Files <span id="file-count"></span></button>
   </nav>
@@ -45,13 +45,14 @@
         <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <h2 class="console-title">openssl-wasm · /work</h2>
         <div>
-          <button id="copy-log" type="button">Copy log</button>
-          <button id="download-log" type="button">Download log</button>
+          <button id="copy-log" type="button">Copy</button>
+          <button id="download-log" type="button">Download</button>
+          <button id="clear-log" type="button">Clear</button>
         </div>
       </div>
-      <pre id="terminal" role="region" tabindex="0" aria-label="OpenSSL output"></pre>
+      <pre id="terminal" role="log" tabindex="0" aria-label="OpenSSL output"></pre>
       <form id="command-form" autocomplete="off">
-        <span class="prompt" aria-hidden="true">$</span>
+        <span class="prompt" aria-hidden="true">openssl-wasm:/work $</span>
         <label class="sr-only" for="command">OpenSSL command</label>
         <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst, help">
         <button type="submit">Run</button>
@@ -65,14 +66,13 @@
       </div>
       <details class="console-examples">
         <summary>Examples</summary>
-        <pre class="examples">version
-rand -hex 8
-dgst -sha256 message.txt
-genpkey -algorithm ML-KEM-768 -out mlkem.pem
-genpkey -algorithm ML-DSA-65 -out mldsa.pem
-# requires mldsa.pem from the previous command
-req -new -key mldsa.pem -subj /CN=example -out request.csr
-help</pre>
+        <div class="examples-actions">
+          <button type="button" data-command="version">version</button>
+          <button type="button" data-command="rand -hex 8">rand -hex 8</button>
+          <button type="button" data-command="dgst -sha256 message.txt">dgst -sha256 message.txt</button>
+          <button type="button" data-command="genpkey -algorithm ML-KEM-768 -out mlkem.pem">ML-KEM keygen</button>
+          <button type="button" data-command="help">help</button>
+        </div>
       </details>
     </section>
     </section>

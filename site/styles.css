@@ -106,7 +106,7 @@ main { display: block; width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
   box-shadow: 0 20px 60px rgb(0 0 0 / 25%);
 }
 
-.terminal-shell { overflow: hidden; display: flex; flex-direction: column; height: clamp(420px, calc(100vh - 250px), 680px); }
+.terminal-shell { overflow: visible; display: flex; flex-direction: column; height: auto; min-height: 420px; }
 .console-title { margin: 0; font-size: .8rem; color: var(--muted); font-weight: 500; }
 .terminal-bar {
   display: flex;
@@ -125,14 +125,17 @@ main { display: block; width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
 .terminal-dots i:nth-child(3) { background: #34d399; }
 .terminal-bar > div { margin-left: auto; display: flex; gap: .35rem; }
 .terminal-chips { display: flex; flex-wrap: wrap; gap: .35rem; padding: .55rem .8rem; border-top: 1px solid var(--border); background: #0b1424; }
-.terminal-chips button { min-height: 34px; padding: .3rem .55rem; font-size: .74rem; font-family: var(--mono); }
+.terminal-chips button { min-height: 44px; padding: .3rem .55rem; font-size: .74rem; font-family: var(--mono); }
+.examples-actions { display: flex; flex-wrap: wrap; gap: .35rem; padding: .5rem .8rem; }
+.examples-actions button { min-height: 36px; font-family: var(--mono); font-size: .74rem; }
+#console-indicator { color: var(--accent); }
+#console-indicator[hidden] { display: none; }
 .terminal-bar div { display: flex; gap: .35rem; }
 .terminal-bar button { min-height: 44px; padding: .45rem .7rem; font-size: .78rem; }
 #terminal {
-  min-height: 180px;
-  flex: 1;
-  height: auto;
-  max-height: none;
+  min-height: 240px;
+  height: clamp(240px, 44vh, 500px);
+  max-height: 52vh;
   overflow: auto;
   margin: 0;
   padding: 1rem;
@@ -426,7 +429,12 @@ body.dragging::after {
   #offline-status { font-size: .72rem; }
   .section-heading { display: block; }
   .section-heading .hint { margin-top: .3rem; }
-  #terminal { min-height: 220px; height: 36vh; max-height: 40vh; }
+  .terminal-shell { min-height: 380px; height: auto; }
+  #terminal { min-height: 220px; height: 40vh; max-height: 45vh; }
+  .terminal-dots { display: none; }
+  .console-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .terminal-bar > div button { min-height: 44px; padding: .35rem .5rem; font-size: .72rem; }
+  .workspace-tabs [role="tab"] { white-space: nowrap; font-size: .74rem; }
   .file-actions button { min-height: 40px; }
   .workflow-card button { min-height: 44px; }
   button { min-height: 44px; }
