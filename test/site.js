@@ -92,7 +92,6 @@ function serve(request, response) {
       inventory: "Certificate inventory",
       "cms-encrypt": "CMS encrypt/decrypt",
     };
-    await page.click(".workflow-inputs summary");
     await page.fill("#password", "test");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
       await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);

@@ -258,6 +258,10 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .workflow-card .outputs { color: #b6c6dc; }
 .workflow-card code { color: var(--accent); font-size: .72rem; }
 .workflow-card button { width: 100%; min-height: 40px; margin-top: .15rem; }
+.onboarding { margin: .5rem 0 0; color: #c3d0e2; font-size: .82rem; }
+.workflow-inputs.inputs-panel { border: 1px solid var(--border); border-radius: 10px; padding: .75rem; margin: 1rem 0; background: #0d1728; }
+.workflow-inputs.inputs-panel summary { font-size: .9rem; color: var(--accent); }
+.inputs-panel .mapping { margin-top: .5rem; }
 .workflow-jump { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; font-size: .8rem; }
 .workflow-jump a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
 .workflow-group-title {

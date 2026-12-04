@@ -63,6 +63,7 @@
   const resultTitle = document.getElementById("result-title");
   const resultBody = document.getElementById("result-body");
   const resultBackButton = document.getElementById("result-back");
+  const resultOpenFilesButton = document.getElementById("result-open-files");
   const resultsJumpLink = document.getElementById("results-jump");
   let lastWorkflowName = "";
   const downloadAllButton = document.getElementById("download-all");
@@ -148,7 +149,7 @@
   function readinessFor(name) {
     const hasCertificate = [...files.entries()].some(([file, bytes]) => ["certificate", "der"].includes(fileKind(file, bytes)));
     if (name === "tls") return files.has("cert.pem") && files.has("key.pem") && (files.has("root.pem") || files.has("chain.pem")) ? null : "Needs leaf, key, and root/chain";
-    if (name === "convert") return files.has("cert.pem") && files.has("key.pem") && passwordInput.value.trim() ? null : "Needs certificate, key, and password";
+    if (name === "convert") return passwordInput.value.trim() ? null : "Needs bundle password";
     if (name === "inventory") return hasCertificate ? null : "Needs a certificate";
     if (name === "chain-builder") return files.has("cert.pem") && (files.has("root.pem") || files.has("chain.pem") || files.has("intermediate.pem")) ? null : "Needs leaf and chain/root";
     if (name === "csr-sign") {
@@ -1644,7 +1645,11 @@
   for (const button of workflowButtons) {
     button.addEventListener("click", () => {
       if (button.dataset.blocked) {
-        append(`Cannot run ${button.dataset.workflow}: ${button.title}`, "error");
+        const inputsPanel = document.querySelector(".inputs-panel");
+        inputsPanel?.scrollIntoView({ block: "start" });
+        const focusId = button.dataset.workflow === "csr-sign" ? "map-csr" : (button.dataset.workflow === "chain-builder" ? "map-cert" : (button.dataset.workflow === "tls" ? "map-cert" : "upload-button"));
+        document.getElementById(focusId)?.focus({ preventScroll: true });
+        append(`Set up the missing inputs: ${button.title}`, "error");
         announce(button.title);
         return;
       }
@@ -1713,6 +1718,13 @@
     }
   });
 
+  resultOpenFilesButton.addEventListener("click", () => {
+    if (window.matchMedia("(max-width: 800px)").matches) openFiles();
+    else {
+      document.getElementById("files-panel").scrollIntoView({ block: "start" });
+      document.getElementById("file-select").focus({ preventScroll: true });
+    }
+  });
   resultBackButton.addEventListener("click", () => {
     const target = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`) : document.getElementById("workflows-title");
     if (target) {
