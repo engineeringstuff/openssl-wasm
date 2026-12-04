@@ -43,7 +43,10 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const workspaceInput = document.getElementById("workspace-input");
   const mapSelects = [...document.querySelectorAll("[data-map]")];
-  const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => [element.dataset.cardStatus, element]));
+  const cardStatuses = new Map([...document.querySelectorAll("[data-card-status]")].map((element) => {
+    element.removeAttribute("role");
+    return [element.dataset.cardStatus, element];
+  }));
   const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
   const mappedFrom = new Map();
   const readinessErrors = new Map();
@@ -197,7 +200,6 @@
 
   function finishWorkflow(name, ok, text) {
     setCardStatus(name, ok ? "success" : "error", text);
-    announce(text);
   }
 
   function showResult(title, content, workflowName) {
@@ -211,7 +213,6 @@
     }
     resultPanel.scrollIntoView({ block: "nearest" });
     resultPanel.focus({ preventScroll: true });
-    announce(`${title} result available.`);
   }
 
   function checksContent(checks) {
@@ -231,7 +232,7 @@
     return list;
   }
 
-  function tableContent(headers, rows, caption) {
+  function tableContent(headers, rows, caption, sortIndex = -1) {
     const table = document.createElement("table");
     table.className = "result-table";
     if (caption) {
@@ -241,18 +242,20 @@
     }
     const head = document.createElement("thead");
     const headRow = document.createElement("tr");
-    for (const header of headers) {
+    headers.forEach((header, index) => {
       const cell = document.createElement("th");
       cell.scope = "col";
+      if (index === sortIndex) cell.setAttribute("aria-sort", "ascending");
       cell.textContent = header;
       headRow.appendChild(cell);
-    }
+    });
     head.appendChild(headRow);
     const body = document.createElement("tbody");
     for (const row of rows) {
       const tr = document.createElement("tr");
       row.forEach((value, index) => {
-        const cell = document.createElement("td");
+        const cell = document.createElement(index === 0 ? "th" : "td");
+        if (index === 0) cell.scope = "row";
         cell.dataset.label = headers[index] || "";
         cell.textContent = value;
         tr.appendChild(cell);
@@ -372,6 +375,11 @@
       detail.textContent = `${kindLabel(kind)} · ${formatBytes(bytes.byteLength)}${mapped ? ` · from ${mapped}` : ""}${sourceFor ? ` · → ${sourceFor}` : ""}`;
       meta.append(title, detail);
 
+      const menu = document.createElement("details");
+      menu.className = "file-menu";
+      const summary = document.createElement("summary");
+      summary.textContent = "Actions";
+      summary.setAttribute("aria-label", `Actions for ${name}`);
       const actions = document.createElement("div");
       actions.className = "file-actions";
       if (kind !== "file" && kind !== "pem") {
@@ -399,7 +407,22 @@
         renderFiles();
       });
       actions.append(download, remove);
-      item.append(meta, actions);
+      const mappedTarget = [...mappedFrom.entries()].find(([target, source]) => target === name || source === name)?.[0];
+      if (mappedTarget) {
+        const unmap = document.createElement("button");
+        unmap.type = "button";
+        unmap.textContent = "Unmap";
+        unmap.setAttribute("aria-label", `Unmap ${name}`);
+        unmap.addEventListener("click", () => {
+          files.delete(mappedTarget);
+          mappedFrom.delete(mappedTarget);
+          invalidateResults(`Unmapped ${name}.`);
+          renderFiles();
+        });
+        actions.appendChild(unmap);
+      }
+      menu.append(summary, actions);
+      item.append(meta, menu);
       fileList.appendChild(item);
     }
     updateKeyWarning();
@@ -536,7 +559,7 @@
       const csv = [rows[0], ...dataRows].map((row) => row.map(escape).join(",")).join("\n") + "\n";
       files.set("inventory.csv", new TextEncoder().encode(csv));
       renderFiles();
-      const result = tableContent(rows[0], dataRows, "Certificate inventory, sorted by expiry");
+      const result = tableContent(rows[0], dataRows, "Certificate inventory, sorted by expiry", 5);
       const download = document.createElement("button");
       download.type = "button";
       download.textContent = "Download inventory.csv";
@@ -1163,6 +1186,36 @@
     focusCommand();
   }
 
+  function bytesToBase64(bytes) {
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+  }
+
+  function base64ToBytes(value) {
+    const binary = atob(value);
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  }
+
+  async function workspaceKey(password, salt) {
+    const material = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveKey"],
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 },
+      material,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  }
+
   function downloadBlob(blob, name) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1176,14 +1229,25 @@
     const chunks = [];
     const encoder = new TextEncoder();
     const pad = (size) => (512 - (size % 512)) % 512;
+    let truncated = 0;
+    const splitName = (name) => {
+      if (name.length <= 100) return { name, prefix: "" };
+      for (let index = name.length - 1; index > 0; index -= 1) {
+        const prefix = name.slice(0, index);
+        const suffix = name.slice(index + 1);
+        if (prefix.length <= 155 && suffix.length <= 100) return { prefix, name: suffix };
+      }
+      truncated += 1;
+      return { name: name.slice(-100), prefix: "" };
+    };
     for (const [name, bytes] of entries) {
-      const safe = name.slice(-100);
+      const parts = splitName(name);
       const header = new Uint8Array(512);
       const write = (offset, value, length) => {
         const encoded = encoder.encode(value);
         header.set(encoded.slice(0, length), offset);
       };
-      write(0, safe, 100);
+      write(0, parts.name, 100);
       write(100, "0000644\0", 8);
       write(108, "0000000\0", 8);
       write(116, "0000000\0", 8);
@@ -1193,47 +1257,72 @@
       write(156, "0", 1);
       write(257, "ustar\0", 6);
       write(263, "00", 2);
+      write(345, parts.prefix, 155);
       let checksum = 0;
       for (const byte of header) checksum += byte;
       write(148, `${checksum.toString(8).padStart(6, "0")}\0 `, 8);
       chunks.push(header, bytes, new Uint8Array(pad(bytes.byteLength)));
     }
     chunks.push(new Uint8Array(1024));
-    return new Blob(chunks, { type: "application/x-tar" });
+    return { blob: new Blob(chunks, { type: "application/x-tar" }), truncated };
   }
 
-  function exportWorkspace() {
-    if (!window.confirm("Export is an unencrypted JSON file containing private keys and other sensitive files. Continue?")) return;
-    const payload = {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      files: [...files.entries()].map(([name, bytes]) => {
-        let binary = "";
-        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-        }
-        return { name, data: btoa(binary) };
-      }),
-    };
-    downloadBlob(new Blob([JSON.stringify(payload)], { type: "application/json" }), "openssl-workspace.json");
+  async function exportWorkspace() {
+    const password = window.prompt("Set a password for the encrypted workspace export:");
+    if (!password) return;
+    try {
+      const plaintext = JSON.stringify({
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        files: [...files.entries()].map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
+      });
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await workspaceKey(password, salt);
+      const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext)));
+      const payload = {
+        version: 2,
+        encrypted: true,
+        kdf: "PBKDF2-SHA256",
+        iterations: 150000,
+        salt: bytesToBase64(salt),
+        iv: bytesToBase64(iv),
+        data: bytesToBase64(encrypted),
+      };
+      downloadBlob(new Blob([JSON.stringify(payload)], { type: "application/json" }), "openssl-workspace.json");
+      showResult("Workspace export", document.createTextNode("Encrypted workspace exported. Store the password separately."));
+    } catch (error) {
+      showResult("Workspace export", document.createTextNode(error instanceof Error ? error.message : String(error)));
+    }
   }
 
   async function importWorkspace(file) {
     if (!file) return;
     try {
-      const payload = JSON.parse(await file.text());
+      let payload = JSON.parse(await file.text());
+      if (payload.encrypted) {
+        const password = window.prompt("Enter the workspace export password:");
+        if (!password) return;
+        const salt = base64ToBytes(payload.salt);
+        const iv = base64ToBytes(payload.iv);
+        const key = await workspaceKey(password, salt);
+        const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, base64ToBytes(payload.data));
+        payload = JSON.parse(new TextDecoder().decode(decrypted));
+      } else if (!window.confirm("This is an unencrypted workspace containing private keys. Import it?")) {
+        return;
+      }
       if (!Array.isArray(payload.files)) throw new Error("invalid workspace");
       const imported = new Map();
       let total = 0;
       for (const entry of payload.files) {
         const name = safeName(entry.name);
         if (!name || typeof entry.data !== "string") continue;
-        const binary = atob(entry.data);
-        if (binary.length > maxFileBytes || total + binary.length > maxTotalBytes) {
+        const bytes = base64ToBytes(entry.data);
+        if (bytes.length > maxFileBytes || total + bytes.length > maxTotalBytes) {
           throw new Error("workspace exceeds the file size limits");
         }
-        total += binary.length;
-        imported.set(name, Uint8Array.from(binary, (character) => character.charCodeAt(0)));
+        total += bytes.length;
+        imported.set(name, bytes);
       }
       if (!window.confirm(`Importing ${imported.size} valid file(s), ${formatBytes(total)}, replaces all current files. Continue?`)) return;
       files.clear();
@@ -1357,7 +1446,9 @@
   downloadAllButton.addEventListener("click", () => {
     if (files.size === 0) return append("No files to download.");
     if (!window.confirm("The archive includes private keys and other sensitive files. Continue?")) return;
-    downloadBlob(createTar([...files.entries()]), "openssl-workspace.tar");
+    const archive = createTar([...files.entries()]);
+    if (archive.truncated > 0) append(`${archive.truncated} long file name(s) were truncated in the TAR archive.`);
+    downloadBlob(archive.blob, "openssl-workspace.tar");
   });
   exportWorkspaceButton.addEventListener("click", exportWorkspace);
   importWorkspaceButton.addEventListener("click", () => workspaceInput.click());

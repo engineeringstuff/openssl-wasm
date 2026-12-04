@@ -41,7 +41,7 @@ The sidebar runs complete local sequences for:
 
 Workflow inputs can be mapped to uploaded files from the **Workflow inputs** selectors. The canonical names are `cert.pem`, `key.pem`, `intermediate.pem`, `root.pem`, `chain.pem`, `request.csr`, and `message.txt`.
 
-Results are shown in a structured panel where workflows produce checks or tables. Workflow cards show inline running, success, and failure status. **Download all (.tar)**, **Export workspace**, and **Import workspace** are explicit actions; exported and archived data can contain private keys, so they require confirmation and must be stored securely. Private-key log viewing, copying, and downloading also require confirmation.
+Results are shown in a structured panel where workflows produce checks or tables. Workflow cards show inline running, success, and failure status. **Download all (.tar)**, **Export workspace**, and **Import workspace** are explicit actions. Workspace export is password-encrypted with AES-GCM; archives and imported data can still contain private keys, so store them securely. Private-key log viewing, copying, and downloading also require confirmation.
 
 ## Local files
 

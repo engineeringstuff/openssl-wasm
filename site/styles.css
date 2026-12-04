@@ -307,7 +307,9 @@ button.danger { color: var(--danger); }
 #file-list .file-meta { min-width: 0; }
 #file-list .file-meta strong { display: block; overflow-wrap: anywhere; font-size: .78rem; }
 #file-list .file-meta small { color: var(--muted); font-size: .75rem; }
-#file-list .file-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.file-menu { margin-top: .25rem; }
+.file-menu summary { cursor: pointer; color: var(--accent); font-size: .75rem; min-height: 32px; display: inline-flex; align-items: center; }
+.file-menu .file-actions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
 #file-list button { min-height: 44px; padding: .4rem .55rem; font-size: .75rem; }
 .examples { white-space: pre-wrap; font-size: .78rem; color: var(--muted); }
 
@@ -353,8 +355,8 @@ body.dragging::after {
   .result-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .result-table, .result-table tbody, .result-table tr, .result-table td { display: block; width: 100%; }
   .result-table tr { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .55rem; margin-bottom: .5rem; }
-  .result-table td { display: grid; grid-template-columns: minmax(90px, 35%) 1fr; gap: .5rem; border: 0; padding: .2rem 0; }
-  .result-table td::before { content: attr(data-label); color: var(--muted); font-size: .72rem; }
+  .result-table td, .result-table th[scope="row"] { display: grid; grid-template-columns: minmax(90px, 35%) 1fr; gap: .5rem; border: 0; padding: .2rem 0; text-align: left; }
+  .result-table td::before, .result-table th[scope="row"]::before { content: attr(data-label); color: var(--muted); font-size: .72rem; font-weight: 400; }
   main {
     grid-template-columns: 1fr;
     grid-template-areas:
