@@ -6,9 +6,10 @@ artifact set is summarized at the end of this document.
 
 > **Security support:** “Supported” on this page means built and tested by this
 > project, not upstream security support. The retained releases are historical:
-> OpenSSL 3.1.2 and 3.0.8 are older upstream releases, and the 1.1.1 branch is
-> end-of-life. Build a current upstream OpenSSL release if you need current
-> security fixes. No CVE-backport commitment is implied.
+> OpenSSL 3.1 is end-of-life upstream, the 3.0 and 1.1.1 branches are historical
+> or end-of-life, and no CVE-backport commitment is implied. Build a currently
+> supported upstream OpenSSL release if you need current security fixes. See
+> [`SECURITY.md`](../SECURITY.md) for private vulnerability reporting.
 
 Baseline details and methodology are in
 [`phase-0-baseline.md`](./phase-0-baseline.md). Raw probe data is in
@@ -18,9 +19,10 @@ Baseline details and methodology are in
 
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
-| Published package (pinned) | `openssl-3.1.2` (OpenSSL 3.1.2 artifact) | `linux-generic32`, 15/15 smoke checks pass | Keep |
-| Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass | Keep |
-| Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass | Keep |
+| **Published package** | **`openssl-3.5.10`** (OpenSSL 3.5 LTS) | `linux-generic32`, 15/15 smoke checks pass | Keep / current |
+| Historical fallback | `openssl-3.1.2` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep, do not use for security-sensitive work |
+| Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep |
+| Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep as historical fallback |
 | Pinned 1.1.1 release (EOL upstream) | `OpenSSL_1_1_1w` | `1.1.1w`, 14 pass + 1 skip | Keep |
 | Pinned 1.1.1 branch | `OpenSSL_1_1_1-stable` | `1.1.1x-dev`, 14 pass + 1 skip | Keep as development branch |
 | Removed | `OpenSSL_1_0_2u` | rebuilt but not modularized | Unsupported; removed |
@@ -28,7 +30,7 @@ Baseline details and methodology are in
 
 ## Versioning decision
 
-The current package version is `3.1.2`; registry `latest` remains `3.1.1-2` until publication.
+The current package version is `3.5.10`; registry `latest` is `3.5.10`.
 `openssl-wasm@3.1.0` is deprecated. `3.1.0-1` was an intermediate prerelease.
 
 ## Artifact retention
@@ -46,7 +48,8 @@ The current package version is `3.1.2`; registry `latest` remains `3.1.1-2` unti
 - Chromium/Chrome, Firefox, and WebKit (Playwright) with WebAssembly BigInt
   support are verified. The Safari application has a manual checklist but is not automated.
 - Web workers and WASM2JS are verified on demand but are not release gates.
-- CI remains on demand; no GitHub Actions workflow will be added.
+- CI remains on demand; no GitHub Actions workflow will be added. Contributors
+  follow [`CONTRIBUTING.md`](../CONTRIBUTING.md) and the pull request checklist.
 - Artifact reproducibility is verified for a fixed snapshot/toolchain/ref; see
   `docs/phase-3-reproducibility.md`. The base image, apt snapshot, emsdk, and
   source date are pinned.
@@ -130,7 +133,8 @@ were not probeable through the factory API.
 
 | Ref | Result |
 | --- | --- |
-| `openssl-3.1.2` | Rebuilt, metadata recorded, 15/15 smoke checks pass; package artifact |
+| `openssl-3.5.10` | Current package artifact; built from `938b2b47eb2a7c2d12fd0f23aa14b560249883ca`; 15/15 smoke checks pass |
+| `openssl-3.1.2` | Historical package artifact; 15/15 smoke checks pass; upstream EOL |
 | `openssl-3.1.1` | Previous package artifact; 15/15 smoke checks pass |
 | `openssl-3.1.0` | Retained fallback; 15/15 smoke checks pass |
 | `openssl-3.0.8` | Rebuilt, metadata recorded, 15/15 smoke checks pass |
@@ -139,6 +143,6 @@ were not probeable through the factory API.
 | `OpenSSL_1_0_2u` | Build succeeded but output was not modularized; removed and unsupported |
 | Legacy set | 61 directories removed |
 
-Final `bin/` set: `openssl-3.1.2`, `openssl-3.1.1`, `openssl-3.1.0`,
-`openssl-3.0.8`, `OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`. The directory is roughly 12 MB
-including metadata.
+Final `bin/` set: `openssl-3.5.10`, `openssl-3.1.2`, `openssl-3.1.1`,
+`openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
+`OpenSSL_1_1_1-stable`. The npm package ships only `openssl-3.5.10`.

@@ -3,7 +3,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_root/package.json")"
-artifact="$repo_root/bin/openssl-3.1.2"
+ref="openssl-$package_version"
+artifact="$repo_root/bin/$ref"
 tmp_root="${TMPDIR:-/tmp}"; tmp_root="${tmp_root%/}"
 tmp="$(mktemp -d "$tmp_root/openssl-wasm-release.XXXXXX")"
 dirty_file="$repo_root/.release-guard-dirty-test"
@@ -48,7 +49,7 @@ else
 fi
 rm -f "$dirty_file"
 
-if env -u RELEASE_SIGNING_KEY "$repo_root/src/sign-release.sh" openssl-3.1.2 >/dev/null 2>&1; then
+if env -u RELEASE_SIGNING_KEY "$repo_root/src/sign-release.sh" "$ref" >/dev/null 2>&1; then
     fail "signing requires a key"
 else
     pass "signing requires a key"
@@ -62,7 +63,7 @@ fi
 
 sign_repo="$tmp/sign-repo"
 mkdir -p "$sign_repo/bin" "$tmp/gnupg"
-cp -R "$artifact" "$sign_repo/bin/openssl-3.1.2"
+cp -R "$artifact" "$sign_repo/bin/$ref"
 cp -R "$repo_root/src" "$sign_repo/src"
 chmod 700 "$tmp/gnupg"
 export GNUPGHOME="$tmp/gnupg"
@@ -72,13 +73,13 @@ signing_key="$(gpg --batch --with-colons --list-secret-keys 2>/dev/null | awk -F
 if [[ -z "$signing_key" ]]; then
     fail "temporary signing key creation"
 else
-    if RELEASE_SIGNING_KEY="$signing_key" "$sign_repo/src/sign-release.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    if RELEASE_SIGNING_KEY="$signing_key" "$sign_repo/src/sign-release.sh" "$ref" >/dev/null 2>&1; then
         pass "release signing"
     else
         fail "release signing"
     fi
-    if gpg --batch --verify "$sign_repo/bin/openssl-3.1.2/SHA256SUMS.asc" \
-        "$sign_repo/bin/openssl-3.1.2/SHA256SUMS" >/dev/null 2>&1; then
+    if gpg --batch --verify "$sign_repo/bin/$ref/SHA256SUMS.asc" \
+        "$sign_repo/bin/$ref/SHA256SUMS" >/dev/null 2>&1; then
         pass "release signature verification"
     else
         fail "release signature verification"
@@ -91,7 +92,7 @@ unset GNUPGHOME
 guard_repo="$tmp/guard-repo"
 guard_bin="$tmp/guard-bin"
 mkdir -p "$guard_repo/bin" "$guard_repo/test" "$guard_bin"
-cp -R "$artifact" "$guard_repo/bin/openssl-3.1.2"
+cp -R "$artifact" "$guard_repo/bin/$ref"
 cp -R "$repo_root/src" "$guard_repo/src"
 cp -R "$repo_root/test/." "$guard_repo/test/"
 cp "$repo_root/package.json" "$guard_repo/package.json"
@@ -108,7 +109,8 @@ case "$1" in
         done
         [[ -n "$destination" ]] || exit 1
         mkdir -p "$destination"
-        : >"$destination/openssl-wasm-3.1.2.tgz"
+        version="$(node -p 'require("./package.json").version')"
+        : >"$destination/openssl-wasm-$version.tgz"
         ;;
     install)
         mkdir -p node_modules/openssl-wasm
@@ -120,7 +122,7 @@ chmod +x "$guard_bin/npm"
 git -C "$guard_repo" init -q
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test add -A
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test commit -qm release
-git -C "$guard_repo" tag v3.1.2
+git -C "$guard_repo" tag "v$package_version"
 if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
     pass "release guard success path"
 else

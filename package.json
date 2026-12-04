@@ -1,8 +1,8 @@
 {
   "name": "openssl-wasm",
-  "version": "3.1.2",
+  "version": "3.5.10",
   "description": "WebAssembly (WASM) builds of OpenSSL",
-  "main": "bin/openssl-3.1.2/openssl.js",
+  "main": "bin/openssl-3.5.10/openssl.js",
   "types": "index.d.ts",
   "publishConfig": {
     "tag": "latest"
@@ -55,18 +55,21 @@
     "typescript": "5.7.2"
   },
   "files": [
-    "bin/openssl-3.1.2/openssl.js",
-    "bin/openssl-3.1.2/openssl.wasm",
-    "bin/openssl-3.1.2/SHA256SUMS",
-    "bin/openssl-3.1.2/build.json",
-    "bin/openssl-3.1.2/provenance.json",
-    "bin/openssl-3.1.2/sbom.json",
-    "bin/openssl-3.1.2/*.asc",
+    "bin/openssl-3.5.10/openssl.js",
+    "bin/openssl-3.5.10/openssl.wasm",
+    "bin/openssl-3.5.10/SHA256SUMS",
+    "bin/openssl-3.5.10/build.json",
+    "bin/openssl-3.5.10/provenance.json",
+    "bin/openssl-3.5.10/sbom.json",
+    "bin/openssl-3.5.10/*.asc",
     "docs/",
     "index.d.ts",
     "LICENSE",
     "LICENSE-OpenSSL",
     "CHANGELOG.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
     "src/",
     "test/"
   ]

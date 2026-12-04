@@ -2,9 +2,10 @@
 
 ## Upstream and security
 
-The retained OpenSSL artifacts are pinned historical releases. This project does
-not provide CVE backports or an upstream security-support commitment. See
-`docs/supported-versions.md`.
+The retained OpenSSL artifacts are pinned historical releases. OpenSSL 3.1 and
+the retained 1.1.1 artifacts are end-of-life upstream. This project does not
+provide CVE backports or an upstream security-support commitment. See
+`docs/supported-versions.md` and `SECURITY.md`.
 
 Review the upstream OpenSSL release notes and security advisories before every
 release. Build a newer upstream release when a security update is required.
@@ -42,12 +43,17 @@ in the npm package through the `docs/` entry.
 
 ## Release identity
 
-- Tags are annotated only when created with `-a`; recent release tags are lightweight. Use `git tag -a` for new releases and `git tag -s` when a signing key is supplied.
+- Release tags are annotated; use `git tag -a` for new releases and `git tag -s`
+  when a signing key is supplied.
+- Never force-move a published tag or reuse a published npm version. Follow
+  `docs/release-policy.md`; preserve an accidental old target with an alias tag
+  and publish a follow-up version.
 - npm provenance is not generated because no OIDC-capable CI provider is in use.
 - Detached artifact signatures can be created with
   `RELEASE_SIGNING_KEY=<key> ./src/sign-release.sh <ref>`.
-- Consumers should verify committed `SHA256SUMS`, `build.json`, and
-  `provenance.json` before relying on an artifact.
+- Consumers should verify committed `SHA256SUMS`, `build.json`,
+  `provenance.json`, `sbom.json`, and any available signatures before relying on
+  an artifact.
 
 ## Architecture coverage
 
@@ -58,5 +64,6 @@ and retries transient snapshot.ubuntu.com errors.
 
 There is currently no automated CVE feed or scanner integration. Before release,
 check the upstream OpenSSL security page and the release notes for the pinned
-version. If automated monitoring is required, add it as an on-demand script or an
-approved external scanner; do not add a GitHub Actions workflow.
+version. Security reports follow `SECURITY.md`; never disclose exploit details in
+a public issue. If automated monitoring is required, add it as an on-demand script
+or an approved external scanner; do not add a GitHub Actions workflow.

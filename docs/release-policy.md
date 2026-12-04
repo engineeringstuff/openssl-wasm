@@ -1,0 +1,60 @@
+# Release policy
+
+## Immutable published releases
+
+A published npm version and its release tag are treated as immutable public API.
+
+- Tag the final release commit only after `npm run preflight` and
+  `src/release-guard.sh` pass.
+- Never force-move a tag that has been pushed.
+- Never reuse an npm version, even if its tarball is broken.
+- If a release is broken, deprecate that version, restore the previous `latest`
+  only if it is known good, and publish a new patch version.
+
+If a tag is accidentally moved, preserve the original commit with an alias tag,
+document the incident in `CHANGELOG.md`, and publish a follow-up version for any
+content change. Do not silently retag again.
+
+## `v3.1.2` retag record
+
+The original `v3.1.2` tag pointed to the release commit `a55d0ff`
+(`74680c9` as the annotated tag object). It was moved to the tested HEAD
+`90ebbab` (`b627d46` as the annotated tag object) so the published package and
+release commit would include the final test suite. The original target is
+preserved by the `v3.1.2-pre-tests` alias tag.
+
+Consumers who fetched the old tag should re-fetch tags and verify which commit
+their resolver uses. Future releases must not repeat this retag operation.
+
+## Signing and provenance
+
+Preferred release trust chain, in order of availability:
+
+1. Signed annotated tag: `git tag -s v<version>`.
+2. Detached artifact signatures from `src/sign-release.sh` for `SHA256SUMS`,
+   `build.json`, `provenance.json`, and `sbom.json`.
+3. npm provenance from an approved OIDC-capable publisher.
+4. Committed checksums, provenance, and SBOM verified locally.
+
+This repository currently has no maintainer signing key configured and does not
+use GitHub Actions. A release may omit signatures only when that limitation is
+explicitly recorded in the release notes and `docs/supply-chain.md`. Do not
+claim signed or provenance-backed releases when those artifacts are absent.
+
+## Post-release changes
+
+Documentation, tests, and other non-package changes may be committed after a
+release tag. Do not move the release tag to those commits. Any change that alters
+the npm package contents, published metadata, or artifact bytes requires a new
+version and a new tag.
+
+## npm publication
+
+- Publication requires an authenticated maintainer with publish rights and
+  two-factor authentication.
+- `prepublishOnly` runs the release guard and requires a clean tree with
+  `v<package-version>` on `HEAD`.
+- Use `npm publish --dry-run` before the real publish.
+- Verify the registry result with `npm view`, then install the published
+  tarball in a clean project and run the smoke suite.
+- Published npm tarballs are immutable. Use `npm deprecate` for broken versions.

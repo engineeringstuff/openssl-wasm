@@ -3,7 +3,9 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$repo_root/src/lib.sh"
-artifact="$repo_root/bin/openssl-3.1.2"
+package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_root/package.json")"
+ref="openssl-$package_version"
+artifact="$repo_root/bin/$ref"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/openssl-wasm-build-tag.XXXXXX")"
 cleanup() { rm -f "$artifact/build.commit"; rm -rf "$tmp"; }
 trap cleanup EXIT
@@ -70,58 +72,58 @@ run_build() {
         FAKE_ARTIFACT="$artifact" \
         FAKE_DOCKER_STATE="$tmp" \
         OUTPUT_ROOT="$tmp/out" \
-        "$repo_root/src/build-tag.sh" openssl-3.1.2
+        "$repo_root/src/build-tag.sh" "$ref"
 }
 
-if run_build >/dev/null 2>&1 && [[ -s "$tmp/out/openssl-3.1.2/openssl.js" && -s "$tmp/out/openssl-3.1.2/openssl.wasm" ]]; then
+if run_build >/dev/null 2>&1 && [[ -s "$tmp/out/$ref/openssl.js" && -s "$tmp/out/$ref/openssl.wasm" ]]; then
     pass "build-tag happy path"
 else
     fail "build-tag happy path"
 fi
 
-cp "$tmp/out/openssl-3.1.2/openssl.js" "$tmp/old-js"
+cp "$tmp/out/$ref/openssl.js" "$tmp/old-js"
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" FAKE_FAIL_RUN=1 OUTPUT_ROOT="$tmp/out" \
-    "$repo_root/src/build-tag.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "failed container run is rejected"
 else
     pass "failed container run is rejected"
 fi
-if cmp -s "$tmp/old-js" "$tmp/out/openssl-3.1.2/openssl.js"; then
+if cmp -s "$tmp/old-js" "$tmp/out/$ref/openssl.js"; then
     pass "failed container run preserves previous artifact"
 else
     fail "failed container run preserves previous artifact"
 fi
 
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" FAKE_SKIP_COMMIT=1 OUTPUT_ROOT="$tmp/out" \
-    "$repo_root/src/build-tag.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "missing build.commit is rejected"
 else
     pass "missing build.commit is rejected"
 fi
 
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" FAKE_INVALID_JS=1 OUTPUT_ROOT="$tmp/out" \
-    "$repo_root/src/build-tag.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "pre-promotion smoke failure is rejected"
 else
     pass "pre-promotion smoke failure is rejected"
 fi
 
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" FAKE_EMSDK_VERSION=9.9.9 OUTPUT_ROOT="$tmp/out" \
-    "$repo_root/src/build-tag.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "wrong image label is rejected"
 else
     pass "wrong image label is rejected"
 fi
 
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" SOURCE_DATE_EPOCH=123 OUTPUT_ROOT="$tmp/out" \
-    "$repo_root/src/build-tag.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "wrong source date is rejected"
 else
     pass "wrong source date is rejected"
 fi
 
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" EXPECTED_HASH=0000000000000000000000000000000000000000 OUTPUT_ROOT="$tmp/out" \
-    "$repo_root/src/build-tag.sh" openssl-3.1.2 >/dev/null 2>&1; then
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "wrong expected commit is rejected"
 else
     pass "wrong expected commit is rejected"

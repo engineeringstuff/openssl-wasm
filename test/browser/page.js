@@ -8,7 +8,7 @@
   const output = document.getElementById("output");
   const result = { ok: false, checks: [], errors: [] };
   const wasm2js = Boolean(window.__OPENSSL_WASM2JS__);
-  const expectedVersion = window.__OPENSSL_VERSION__ || "3.1.2";
+  const expectedVersion = window.__OPENSSL_VERSION__ || "3.5.10";
 
   function record(name, ok, detail) {
     result.checks.push({ name, ok: Boolean(ok), detail: detail || "" });

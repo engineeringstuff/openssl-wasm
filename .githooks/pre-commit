@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+git diff --cached --check
+
+shopt -s nullglob
+shell_scripts=(src/*.sh test/*.sh)
+js_scripts=(test/*.js src/generate-sbom.js)
+
+if (( ${#shell_scripts[@]} > 0 )); then
+    bash -n "${shell_scripts[@]}"
+fi
+if (( ${#js_scripts[@]} > 0 )) && command -v node >/dev/null 2>&1; then
+    for script in "${js_scripts[@]}"; do
+        node --check "$script" >/dev/null
+    done
+fi

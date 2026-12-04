@@ -2,17 +2,20 @@
 "use strict";
 
 const http = require("http");
+const path = require("path");
 const { serveFile } = require("./browser-run.js");
+const packageJson = require("../package.json");
+const artifactBase = `/${path.posix.dirname(packageJson.main)}/`;
 
 const cases = [
   { path: "/test/browser/index.html", status: 200, name: "browser page" },
   { path: "/test/browser/glue/openssl.js", status: 200, name: "artifact glue" },
   { path: "/test/browser/", status: 200, name: "directory index" },
-  { path: "/bin/openssl-3.1.2/openssl.js", status: 200, name: "artifact js" },
+  { path: `${artifactBase}openssl.js`, status: 200, name: "artifact js" },
   { path: "/test/browser/../package.json", status: 403, name: "plain traversal" },
   { path: "/test/browser/%2e%2e/package.json", status: 403, name: "encoded traversal" },
   { path: "/test/browser/%2E%2E%2Fpackage.json", status: 403, name: "encoded slash traversal" },
-  { path: "/bin/openssl-3.1.2/../package.json", status: 403, name: "artifact traversal" },
+  { path: `${artifactBase}../package.json`, status: 403, name: "artifact traversal" },
   { path: "/%2e%2e/etc/passwd", status: 403, name: "root traversal" },
   { path: "/test/browser/missing.js", status: 404, name: "missing file" },
   { path: "/not-allowed/file.txt", status: 404, name: "outside root" },

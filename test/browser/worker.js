@@ -2,7 +2,7 @@
 
 const params = new URLSearchParams(self.location.search);
 const BASE = params.get("base");
-const expectedVersion = params.get("version") || "3.1.2";
+const expectedVersion = params.get("version") || "3.5.10";
 if (!BASE) {
   self.postMessage({ ok: false, error: "worker base URL was not provided" });
   throw new Error("worker base URL was not provided");

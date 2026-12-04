@@ -7,7 +7,7 @@ workflow.
 
 - [ ] Read `docs/supported-versions.md` and the current Phase 0 decision record.
 - [ ] Confirm the target package version is higher than the published `latest`.
-      Prefer a genuine stable OpenSSL release such as `3.1.2`.
+      Prefer a supported stable/LTS OpenSSL release such as `3.5.10`.
 - [ ] Confirm the retained artifact set contains no stale `linux-aarch64`
       binaries.
 
@@ -16,7 +16,7 @@ workflow.
 - [ ] Rebuild the target ref:
 
   ```bash
-  ./src/ci.sh openssl-3.1.1
+  ./src/ci.sh openssl-3.5.10
   ```
 
 - [ ] Verify the artifact reports `linux-generic32`, has embedded config, and
@@ -28,8 +28,12 @@ workflow.
 - [ ] Run the full smoke suite against every retained artifact:
 
   ```bash
-  node test/run.js bin/openssl-3.1.2
+  node test/run.js bin/openssl-3.5.10
   ```
+
+- [ ] The default bulk selection contains 84 refs. Run the full sweep only when
+      changing the artifact matrix or toolchain; record the result and do not
+      treat a partial sweep as full coverage.
 
 - [ ] Run the supported matrix:
 
@@ -79,7 +83,8 @@ workflow.
 ## 3. Validate packaging
 
 - [ ] Confirm `package.json` `version`, `main`, and `files` match the intended
-      release artifact.
+      release artifact. Root governance files and `docs/release-policy.md` are
+      intentionally included.
 - [ ] Regenerate the SBOM and update the support matrix before tagging:
 
   ```bash
@@ -87,24 +92,27 @@ workflow.
   ```
 - [ ] Pack the package to a temporary directory.
 - [ ] Install the tarball in a clean temporary project.
-- [ ] Run `npm test` from the installed package.
+- [ ] Run `npm run test:smoke` and the ESM check from the installed package.
 - [ ] Confirm the tarball contains the intended files and no stale artifacts.
 
 ## 4. Publish
 
 - [ ] Tag the repository before publishing; `prepublishOnly` requires a clean
       tree and `v<package-version>` on `HEAD`.
-- [ ] Create an annotated tag for the next release (`git tag -a v<version>`);
-      recent prerelease tags are lightweight; tag the stable release with `git tag -a`.
+- [ ] Create an annotated tag for the next release (`git tag -a v<version>`).
+      Use `git tag -s` when a signing key is available. Never force-move a
+      published tag.
 - [ ] Run `npm publish --dry-run` after tagging to validate the `prepublishOnly`
       guard and package contents.
 - [ ] Do not rely on `prepublishOnly` for reproducibility; that gate is skipped by
       default. Run `npm run preflight` first.
 - [ ] Never reuse a published version or tag. Bump the package version for a new
-      release.
-- [ ] Note: tags are annotated only when created with `-a`/`-s`; npm provenance
-      attestation is not configured. If a signing key is available, create a signed tag
-      (`git tag -s`); if an approved OIDC provider exists, publish with
+      release. If a tag was moved accidentally, preserve the original commit with
+      an alias tag, document it, and publish a follow-up version; do not retag
+      silently.
+- [ ] Note: npm provenance attestation is not configured. If a signing key is
+      available, create a signed tag (`git tag -s`) and run
+      `src/sign-release.sh`; if an approved OIDC provider exists, publish with
       `npm publish --provenance`. This project does not use GitHub Actions.
 - [ ] Publish with the intended tag. `publishConfig.tag` defaults to `latest`.
 - [ ] If not already done, deprecate the broken published version:
@@ -113,7 +121,8 @@ workflow.
   npm deprecate openssl-wasm@3.1.0 "Broken key generation; use the current release"
   ```
 
-- [ ] Publish release notes from `CHANGELOG.md`.
+- [ ] Publish release notes from `CHANGELOG.md`, including any unsigned or
+      non-provenance limitation.
 
 ## 5. Verify after publishing
 
@@ -122,6 +131,8 @@ workflow.
 - [ ] Run the version, RSA/EC keygen, config, and certificate smoke checks.
 - [ ] Confirm `latest` resolves to the fixed artifact.
 - [ ] Confirm no GitHub Actions workflow was added.
+- [ ] Confirm the release tag and any signature bundle are present and
+      verifiable, or record the explicit unsigned limitation.
 
 ## 6. Follow-up
 

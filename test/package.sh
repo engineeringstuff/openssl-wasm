@@ -2,7 +2,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-artifact="$repo_root/bin/openssl-3.1.2"
+package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_root/package.json")"
+artifact="$repo_root/bin/openssl-$package_version"
 passes=0
 failures=0
 pass() { passes=$((passes + 1)); echo "PASS $1"; }
@@ -37,10 +38,10 @@ if node - "$repo_root" <<'EOF'
 const path = require("path");
 const root = process.argv[2];
 const p = require(path.join(root, "package.json"));
-const build = require(path.join(root, "bin", "openssl-3.1.2", "build.json"));
+const build = require(path.join(root, "bin", `openssl-${p.version}`, "build.json"));
 const match = build.ref.match(/^openssl-([0-9]+\.[0-9]+\.[0-9]+)$/);
 if (!match || p.version !== match[1]) throw new Error("package version does not match artifact ref");
-if (p.main !== "bin/openssl-3.1.2/openssl.js") throw new Error("package main does not match versioned artifact");
+if (p.main !== `bin/openssl-${p.version}/openssl.js`) throw new Error("package main does not match versioned artifact");
 EOF
 then
     pass "package version matches artifact"
@@ -72,21 +73,26 @@ rm -f "$version_log"
 # The published tarball must contain exactly the reviewed file set.
 pack_json="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-pack.XXXXXX")"
 (cd "$repo_root" && npm pack --dry-run --json --ignore-scripts >"$pack_json" 2>/dev/null)
-if node - "$pack_json" <<'EOF'
+if node - "$pack_json" "$repo_root" <<'EOF'
 const fs = require("fs");
 const parsed = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const pkg = require(require("path").join(process.argv[3], "package.json"));
 const actual = parsed[0].files.map((file) => file.path).sort();
+const bin = `bin/openssl-${pkg.version}`;
 const expected = [
   "CHANGELOG.md",
+  "CODE_OF_CONDUCT.md",
+  "CONTRIBUTING.md",
   "LICENSE",
   "LICENSE-OpenSSL",
   "README.md",
-  "bin/openssl-3.1.2/SHA256SUMS",
-  "bin/openssl-3.1.2/build.json",
-  "bin/openssl-3.1.2/openssl.js",
-  "bin/openssl-3.1.2/openssl.wasm",
-  "bin/openssl-3.1.2/provenance.json",
-  "bin/openssl-3.1.2/sbom.json",
+  "SECURITY.md",
+  `${bin}/SHA256SUMS`,
+  `${bin}/build.json`,
+  `${bin}/openssl.js`,
+  `${bin}/openssl.wasm`,
+  `${bin}/provenance.json`,
+  `${bin}/sbom.json`,
   "docs/artifact-inventory.json",
   "docs/decisions/0001-artifact-retention-and-versioning.md",
   "docs/maintenance.md",
@@ -94,9 +100,11 @@ const expected = [
   "docs/phase-3-reproducibility.md",
   "docs/phase-4-artifact-remediation.md",
   "docs/phase-5-verification.md",
+  "docs/phase-6-3.5.10.md",
   "docs/release-checklist.md",
+  "docs/release-policy.md",
   "docs/reproducibility-evidence.json",
-  "docs/sbom/openssl-wasm-3.1.2.cdx.json",
+  `docs/sbom/openssl-wasm-${pkg.version}.cdx.json`,
   "docs/supply-chain.md",
   "docs/supported-versions.md",
   "docs/wasm2js-evidence.json",

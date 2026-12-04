@@ -93,6 +93,27 @@ if (!root || !root.devDependencies || root.devDependencies.playwright !== "1.65.
 console.log("Playwright pin: 1.65.2 (package + lock)");
 EOF
 
+node - "$repo" <<'EOF'
+const path = require("path");
+const root = process.argv[2];
+const expected = { chromium: "1255", firefox: "1572", webkit: "2388" };
+let browsers;
+try {
+  browsers = require(path.join(root, "node_modules", "playwright-core", "browsers.json")).browsers;
+} catch (error) {
+  console.error(`unable to read Playwright browser metadata: ${error.message}`);
+  process.exit(1);
+}
+for (const [name, revision] of Object.entries(expected)) {
+  const entry = browsers.find((browser) => browser.name === name);
+  if (!entry || entry.revision !== revision) {
+    console.error(`Playwright ${name} revision mismatch: expected ${revision}, got ${entry ? entry.revision : "missing"}`);
+    process.exit(1);
+  }
+}
+console.log(`Playwright browser revisions: ${Object.entries(expected).map(([name, revision]) => `${name} ${revision}`).join(", ")}`);
+EOF
+
 if command -v npm >/dev/null 2>&1 && [[ -f "$repo/package-lock.json" ]]; then
     audit_log="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-audit.XXXXXX")"
     if ! npm audit --omit=dev --audit-level=high >"$audit_log" 2>&1; then

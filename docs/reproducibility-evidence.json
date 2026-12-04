@@ -142,5 +142,29 @@
       "sha256SumsSha256": "0eccfe9873e2c13b4791045b97d148d013e3dbce63c4845c71c7b6ccc86f0749",
       "buildJsonSha256": "a3c732be6e68da2c82dfc1b007f77d22c0e0dbff2e68eef4b7308f1690087cb7"
     }
+  },
+  "openssl-3.5.10": {
+    "commit": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca",
+    "reproducibility": "reference artifact and one independent rebuild matched",
+    "reproducibilityBuilds": [
+      {
+        "opensslJsSha256": "19b21a1cde382f725223545cee1d7a4161b95b32490d6d37542d76ef1d7ec8fa",
+        "opensslWasmSha256": "5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55",
+        "sha256SumsSha256": "6e5883c13f9d439f58c16a9c96cddc380405f1a558951e6e008c50130cb4265b",
+        "buildJsonSha256": "b5bdd17ee66465bcb3404a3d9fb702ca888a2241c49f407a0ecae780ee410f16"
+      },
+      {
+        "opensslJsSha256": "19b21a1cde382f725223545cee1d7a4161b95b32490d6d37542d76ef1d7ec8fa",
+        "opensslWasmSha256": "5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55",
+        "sha256SumsSha256": "6e5883c13f9d439f58c16a9c96cddc380405f1a558951e6e008c50130cb4265b",
+        "buildJsonSha256": "b5bdd17ee66465bcb3404a3d9fb702ca888a2241c49f407a0ecae780ee410f16"
+      }
+    ],
+    "currentHashes": {
+      "opensslJsSha256": "19b21a1cde382f725223545cee1d7a4161b95b32490d6d37542d76ef1d7ec8fa",
+      "opensslWasmSha256": "5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55",
+      "sha256SumsSha256": "6e5883c13f9d439f58c16a9c96cddc380405f1a558951e6e008c50130cb4265b",
+      "buildJsonSha256": "b5bdd17ee66465bcb3404a3d9fb702ca888a2241c49f407a0ecae780ee410f16"
+    }
   }
 }

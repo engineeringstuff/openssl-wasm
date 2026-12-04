@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented here.
 
+## 3.5.10 — 2026-12-04
+
+### Changed
+
+- Rebuilt the npm package for OpenSSL `3.5.10` LTS from commit
+  `938b2b47eb2a7c2d12fd0f23aa14b560249883ca`.
+- Updated the package `version`, `main`, files, SBOM, support matrix, and
+  smoke/browser/release tests to the 3.5.10 artifact.
+- Added `docs/phase-6-3.5.10.md` and reproducibility evidence for the new
+  artifact.
+
+### Added
+
+- Added `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, maintainer
+  ownership, issue/PR templates, and an optional local pre-commit hook.
+- Added `docs/release-policy.md` covering immutable tags, signing/provenance
+  limitations, post-release commits, and npm deprecation/rollback.
+- Added Playwright browser revision checks to the supply-chain gate.
+
+### Security
+
+- Preserved the original `v3.1.2` release commit as `v3.1.2-pre-tests` after the
+  tag was moved to include the final test suite. Future releases must not
+  force-move a published tag; use a follow-up version instead.
+- Documented that OpenSSL 3.1 is end-of-life upstream, that retained artifacts
+  are not security-supported, and that releases currently have neither a signed
+  tag/artifact bundle nor npm provenance.
+
 ## 3.1.2 — 2026-12-03
 
 This section covers the stable `3.1.2` package. `3.1.1-1` and `3.1.1-2` were
