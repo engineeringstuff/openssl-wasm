@@ -43,7 +43,7 @@
           <button id="download-log" type="button">Download log</button>
         </div>
       </div>
-      <pre id="terminal" role="region" tabindex="0" aria-label="OpenSSL output"></pre>
+      <pre id="terminal" role="region" aria-label="OpenSSL output"></pre>
       <form id="command-form" autocomplete="off">
         <span class="prompt" aria-hidden="true">$</span>
         <label class="sr-only" for="command">OpenSSL command</label>
@@ -70,6 +70,8 @@
       <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
       <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
       <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
+      <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
+      <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
       <div class="mapping">
         <h2>Workflow inputs</h2>
         <p class="hint">Map uploaded files to the names used by workflows.</p>
@@ -190,7 +192,7 @@ help</pre>
       </article>
       <article class="workflow-card">
         <h4>Sign uploaded CSR</h4>
-        <p>Sign a mapped CSR with a mapped CA certificate and key. Applies the demo policy from <code>leaf.ext</code>, including <code>DNS:service.example</code>; verify the result.</p>
+        <p>Sign a mapped CSR with a mapped CA certificate and key. Applies a generated SAN policy from the CSR SAN field or the default <code>service.example</code>; verify the result.</p>
         <p class="outputs">Uses <code>request.csr</code>, <code>root.pem</code>, and <code>key.pem</code>; outputs <code>signed.pem</code>.</p>
         <p class="card-status" data-card-status="csr-sign" role="status"></p>
         <button type="button" data-workflow="csr-sign" aria-label="Run uploaded CSR signing workflow">Run workflow</button>

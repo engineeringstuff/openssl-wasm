@@ -17,6 +17,7 @@
   const fileInput = document.getElementById("file-input");
   const passwordInput = document.getElementById("password");
   const tlsHostInput = document.getElementById("tls-host");
+  const csrSanInput = document.getElementById("csr-san");
   const keyWarning = document.getElementById("key-warning");
   const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
   const readinessElements = new Map();
@@ -220,8 +221,10 @@
   }
 
   function finishWorkflow(name, ok, text) {
-    setCardStatus(name, ok ? "success" : "error", text);
-    announce(text);
+    const hasPrivateKey = [...files.entries()].some(([file, bytes]) => fileKind(file, bytes) === "key");
+    const message = hasPrivateKey ? `${text} Private key generated; use test keys.` : text;
+    setCardStatus(name, ok ? "success" : "error", message);
+    announce(message);
   }
 
   function showResult(title, content, workflowName) {
@@ -305,6 +308,7 @@
     for (const select of mapSelects) select.disabled = value;
     passwordInput.disabled = value;
     tlsHostInput.disabled = value;
+    csrSanInput.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
     if (!value) updateReadiness();
   }
@@ -667,10 +671,10 @@
       const verifyArgs = intermediates.length
         ? ["verify", "-CAfile", rootName, "-untrusted", untrustedName, leafName]
         : ["verify", "-CAfile", rootName, leafName];
+      if (root.subject !== root.issuer) verifyArgs.push("-partial_chain");
       const verify = await runOpenSSL(verifyArgs);
       for (const name of [untrustedName, rootName, leafName]) files.delete(name);
       if (!verify || verify.code !== 0) throw new Error("chain verification failed");
-      if (root.subject !== root.issuer) throw new Error("root certificate is not self-signed");
       const chain = new Uint8Array(ordered.reduce((sum, entry) => sum + entry.bytes.byteLength, 0));
       let offset = 0;
       for (const entry of ordered) {
@@ -1051,6 +1055,14 @@
     append("--- Sign uploaded CSR workflow ---");
     try {
       if (!files.has("request.csr")) throw new Error("map a CSR to request.csr first");
+      const sanValues = (csrSanInput.value.trim() || "service.example").split(",").map((value) => value.trim()).filter(Boolean);
+      if (sanValues.length === 0 || sanValues.some((value) => !/^[A-Za-z0-9*.-]+$/.test(value))) {
+        throw new Error("CSR SAN must contain valid DNS names");
+      }
+      writeLocalFile(
+        "leaf.ext",
+        new TextEncoder().encode(`basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=${sanValues.map((value) => `DNS:${value}`).join(",")}\n`),
+      );
       const caCert = files.has("ca.pem") ? "ca.pem" : (files.has("root.pem") ? "root.pem" : "chain.pem");
       const caKey = files.has("ca-key.pem") ? "ca-key.pem" : "key.pem";
       if (!files.has(caCert) || !files.has(caKey)) throw new Error(`map ${caCert} and ${caKey} first`);
@@ -1136,6 +1148,11 @@
       const rootSubject = rootEntry.subject;
       const rootIssuer = rootEntry.issuer;
       checks.push({ name: "Root is self-signed", ok: rootSubject === rootIssuer, detail: rootSubject });
+      if (files.has("ca.crl")) {
+        const crlCheck = await runOpenSSL(["crl", "-in", "ca.crl", "-CAfile", rootTemp, "-noout"]);
+        if (!crlCheck || crlCheck.code !== 0) throw new Error("ca.crl does not verify against the mapped root");
+        checks.push({ name: "CRL verifies against root", ok: true, detail: "ca.crl" });
+      }
       const certPublic = await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]);
       const keyPublic = await runOpenSSL(["pkey", "-in", "key.pem", "-pubout"]);
       const inspect = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-subject", "-issuer", "-dates"]);
@@ -1641,7 +1658,7 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || refreshing) return;
       reloadUpdateButton.hidden = false;
-      status.textContent = "update ready";
+      status.textContent = "update ready · local only";
       append("A new version is ready. Reload to apply it; this clears the current files.");
     });
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(async (registration) => {
