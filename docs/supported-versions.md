@@ -30,8 +30,10 @@ Baseline details and methodology are in
 
 ## Versioning decision
 
-The current package version is `3.5.10`; registry `latest` is `3.5.10`.
-`openssl-wasm@3.1.0` is deprecated. `3.1.0-1` was an intermediate prerelease.
+The current package version is `3.5.10`; registry `latest` and `lts` both point to
+`3.5.10`. The `3.1.0` through `3.1.2` releases, including the `3.1.1-1` and
+`3.1.1-2` prereleases, are deprecated with a migration notice. `3.1.0-1` was an
+intermediate prerelease.
 
 ## Artifact retention
 

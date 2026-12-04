@@ -54,7 +54,8 @@ gives you OpenSSL `3.5.10`. `bin/openssl-3.1.2`, `bin/openssl-3.1.1`, and
 prereleases use a suffix such as `3.1.1-2` and are published with
 `publishConfig.tag`.
 
-Published npm versions and release tags are immutable. See
+Use `npm install openssl-wasm@lts` for the current LTS line. Published npm
+versions and release tags are immutable. See
 [`docs/release-policy.md`](docs/release-policy.md) before retagging or
 publishing a follow-up release.
 
