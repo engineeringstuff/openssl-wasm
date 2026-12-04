@@ -8,7 +8,7 @@ out="${1:-$PWD/dist}"
 rm -rf "$out"
 mkdir -p "$out/bin/openssl-3.5.10" "$out/icons"
 cp index.html app.js worker.js styles.css manifest.webmanifest sw.js README.md .nojekyll "$out/"
-cp icons/icon.svg "$out/icons/icon.svg"
+cp icons/*.svg icons/*.png "$out/icons/"
 cp "$repo/bin/openssl-3.5.10/openssl.js" "$repo/bin/openssl-3.5.10/openssl.wasm" \
     "$repo/bin/openssl-3.5.10/SHA256SUMS" "$repo/bin/openssl-3.5.10/build.json" \
     "$repo/bin/openssl-3.5.10/provenance.json" "$repo/bin/openssl-3.5.10/sbom.json" \
