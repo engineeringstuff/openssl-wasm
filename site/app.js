@@ -17,7 +17,7 @@
   const readinessElements = new Map();
   for (const button of workflowButtons) {
     const card = button.closest(".workflow-card");
-    const heading = card?.querySelector("h3");
+    const heading = card?.querySelector("h3, h4");
     if (!heading) continue;
     const readiness = document.createElement("span");
     readiness.className = "readiness";
@@ -382,6 +382,8 @@
       append(`No such file: ${name}`);
       return;
     }
+    if (fileKind(safe, files.get(safe)) === "key" &&
+        !window.confirm("This file contains private key material. Download it anyway?")) return;
     const blob = new Blob([files.get(safe)], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -810,7 +812,6 @@
         "ca -revoke leaf.pem -config ca.cnf",
         "ca -gencrl -config ca.cnf -out ca.crl",
         "crl -in ca.crl -text -noout",
-        "verify -CAfile ca.pem leaf.pem",
       ],
       "csr-sign": [
         "x509 -req -in request.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem",
@@ -1045,6 +1046,8 @@
         append(`No such file: ${tokens[1] || "(missing)"}`);
         return;
       }
+      if (fileKind(name, files.get(name)) === "key" &&
+          !window.confirm("This file contains private key material. Display it anyway?")) return;
       append(new TextDecoder().decode(files.get(name)));
       return;
     }
