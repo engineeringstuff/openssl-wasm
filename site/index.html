@@ -92,7 +92,7 @@ help</pre>
         </div>
       </div>
       <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
-      <details class="workflow-inputs" open>
+      <details class="workflow-inputs">
         <summary>Workflow inputs</summary>
         <label class="password-label" for="password">Bundle/key password <span>(optional, never logged)</span></label>
         <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
@@ -142,7 +142,7 @@ help</pre>
     <div class="result-actions"><button id="result-back" type="button">Back to workflow</button></div>
   </section>
     <div class="workflow-grid">
-      <h3 class="workflow-group-title" id="workflow-group-keys">Keys, certificates, and hashes</h3>
+      <h3 class="workflow-group-title" id="workflow-group-keys" tabindex="-1">Keys, certificates, and hashes</h3>
       <article class="workflow-card featured">
         <h4>PQC keygen + signing</h4>
         <p>Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.</p>
@@ -150,7 +150,7 @@ help</pre>
         <p class="card-status" data-card-status="pqc" role="status"></p>
         <button type="button" data-workflow="pqc" aria-label="Run PQC keygen and signing workflow">Run workflow</button>
       </article>
-      <h3 class="workflow-group-title" id="workflow-group-certificates">Certificates and chains</h3>
+      <h3 class="workflow-group-title" id="workflow-group-certificates" tabindex="-1">Certificates and chains</h3>
       <article class="workflow-card">
         <h4>CSR + certificate</h4>
         <p>Create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity.</p>
@@ -186,7 +186,7 @@ help</pre>
         <p class="card-status" data-card-status="kem" role="status"></p>
         <button type="button" data-workflow="kem" aria-label="Run ML-KEM encapsulation and decapsulation workflow">Run workflow</button>
       </article>
-      <h3 class="workflow-group-title" id="workflow-group-ca">CA, TLS, CMS, and inventory</h3>
+      <h3 class="workflow-group-title" id="workflow-group-ca" tabindex="-1">CA, TLS, CMS, and inventory</h3>
       <article class="workflow-card">
         <h4>CMS sign + verify</h4>
         <p>Sign a message with a certificate and key, verify the CMS envelope, and compare the recovered content.</p>

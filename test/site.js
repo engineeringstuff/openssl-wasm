@@ -92,6 +92,7 @@ function serve(request, response) {
       inventory: "Certificate inventory",
       "cms-encrypt": "CMS encrypt/decrypt",
     };
+    await page.click(".workflow-inputs summary");
     await page.fill("#password", "test");
     for (const [workflow, label] of Object.entries(workflowLabels)) {
       await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
@@ -104,13 +105,13 @@ function serve(request, response) {
       }
     }
 
-    if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
     const hashes = [...(await page.textContent("#terminal")).matchAll(/SHA2-256\((?:message|decrypted)\.txt\)= ([a-f0-9]+)/g)].map((match) => match[1]);
     if (hashes.length < 2 || hashes.at(-1) !== hashes.at(-2)) throw new Error("CMS encrypt/decrypt digests do not match");
 
     await page.selectOption("#map-cert", "signed.pem");
     await page.selectOption("#map-key", "mldsa.pem");
     await page.selectOption("#map-chain", "ca.pem");
+    if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("tls"));
     if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
       throw new Error("TLS readiness did not pass with mapped CA chain");

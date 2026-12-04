@@ -66,6 +66,7 @@ h2 { margin-top: 0; font-size: 1rem; }
 .subtitle { margin: .3rem 0 0; color: var(--muted); }
 .jump-links { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: .1rem; font-size: .8rem; }
 .jump-links a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
+.jump-links a[hidden] { display: none; }
 #main, #workflows-title, #files-panel { scroll-margin-top: 1rem; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
@@ -92,7 +93,7 @@ main {
 }
 
 .terminal-shell { grid-area: console; }
-.tools { grid-area: files; grid-row: 1; max-height: none; overflow: visible; }
+.tools { grid-area: files; grid-row: 1; max-height: calc(100vh - 12rem); overflow-y: auto; }
 .workflows-panel { grid-area: workflows; width: 100%; }
 .result-panel { width: 100%; grid-column: 1 / -1; }
 
@@ -286,6 +287,7 @@ dialog input { width: 100%; min-height: 44px; border: 1px solid var(--border); b
 .result-panel {
   width: 100%;
   scroll-margin-top: 1rem;
+  scroll-margin-top: 1rem;
   margin: 0 0 1rem;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -406,7 +408,7 @@ body.dragging::after {
   .result-panel, .workflows-panel { grid-column: 1; }
   #file-list li { flex-direction: column; }
   #file-list .file-actions { width: 100%; }
-  header { align-items: start; flex-direction: column; }
+  header { display: flex; align-items: start; flex-direction: column; }
   .section-heading { display: block; }
   .section-heading .hint { margin-top: .3rem; }
   #terminal { min-height: 260px; height: 42vh; max-height: 45vh; }

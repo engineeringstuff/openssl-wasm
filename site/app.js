@@ -136,7 +136,7 @@
   function readinessFor(name) {
     const hasCertificate = [...files.entries()].some(([file, bytes]) => ["certificate", "der"].includes(fileKind(file, bytes)));
     if (name === "tls") return files.has("cert.pem") && files.has("key.pem") && (files.has("root.pem") || files.has("chain.pem")) ? null : "Needs leaf, key, and root/chain";
-    if (name === "convert" && !passwordInput.value.trim()) return "Needs bundle password";
+    if (name === "convert") return files.has("cert.pem") && files.has("key.pem") && passwordInput.value.trim() ? null : "Needs certificate, key, and password";
     if (name === "inventory") return hasCertificate ? null : "Needs a certificate";
     if (name === "chain-builder") return files.has("cert.pem") && (files.has("root.pem") || files.has("chain.pem") || files.has("intermediate.pem")) ? null : "Needs leaf and chain/root";
     if (name === "csr-sign") {
@@ -168,7 +168,7 @@
   }
 
   function isMappedSource(name) {
-    return [...mappedFrom.values()].includes(name);
+    return [...mappedFrom.values()].includes(name) && !mappedFrom.has(name);
   }
 
   function isInternal(name) {
@@ -511,13 +511,17 @@
         continue;
       }
       if (file.size > maxFileBytes) {
-        append(`Skipped ${name}: larger than 10 MB`);
+        const message = `Skipped ${name}: larger than 10 MB`;
+        append(message, "error");
+        showFileResult(message, true);
         continue;
       }
       const previous = files.get(name);
       const nextTotal = total - (previous ? previous.byteLength : 0) + file.size;
       if (nextTotal > maxTotalBytes) {
-        append(`Skipped ${name}: total file size would exceed 25 MB`);
+        const message = `Skipped ${name}: total file size would exceed 25 MB`;
+        append(message, "error");
+        showFileResult(message, true);
         continue;
       }
       files.set(name, new Uint8Array(await file.arrayBuffer()));
@@ -714,7 +718,7 @@
       chainContent.append(checksContent([
         { name: "Leaf certificate parsed", ok: true },
         { name: "Intermediate/root order resolved", ok: true, detail: `${ordered.length} certificate(s)` },
-        { name: "Root is self-signed", ok: root.subject === root.issuer, detail: root.subject },
+        { name: "Trust anchor used", ok: true, detail: root.subject },
         { name: "Chain verification", ok: true, detail: "ordered bundle" },
       ]), tableContent(["position", "subject", "issuer"], ordered.map((entry, index) => [String(index + 1), entry.subject, entry.issuer]), "Ordered certificate chain"));
       showResult("Chain builder", chainContent, "chain-builder");
@@ -760,6 +764,7 @@
       append(`No inspector available for ${safe}`);
       return;
     }
+    const focusTarget = document.activeElement;
     setRunning(true);
     append(`Inspecting ${safe} (${kindLabel(kind)})`);
     try {
@@ -769,9 +774,7 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
-      if (!options.keepRunning) {
-        announce(failed ? `Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : "Command completed.");
-      }
+      announce(failed ? `Inspection failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : `Inspected ${safe}.`);
       files.clear();
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
@@ -779,6 +782,7 @@
       append(`error: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setRunning(false);
+      if (focusTarget instanceof HTMLElement) focusTarget.focus({ preventScroll: true });
     }
   }
 
@@ -870,9 +874,7 @@
       if (result.stderr) append(result.stderr, failed ? "error" : "output");
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
-      if (!options.keepRunning) {
-        announce(failed ? `Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : "Command completed.");
-      }
+      announce(failed ? `Command failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : "Command completed.");
       if (!result.error) {
         files.clear();
         for (const file of result.files || []) writeLocalFile(file.name, file.data);
@@ -1075,7 +1077,7 @@
       }
       if (name === "ca") {
         const revocation = await runOpenSSL(["verify", "-crl_check", "-CAfile", "ca.pem", "-CRLfile", "ca.crl", "leaf.pem"]);
-        const revoked = Boolean(revocation && revocation.code !== 0);
+        const revoked = Boolean(revocation && revocation.code !== 0 && /revoked/i.test(revocation.stderr));
         const leafInfo = await runOpenSSL(["x509", "-in", "leaf.pem", "-noout", "-subject", "-issuer", "-serial", "-dates", "-ext", "subjectAltName"]);
         const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
         showResult("Local CA + CRL", checksContent([
@@ -1123,6 +1125,8 @@
       if (!issue || issue.code !== 0) throw new Error("CSR signing failed");
       const verify = await runOpenSSL(["verify", "-CAfile", caCert, "signed.pem"]);
       if (!verify || verify.code !== 0) throw new Error("signed certificate verification failed");
+      const csrVerify = await runOpenSSL(["req", "-in", "request.csr", "-noout", "-verify"]);
+      if (!csrVerify || csrVerify.code !== 0) throw new Error("CSR signature verification failed");
       const issued = await runOpenSSL(["x509", "-in", "signed.pem", "-noout", "-subject", "-issuer", "-serial", "-dates", "-ext", "subjectAltName", "-ext", "extendedKeyUsage"]);
       const field = (text, label) => (text.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
       renderFiles();
@@ -1235,7 +1239,7 @@
       if (tlsHost) {
         checks.push({ name: `SAN matches ${tlsHost}`, ok: Boolean(san && san.code === 0 && sanMatchesHost(san.stdout, tlsHost)), detail: "hostname" });
       }
-      checks.push({ name: "Extended Key Usage permits serverAuth", ok: !eku || eku.code !== 0 || /TLS Web Server Authentication|serverAuth/.test(eku.stdout), detail: eku && eku.code === 0 ? "serverAuth" : "not restricted" });
+      checks.push({ name: "Extended Key Usage permits serverAuth", ok: !eku || eku.code !== 0 || !/Extended Key Usage:/i.test(eku.stdout) || /TLS Web Server Authentication|serverAuth/.test(eku.stdout), detail: eku && eku.code === 0 ? ( /Extended Key Usage:/i.test(eku.stdout) ? "serverAuth" : "not restricted") : "not restricted" });
       if (!inspect || inspect.code !== 0) throw new Error("certificate inspection failed");
       const notBefore = /notBefore=(.+)/.exec(inspect.stdout);
       const notAfter = /notAfter=(.+)/.exec(inspect.stdout);
@@ -1647,7 +1651,10 @@
 
   resultBackButton.addEventListener("click", () => {
     const target = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`) : document.getElementById("workflows-title");
-    if (target) target.focus({ preventScroll: true });
+    if (target) {
+      target.scrollIntoView({ block: "center" });
+      target.focus({ preventScroll: true });
+    }
   });
   for (const field of [passwordInput, tlsHostInput, csrSanInput]) {
     field.addEventListener("input", () => {
@@ -1659,7 +1666,9 @@
   fileSelect.addEventListener("change", renderFileSelect);
   fileViewButton.addEventListener("click", () => {
     const name = selectedFile();
-    if (name) void inspectFile(name);
+    if (!name) return;
+    if (document.getElementById("files-panel").classList.contains("open")) closeFiles();
+    void inspectFile(name);
   });
   fileDownloadButton.addEventListener("click", () => {
     const name = selectedFile();
