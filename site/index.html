@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="A local OpenSSL command console for common certificate, key, digest, and post-quantum operations.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'">
   <title>openssl-wasm console</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
@@ -103,6 +104,13 @@
 
   <main>
     <section class="terminal-shell" aria-label="OpenSSL command console">
+      <div class="terminal-bar">
+        <span>Output</span>
+        <div>
+          <button id="copy-log" type="button">Copy log</button>
+          <button id="download-log" type="button">Download log</button>
+        </div>
+      </div>
       <pre id="terminal" role="log" tabindex="0" aria-label="OpenSSL output" aria-live="polite"></pre>
       <form id="command-form" autocomplete="off">
         <span class="prompt" aria-hidden="true">$</span>
@@ -154,6 +162,8 @@ help</pre>
 
   <footer>
     <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
+    <span id="offline-status" role="status">Checking offline cache…</span>
+    <button id="install-button" type="button" hidden>Install app</button>
     <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
   </footer>
 

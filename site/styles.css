@@ -75,6 +75,19 @@ main {
 }
 
 .terminal-shell { overflow: hidden; }
+.terminal-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .8rem;
+  border-bottom: 1px solid var(--border);
+  background: #0b1424;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.terminal-bar div { display: flex; gap: .35rem; }
+.terminal-bar button { min-height: 30px; padding: .3rem .55rem; font-size: .74rem; }
 #terminal {
   min-height: 300px;
   height: clamp(300px, 45vh, 500px);
@@ -88,6 +101,10 @@ main {
   overflow-wrap: anywhere;
   color: #d7e2f1;
 }
+.terminal-entry { white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-entry.command { color: var(--accent); }
+.terminal-entry.error { color: var(--danger); }
+.terminal-entry.success { color: var(--accent); }
 
 #command-form {
   display: grid;
@@ -232,13 +249,17 @@ button.danger { color: var(--danger); }
 
 footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: .75rem 1rem;
   color: var(--muted);
   font-size: .78rem;
   padding: 1rem 0 2rem;
 }
 footer a { color: var(--accent); }
+#offline-status { color: var(--accent); }
+#install-button { min-height: 34px; }
 
 body.dragging::after {
   content: "Drop files to open them locally";

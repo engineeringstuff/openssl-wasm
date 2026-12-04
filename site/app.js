@@ -14,6 +14,10 @@
   const keyWarning = document.getElementById("key-warning");
   const workflowButtons = [...document.querySelectorAll("[data-workflow]")];
   const workflowResult = document.getElementById("workflow-result");
+  const copyLogButton = document.getElementById("copy-log");
+  const downloadLogButton = document.getElementById("download-log");
+  const installButton = document.getElementById("install-button");
+  const offlineStatus = document.getElementById("offline-status");
   const mapSelects = [...document.querySelectorAll("[data-map]")];
   const mapTargets = { cert: "cert.pem", key: "key.pem", chain: "chain.pem", message: "message.txt" };
   const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
@@ -30,9 +34,12 @@
 
   function append(text, kind = "output") {
     const value = kind === "command"
-      ? `\n$ ${redactSecrets(text)}\n`
+      ? `$ ${redactSecrets(text)}\n`
       : `${text}${text.endsWith("\n") ? "" : "\n"}`;
-    terminal.appendChild(document.createTextNode(value));
+    const entry = document.createElement("div");
+    entry.className = `terminal-entry ${kind}`;
+    entry.textContent = value;
+    terminal.appendChild(entry);
     terminal.scrollTop = terminal.scrollHeight;
   }
 
@@ -256,6 +263,7 @@
       files.set("inventory.csv", new TextEncoder().encode(csv));
       renderFiles();
       append(`Created inventory.csv with ${certificates.length} certificate(s).`);
+      workflowResult.className = "workflow-result success";
       workflowResult.textContent = `Certificate inventory finished: ${certificates.length} certificate(s), inventory.csv.`;
     } catch (error) {
       workflowResult.className = "workflow-result error";
@@ -280,6 +288,7 @@
       files.set("chain-built.pem", chain);
       renderFiles();
       append(`Built chain-built.pem (${chain.byteLength} bytes).`);
+      workflowResult.className = "workflow-result success";
       workflowResult.textContent = "Chain builder finished: chain-built.pem created and verified.";
     } catch (error) {
       workflowResult.className = "workflow-result error";
@@ -321,10 +330,11 @@
     append(`Inspecting ${safe} (${kindLabel(kind)})`);
     try {
       const result = await runOpenSSL(args);
-      if (result.stdout) append(result.stdout);
-      if (result.stderr) append(result.stderr);
-      if (result.error) append(`error: ${result.error}`);
-      if (result.code !== 0) append(`exit code: ${result.code}`);
+      const failed = Boolean(result.error) || result.code !== 0;
+      if (result.stdout) append(result.stdout, failed ? "error" : "output");
+      if (result.stderr) append(result.stderr, failed ? "error" : "output");
+      if (result.error) append(`error: ${result.error}`, "error");
+      if (result.code !== 0) append(`exit code: ${result.code}`, "error");
       files.clear();
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
@@ -396,10 +406,11 @@
     if (!options.keepRunning) setRunning(true);
     try {
       const result = await runOpenSSL(args);
-      if (result.stdout) append(result.stdout);
-      if (result.stderr) append(result.stderr);
-      if (result.error) append(`error: ${result.error}`);
-      if (result.code !== 0) append(`exit code: ${result.code}`);
+      const failed = Boolean(result.error) || result.code !== 0;
+      if (result.stdout) append(result.stdout, failed ? "error" : "output");
+      if (result.stderr) append(result.stderr, failed ? "error" : "output");
+      if (result.error) append(`error: ${result.error}`, "error");
+      if (result.code !== 0) append(`exit code: ${result.code}`, "error");
       files.clear();
       for (const file of result.files || []) writeLocalFile(file.name, file.data);
       renderFiles();
@@ -415,7 +426,14 @@
   async function runWorkflow(name) {
     if (running) return;
     if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
-      writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
+      window.addEventListener("online", () => {
+    if (offlineStatus.textContent.includes("Offline ready")) offlineStatus.textContent = "Online · offline ready";
+  });
+  window.addEventListener("offline", () => {
+    if (offlineStatus.textContent.includes("ready")) offlineStatus.textContent = "Offline ready";
+  });
+
+  writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
     }
     if (name === "ca") {
       if (!files.has("leaf.ext")) {
@@ -557,6 +575,7 @@
           throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
         }
       }
+      workflowResult.className = "workflow-result success";
       workflowResult.textContent = `${labels[name]} finished. Generated files are listed under Files.`;
     } catch (error) {
       workflowResult.className = "workflow-result error";
@@ -761,6 +780,39 @@
   });
   resetButton.addEventListener("click", () => resetWorkspace(true));
 
+  copyLogButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(terminal.textContent || "");
+      status.textContent = "log copied";
+    } catch {
+      append("Clipboard access was denied. Select the output and copy it manually.", "error");
+    }
+  });
+
+  downloadLogButton.addEventListener("click", () => {
+    const blob = new Blob([terminal.textContent || ""], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "openssl-console.log";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    installButton.hidden = false;
+  });
+  installButton.addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.hidden = true;
+  });
+
   fileInput.addEventListener("change", async () => {
     await handleFiles(fileInput.files);
     fileInput.value = "";
@@ -783,13 +835,24 @@
       refreshing = true;
       window.location.reload();
     });
-    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((registration) => {
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(async (registration) => {
       registration.update().catch(() => {});
+      await navigator.serviceWorker.ready;
+      offlineStatus.textContent = "Offline ready · OpenSSL 3.5.10";
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") registration.update().catch(() => {});
       });
-    }).catch(() => {});
+    }).catch(() => {
+      offlineStatus.textContent = "Offline cache unavailable";
+    });
   }
+
+  window.addEventListener("online", () => {
+    if (offlineStatus.textContent.includes("Offline ready")) offlineStatus.textContent = "Online · offline ready";
+  });
+  window.addEventListener("offline", () => {
+    if (offlineStatus.textContent.includes("ready")) offlineStatus.textContent = "Offline ready";
+  });
 
   writeLocalFile("message.txt", new TextEncoder().encode("hello from openssl-wasm\n"));
   renderFiles();

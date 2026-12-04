@@ -55,6 +55,13 @@ Private-key files trigger a visible warning.
 Reset requires confirmation from the button, removes all files, clears the
 terminal, clears command history, and clears the password field.
 
+## PWA and log actions
+
+Once the service worker is ready, the footer shows `Offline ready · OpenSSL 3.5.10`.
+Use **Copy log** or **Download log** to retain terminal output. When the browser
+offers installation, an **Install app** button appears. Command errors are shown
+with a distinct error style.
+
 ## Scope
 
 The console runs a single OpenSSL command per worker request. Commands that

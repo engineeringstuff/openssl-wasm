@@ -125,6 +125,12 @@ function serve(request, response) {
     await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("finished"));
     if ((await page.textContent("#workflow-result")).includes("failed")) throw new Error("workflow failed after reset");
 
+    await page.evaluate(() => window.__CONSOLE_RUN__("not-a-command"));
+    await page.waitForFunction(() => document.querySelector(".terminal-entry.error"));
+    if (!(await page.textContent("#offline-status")).includes("Offline ready")) {
+      throw new Error("offline status was not shown");
+    }
+
     const serviceWorker = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "unavailable";
       const registration = await navigator.serviceWorker.ready;
