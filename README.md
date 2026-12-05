@@ -46,6 +46,9 @@ local CA/CRL, and post-quantum key and signing workflows. Files never leave the 
 - [User validation guide](docs/user-validation.md)
 - [Security review checklist](docs/security-review.md)
 - [Deployment](docs/deployment.md)
+- [API and embedding](docs/api.md)
+- [Workspace persistence](docs/workspace.md)
+- [Common use cases](docs/use-cases.md)
 - [Roadmap](ROADMAP.md)
 
 ## Requirements

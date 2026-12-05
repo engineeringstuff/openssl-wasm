@@ -126,11 +126,16 @@
   const resultFiles = document.getElementById("result-files");
   const resultBackButton = document.getElementById("result-back");
   const resultOpenFilesButton = document.getElementById("result-open-files");
+  const resultScriptButton = document.getElementById("result-script");
   const resultDismissButton = document.getElementById("result-dismiss");
   let lastWorkflowName = "";
+  let lastWorkflowCommands = [];
+  let lastWorkflowLabel = "";
   const downloadAllButton = document.getElementById("download-all");
   const exportWorkspaceButton = document.getElementById("export-workspace");
   const importWorkspaceButton = document.getElementById("import-workspace");
+  const saveBrowserButton = document.getElementById("save-browser");
+  const restoreBrowserButton = document.getElementById("restore-browser");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
   const setupDialog = document.getElementById("setup-dialog");
@@ -347,6 +352,8 @@
     resultFiles.textContent = "";
     fileResult.hidden = true;
     lastWorkflowName = "";
+    lastWorkflowCommands = [];
+    lastWorkflowLabel = "";
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     workflowResult.textContent = "";
     workflowResult.className = "workflow-result";
@@ -415,6 +422,7 @@
     resultBody.textContent = "";
     if (content) resultBody.appendChild(content);
     resultFiles.textContent = "";
+    resultScriptButton.hidden = lastWorkflowCommands.length === 0;
     const outputs = (workflowOutputs[workflowName] || []).filter((name) => files.has(name));
     if (outputs.length) {
       for (const name of outputs) {
@@ -836,6 +844,8 @@
   }
 
   async function runInventory() {
+    lastWorkflowCommands = [];
+    lastWorkflowLabel = "";
     setRunning(true);
     beginWorkflow("inventory", "Certificate inventory");
     workflowResult.className = "workflow-result";
@@ -882,13 +892,23 @@
       const csv = [rows[0], ...dataRows].map((row) => row.map(escape).join(",")).join("\n") + "\n";
       files.set("inventory.csv", new TextEncoder().encode(csv));
       renderFiles();
+      const now = Date.now();
+      const soon = now + 30 * 24 * 60 * 60 * 1000;
+      const expiredCount = dataRows.filter((row) => Date.parse(row[5]) < now).length;
+      const expiringCount = dataRows.filter((row) => Date.parse(row[5]) >= now && Date.parse(row[5]) <= soon).length;
       const result = tableContent(rows[0], dataRows, "Certificate inventory, sorted by expiry", 5);
       const download = document.createElement("button");
       download.type = "button";
       download.textContent = "Download inventory.csv";
       download.addEventListener("click", () => downloadFile("inventory.csv"));
       result.appendChild(download);
-      showResult("Certificate inventory", result, "inventory");
+      const inventoryContent = document.createDocumentFragment();
+      inventoryContent.append(checksContent([
+        { name: "Certificates parsed", ok: true, detail: `${seenCertificates.size}` },
+        { name: "Expired certificates", ok: expiredCount === 0, detail: `${expiredCount}` },
+        { name: "Expiring within 30 days", ok: expiringCount === 0, detail: `${expiringCount}` },
+      ]), result);
+      showResult("Certificate inventory", inventoryContent, "inventory");
       const inventoryCount = seenCertificates.size;
       const countText = inventoryCount === 1 ? "1 certificate" : `${inventoryCount} certificates`;
       append(`Created inventory.csv with ${countText}.`);
@@ -922,6 +942,8 @@
   }
 
   async function runChainBuilder() {
+    lastWorkflowCommands = [];
+    lastWorkflowLabel = "";
     setRunning(true);
     beginWorkflow("chain-builder", "Chain builder");
     workflowResult.className = "workflow-result";
@@ -1298,6 +1320,8 @@
     sessionTouched = true;
     setRunning(true);
     beginWorkflow(name, labels[name]);
+    lastWorkflowLabel = labels[name];
+    lastWorkflowCommands = [];
     workflowResult.className = "workflow-result";
     workflowResult.textContent = `Running ${labels[name]}…`;
     append(`--- ${labels[name]} workflow ---`);
@@ -1308,6 +1332,7 @@
       for (const step of commands) {
         const command = typeof step === "string" ? step : step.command;
         const display = typeof step === "string" ? redactSecrets(step) : step.display;
+        lastWorkflowCommands.push(command);
         const result = await runLine(command, { keepRunning: true, display });
         if (!result || result.code !== 0 || result.error) {
           throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
@@ -1364,6 +1389,8 @@
   }
 
   async function runCsrSign() {
+    lastWorkflowCommands = [];
+    lastWorkflowLabel = "";
     setRunning(true);
     beginWorkflow("csr-sign", "Sign uploaded CSR");
     workflowResult.className = "workflow-result";
@@ -1424,6 +1451,8 @@
   }
 
   async function runTlsWorkflow() {
+    lastWorkflowCommands = [];
+    lastWorkflowLabel = "";
     setRunning(true);
     beginWorkflow("tls", "TLS readiness check");
     workflowResult.className = "workflow-result";
@@ -1637,6 +1666,8 @@
     resultBody.textContent = "";
     fileResult.hidden = true;
     lastWorkflowName = "";
+    lastWorkflowCommands = [];
+    lastWorkflowLabel = "";
     for (const [name] of cardStatuses) setCardStatus(name, "", "");
     renderFiles();
     append("Removed all files and cleared the terminal.");
@@ -1798,6 +1829,62 @@
       showFileResult("Encrypted workspace exported. Store the password separately.");
     } catch (error) {
       showFileResult(error instanceof Error ? error.message : String(error), true);
+    }
+  }
+
+  async function saveWorkspaceToBrowser() {
+    const password = await promptDialog("Enter a password to save an encrypted copy in this browser.", { title: "Save workspace", label: "Password", confirmText: "Save" });
+    if (!password) return;
+    try {
+      const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        mappings: [...mappedFrom.entries()],
+        files: [...files.entries()].filter(([name]) => !isInternal(name) && !isMappedSource(name)).map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
+      };
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await workspaceKey(password, salt);
+      const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(payload))));
+      localStorage.setItem("openssl-wasm-workspace", JSON.stringify({ version: 2, encrypted: true, salt: bytesToBase64(salt), iv: bytesToBase64(iv), data: bytesToBase64(data) }));
+      showFileResult("Encrypted workspace saved in this browser.");
+      showToast("Encrypted workspace saved in this browser.");
+    } catch (error) {
+      showFileResult(error instanceof Error ? error.message : String(error), true);
+    }
+  }
+
+  async function restoreWorkspaceFromBrowser() {
+    const stored = localStorage.getItem("openssl-wasm-workspace");
+    if (!stored) return showFileResult("No saved workspace found in this browser.", true);
+    const password = await promptDialog("Enter the password for the saved workspace.", { title: "Restore workspace", label: "Password", confirmText: "Restore" });
+    if (!password) return;
+    try {
+      const payload = JSON.parse(stored);
+      const key = await workspaceKey(password, base64ToBytes(payload.salt), payload.iterations || 150000);
+      const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(payload.iv) }, key, base64ToBytes(payload.data));
+      const workspace = JSON.parse(new TextDecoder().decode(plaintext));
+      if (!Array.isArray(workspace.files)) throw new Error("invalid saved workspace");
+      files.clear();
+      mappedFrom.clear();
+      fileOrigins.clear();
+      for (const entry of workspace.files) {
+        const name = safeName(entry.name);
+        if (!name) continue;
+        files.set(name, base64ToBytes(entry.data));
+        fileOrigins.set(name, "saved in browser");
+      }
+      for (const [target, source] of workspace.mappings || []) {
+        const safeTarget = safeName(target);
+        const safeSource = safeName(source);
+        if (safeTarget && safeSource && files.has(safeTarget)) mappedFrom.set(safeTarget, safeSource);
+      }
+      sessionTouched = true;
+      invalidateResults("Saved workspace restored.");
+      renderFiles();
+      showFileResult("Saved workspace restored.");
+    } catch (error) {
+      showFileResult(error?.name === "OperationError" ? "Incorrect password or invalid saved workspace." : (error instanceof Error ? error.message : String(error)), true);
     }
   }
 
@@ -1977,6 +2064,18 @@
     const card = lastWorkflowName ? document.querySelector(`[data-workflow="${lastWorkflowName}"]`)?.closest(".workflow-card") : null;
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("[data-workflow]")?.focus({ preventScroll: true });
+  });
+  resultScriptButton.addEventListener("click", () => {
+    if (lastWorkflowCommands.length === 0) return;
+    const script = [
+      "#!/usr/bin/env bash",
+      "set -euo pipefail",
+      `# ${lastWorkflowLabel || "OpenSSL workflow"}`,
+      "# Run from a directory containing the input files.",
+      "",
+      ...lastWorkflowCommands.map((command) => command.replace(/pass:\S+/g, "pass:${OPENSSL_PASSWORD}")),
+    ].join("\n") + "\n";
+    downloadBlob(new Blob([script], { type: "text/x-shellscript" }), `${(lastWorkflowLabel || "openssl-workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.sh`);
   });
   resultOpenFilesButton.addEventListener("click", () => {
     if (resultPanel.open) resultPanel.close();
@@ -2208,6 +2307,8 @@
   });
   exportWorkspaceButton.addEventListener("click", exportWorkspace);
   importWorkspaceButton.addEventListener("click", () => workspaceInput.click());
+  saveBrowserButton.addEventListener("click", () => void saveWorkspaceToBrowser());
+  restoreBrowserButton.addEventListener("click", () => void restoreWorkspaceFromBrowser());
   workspaceInput.addEventListener("change", async () => {
     await importWorkspace(workspaceInput.files[0]);
     workspaceInput.value = "";

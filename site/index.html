@@ -166,6 +166,8 @@
         <button id="download-all" type="button">Download all (.tar)</button>
         <button id="export-workspace" type="button">Export workspace</button>
         <button id="import-workspace" type="button">Import workspace</button>
+        <button id="save-browser" type="button">Save to browser</button>
+        <button id="restore-browser" type="button">Restore from browser</button>
         <button id="reset-button" type="button" class="danger">Reset</button>
       </div>
       <p class="hint">File size is limited to 10 MB per file and 25 MB total. This is a command console, not a general shell; network commands are unavailable.</p>
@@ -248,7 +250,7 @@
     <h3 id="result-title">Result</h3>
     <div id="result-body"></div>
     <div id="result-files" class="result-files"></div>
-    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-dismiss" type="button">Dismiss result</button></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-script" type="button" hidden>Download script</button><button id="result-dismiss" type="button">Dismiss result</button></div>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>

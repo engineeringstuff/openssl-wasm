@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "3.5.10-65";
+const VERSION = "3.5.10-67";
 const CACHE = `openssl-wasm-console-${VERSION}`;
 const ASSETS = [
   "./",
@@ -16,8 +16,6 @@ const ASSETS = [
   "./assets/headshot.jpg",
   "./bin/openssl-3.5.10/openssl.js",
   "./bin/openssl-3.5.10/openssl.wasm",
-  "./bin/openssl-4.1.1/openssl.js",
-  "./bin/openssl-4.1.1/openssl.wasm",
 ];
 
 self.addEventListener("install", (event) => {
@@ -54,7 +52,13 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
-      return fetch(event.request);
+      return fetch(event.request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      });
     }),
   );
 });
