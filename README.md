@@ -21,13 +21,15 @@ for OpenSSL tags and branches.
 > [`docs/supported-versions.md`](docs/supported-versions.md) for the policy and
 > [`SECURITY.md`](SECURITY.md) for vulnerability reporting.
 >
-> The npm package ships only `bin/openssl-3.5.10`; the browser workspace also
-> serves an optional `bin/openssl-4.1.1` build. The npm package does not ship
-> 4.1.1.
+> The default npm package (`latest`/`lts`) ships `bin/openssl-3.5.10`. An
+> optional non-LTS `openssl-wasm@4.1.1` release ships its own 4.1.1 artifact
+> under the `next` dist-tag. The browser workspace serves both.
 
 ## Try it in the browser
 
 **[Open the live OpenSSL WASM console](https://engineeringstuff.github.io/openssl-wasm/#console)**
+
+[![openssl-wasm browser console](docs/images/console.png)](https://engineeringstuff.github.io/openssl-wasm/#console)
 
 The console runs OpenSSL locally in the browser. Use the version selector to
 switch between **3.5.10 LTS** and the optional **4.1.1 non-LTS** build; LTS
@@ -80,12 +82,16 @@ support matrix and artifact retention policy.
 ## Versioning
 
 The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.5.10`
-gives you OpenSSL `3.5.10`. `bin/openssl-3.1.2`, `bin/openssl-3.1.1`, and
-`bin/openssl-3.1.0` are retained as historical fallback artifacts. Wrapper-only
-prereleases use a suffix such as `3.1.1-2` and are published with
-`publishConfig.tag`.
+gives you OpenSSL `3.5.10`. Use `npm install openssl-wasm@lts` for the current
+LTS line. The optional non-LTS `openssl-wasm@4.1.1` is published under `next`:
 
-Use `npm install openssl-wasm@lts` for the current LTS line. Published npm
+```bash
+npm install openssl-wasm@next
+```
+
+`bin/openssl-3.1.2`, `bin/openssl-3.1.1`, and `bin/openssl-3.1.0` are retained
+as historical fallback artifacts. Wrapper-only prereleases use a suffix such as
+`3.1.1-2` and are published with `publishConfig.tag`. Published npm
 versions and release tags are immutable. See
 [`docs/release-policy.md`](docs/release-policy.md) before retagging or
 publishing a follow-up release.
@@ -484,9 +490,10 @@ npm test
 npm publish --dry-run
 ```
 
-The package uses `publishConfig.tag: "latest"`. The current wrapper version is
-`3.5.10`, and registry `latest` should resolve to `3.5.10` after publication. Run
-`npm run preflight` before tagging;
+The package uses `publishConfig.tag: "latest"`. The current LTS wrapper is
+`3.5.10`, and registry `latest`/`lts` resolve to `3.5.10`. The optional 4.1.1
+package is published separately with `--tag next`. Run `npm run preflight` before
+tagging;
 the `prepublishOnly` guard skips the Docker reproducibility gate by default.
 Follow [`docs/release-checklist.md`](docs/release-checklist.md) and
 [`docs/release-policy.md`](docs/release-policy.md) for the full sequence.

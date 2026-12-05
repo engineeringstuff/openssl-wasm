@@ -102,6 +102,7 @@ const expected = [
   "docs/artifact-inventory.json",
   "docs/decisions/0001-artifact-retention-and-versioning.md",
   "docs/good-first-issues.md",
+  "docs/images/console.png",
   "docs/keys/openssl-wasm-release.asc",
   "docs/maintenance.md",
   "docs/phase-0-baseline.md",
