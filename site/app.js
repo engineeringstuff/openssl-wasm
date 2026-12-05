@@ -127,6 +127,7 @@
   const resultBackButton = document.getElementById("result-back");
   const resultOpenFilesButton = document.getElementById("result-open-files");
   const resultScriptButton = document.getElementById("result-script");
+  const resultReportButton = document.getElementById("result-report");
   const resultDismissButton = document.getElementById("result-dismiss");
   let lastWorkflowName = "";
   let lastWorkflowCommands = [];
@@ -423,6 +424,7 @@
     if (content) resultBody.appendChild(content);
     resultFiles.textContent = "";
     resultScriptButton.hidden = lastWorkflowCommands.length === 0;
+    resultReportButton.hidden = false;
     const outputs = (workflowOutputs[workflowName] || []).filter((name) => files.has(name));
     if (outputs.length) {
       for (const name of outputs) {
@@ -844,8 +846,8 @@
   }
 
   async function runInventory() {
-    lastWorkflowCommands = [];
-    lastWorkflowLabel = "";
+    lastWorkflowCommands = ['for file in *.pem; do openssl x509 -in "$file" -noout -subject -issuer -serial -dates; done'];
+    lastWorkflowLabel = "Certificate inventory";
     setRunning(true);
     beginWorkflow("inventory", "Certificate inventory");
     workflowResult.className = "workflow-result";
@@ -942,8 +944,8 @@
   }
 
   async function runChainBuilder() {
-    lastWorkflowCommands = [];
-    lastWorkflowLabel = "";
+    lastWorkflowCommands = ['openssl verify -CAfile root.pem cert.pem'];
+    lastWorkflowLabel = "Chain builder";
     setRunning(true);
     beginWorkflow("chain-builder", "Chain builder");
     workflowResult.className = "workflow-result";
@@ -1389,8 +1391,8 @@
   }
 
   async function runCsrSign() {
-    lastWorkflowCommands = [];
-    lastWorkflowLabel = "";
+    lastWorkflowCommands = ['openssl x509 -req -in request.csr -CA root.pem -CAkey key.pem -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem', 'openssl verify -CAfile root.pem signed.pem'];
+    lastWorkflowLabel = "Sign uploaded CSR";
     setRunning(true);
     beginWorkflow("csr-sign", "Sign uploaded CSR");
     workflowResult.className = "workflow-result";
@@ -1451,8 +1453,8 @@
   }
 
   async function runTlsWorkflow() {
-    lastWorkflowCommands = [];
-    lastWorkflowLabel = "";
+    lastWorkflowCommands = ['openssl x509 -in cert.pem -noout -subject -issuer -dates', 'openssl x509 -in cert.pem -noout -ext subjectAltName -ext extendedKeyUsage', 'openssl x509 -in cert.pem -pubkey -noout', 'openssl pkey -in key.pem -pubout', 'openssl verify -CAfile root.pem cert.pem'];
+    lastWorkflowLabel = "TLS readiness check";
     setRunning(true);
     beginWorkflow("tls", "TLS readiness check");
     workflowResult.className = "workflow-result";
@@ -2022,6 +2024,29 @@
     openSetupButton.addEventListener("click", () => openSetup("", "Map files and enter optional workflow values.", "password"));
   setupDoneButton.addEventListener("click", () => setupDialog.close());
   setupOpenFilesButton.addEventListener("click", () => fileInput.click());
+  document.getElementById("setup-save-preset").addEventListener("click", () => {
+    localStorage.setItem("openssl-wasm-preset", JSON.stringify({
+      version: versionSelect.value,
+      host: tlsHostInput.value,
+      san: csrSanInput.value,
+    }));
+    showToast("Workflow settings preset saved (no files or passwords).");
+  });
+  document.getElementById("setup-load-preset").addEventListener("click", () => {
+    try {
+      const preset = JSON.parse(localStorage.getItem("openssl-wasm-preset") || "null");
+      if (!preset) return showToast("No saved workflow settings preset found.", true);
+      versionSelect.value = preset.version || versionSelect.value;
+      base = new URL(versionSelect.value, window.location.href).href;
+      resetWorker();
+      tlsHostInput.value = preset.host || "";
+      csrSanInput.value = preset.san || "";
+      invalidateResults("Workflow settings preset loaded.");
+      showToast("Workflow settings preset loaded (files and passwords unchanged).");
+    } catch {
+      showToast("Could not load workflow settings preset.", true);
+    }
+  });
 
   for (const button of tabButtons) {
       const active = button === target;
@@ -2065,6 +2090,31 @@
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("[data-workflow]")?.focus({ preventScroll: true });
   });
+  resultReportButton.addEventListener("click", () => {
+    const outputs = (workflowOutputs[lastWorkflowName] || []).filter((name) => files.has(name));
+    const report = [
+      `# ${lastWorkflowLabel || "OpenSSL workflow"} report`,
+      "",
+      `- OpenSSL: ${versionSelect.options[versionSelect.selectedIndex].textContent}`,
+      `- Generated at: ${new Date().toISOString()}`,
+      `- Workflow: ${lastWorkflowName || "unknown"}`,
+      "",
+      "## Outputs",
+      ...outputs.map((name) => `- ${name}`),
+      "",
+      "## Commands",
+      "```sh",
+      ...lastWorkflowCommands,
+      "```",
+      "",
+      "## Result text",
+      "```text",
+      resultBody.textContent.trim(),
+      "```",
+      "",
+    ].join("\n");
+    downloadBlob(new Blob([report], { type: "text/markdown" }), `${(lastWorkflowLabel || "openssl-workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-report.md`);
+  });
   resultScriptButton.addEventListener("click", () => {
     if (lastWorkflowCommands.length === 0) return;
     const script = [
@@ -2094,6 +2144,29 @@
   openSetupButton.addEventListener("click", () => openSetup("", "Map files and enter optional workflow values.", "password"));
   setupDoneButton.addEventListener("click", () => setupDialog.close());
   setupOpenFilesButton.addEventListener("click", () => fileInput.click());
+  document.getElementById("setup-save-preset").addEventListener("click", () => {
+    localStorage.setItem("openssl-wasm-preset", JSON.stringify({
+      version: versionSelect.value,
+      host: tlsHostInput.value,
+      san: csrSanInput.value,
+    }));
+    showToast("Workflow settings preset saved (no files or passwords).");
+  });
+  document.getElementById("setup-load-preset").addEventListener("click", () => {
+    try {
+      const preset = JSON.parse(localStorage.getItem("openssl-wasm-preset") || "null");
+      if (!preset) return showToast("No saved workflow settings preset found.", true);
+      versionSelect.value = preset.version || versionSelect.value;
+      base = new URL(versionSelect.value, window.location.href).href;
+      resetWorker();
+      tlsHostInput.value = preset.host || "";
+      csrSanInput.value = preset.san || "";
+      invalidateResults("Workflow settings preset loaded.");
+      showToast("Workflow settings preset loaded (files and passwords unchanged).");
+    } catch {
+      showToast("Could not load workflow settings preset.", true);
+    }
+  });
 
   for (const button of tabButtons) {
     button.addEventListener("click", () => showTab(button.id.replace("tab-", ""), false));

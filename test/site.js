@@ -233,7 +233,24 @@ function serve(request, response) {
     if ([...requestOrigins].some((origin) => origin !== `http://127.0.0.1:${port}`)) {
       throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
     }
-    console.log("Site console passed: version, upload, PQC keygen, thirteen workflows, file manager, setup dialog, tabs, load budget, local-only requests, service worker");
+
+    for (const [version, label] of [["./bin/openssl-3.5.10/", "3.5.10"], ["./bin/openssl-4.1.1/", "4.1.1"]]) {
+      await page.selectOption("#openssl-version", version);
+      const versionResult = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+      if (!versionResult || !versionResult.stdout.includes(label)) throw new Error(`version matrix failed for ${label}`);
+      await page.evaluate(() => {
+        const panel = document.querySelector("#result-panel");
+        if (panel.open) document.getElementById("result-dismiss").click();
+      });
+      for (const workflow of ["pqc", "cms"]) {
+        await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
+        await page.waitForFunction(() => document.querySelector("#result-panel").open);
+        const result = await page.evaluate(() => document.querySelector("#result-title").textContent);
+        if (!result) throw new Error(`empty ${workflow} result on ${label}`);
+        await page.evaluate(() => document.getElementById("result-dismiss").click());
+      }
+    }
+    console.log("Site console passed: version matrix, upload, PQC keygen, thirteen workflows, file manager, setup dialog, tabs, load budget, local-only requests, service worker");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

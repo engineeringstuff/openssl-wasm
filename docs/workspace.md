@@ -10,6 +10,10 @@ Users can explicitly:
 - **Restore from browser** using the same password.
 - **Import workspace** from an exported JSON file.
 
+Workflow settings presets can store the selected OpenSSL version, TLS hostname,
+and CSR SAN in localStorage. Presets never contain files, mappings, or
+passwords.
+
 Browser persistence is opt-in, encrypted with PBKDF2-SHA256 and AES-GCM, and
 limited by browser storage quotas. It never happens automatically. Private keys
 remain sensitive, so prefer test keys and clear the browser workspace when
