@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "3.5.10-64";
+const VERSION = "3.5.10-65";
 const CACHE = `openssl-wasm-console-${VERSION}`;
 const ASSETS = [
   "./",
@@ -13,6 +13,7 @@ const ASSETS = [
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./assets/headshot.jpg",
   "./bin/openssl-3.5.10/openssl.js",
   "./bin/openssl-3.5.10/openssl.wasm",
   "./bin/openssl-4.1.1/openssl.js",

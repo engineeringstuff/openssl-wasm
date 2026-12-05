@@ -426,6 +426,10 @@ footer a { color: var(--accent); }
 #offline-status { color: var(--accent); }
 #install-button { min-height: 44px; padding: .5rem .7rem; }
 footer a { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem 0; }
+.made-by { gap: .6rem; color: #a8b6c9; font-weight: 700; font-size: .86rem; text-decoration: none; }
+.made-by img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.made-by span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .15em; }
+.made-by:hover span { color: var(--accent); }
 
 body.dragging::after {
   content: "Drop files to open them locally";
