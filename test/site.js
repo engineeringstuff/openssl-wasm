@@ -174,7 +174,7 @@ function serve(request, response) {
 
     await page.evaluate(() => window.__CONSOLE_RUN__("not-a-command"));
     await page.waitForFunction(() => document.querySelector(".terminal-entry.error"));
-    if (!(await page.textContent("#offline-status")).includes("Available offline")) {
+    if (!(await page.textContent("#offline-status")).includes("Offline-ready")) {
       throw new Error("offline status was not shown");
     }
 

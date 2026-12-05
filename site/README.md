@@ -72,7 +72,7 @@ Examples are available directly below the console. The app warns before leaving 
 
 ## PWA and log actions
 
-Once the service worker is ready, the header shows `Available offline · OpenSSL 3.5.10`.
+Once the service worker is ready, the header shows `Offline-ready`.
 Use **Copy log** or **Download log** to retain terminal output. When the browser
 offers installation, an **Install app** button appears. Command errors are shown
 with a distinct error style.

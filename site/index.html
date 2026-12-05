@@ -15,13 +15,12 @@
   <noscript><p class="noscript">This console requires JavaScript and WebAssembly.</p></noscript>
   <a class="skip-link" href="#terminal">Skip to console</a>
   <header>
-    <div>
+    <div class="brand">
       <h1>openssl-wasm console</h1>
-      <p class="subtitle">OpenSSL 3.5.10 LTS in your browser</p>
+      <p class="subtitle"><span id="version-subtitle">OpenSSL 3.5.10 LTS</span> in your browser</p>
     </div>
     <div class="header-actions">
       <div class="badge" id="status" role="status">local only · no uploads</div>
-      <button id="reload-update" type="button" hidden>Reload to update</button>
       <label class="sr-only" for="openssl-version">OpenSSL version</label>
       <select id="openssl-version" aria-label="OpenSSL version">
         <option value="./bin/openssl-3.5.10/">OpenSSL 3.5.10 LTS</option>
@@ -29,6 +28,7 @@
       </select>
       <span id="offline-status" role="status">Checking offline cache…</span>
       <button id="install-button" type="button" hidden>Install app</button>
+      <button id="reload-update" type="button" hidden>Reload to update</button>
     </div>
   </header>
 

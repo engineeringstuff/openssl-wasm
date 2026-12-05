@@ -531,7 +531,7 @@
     for (const button of document.querySelectorAll("[data-command]")) button.disabled = value;
     tlsHostInput.disabled = value;
     csrSanInput.disabled = value;
-    status.textContent = value ? "running locally…" : (updatePending ? "update ready · local only · no uploads" : "local only · no uploads");
+    status.textContent = value ? "running locally…" : "local only · no uploads";
     if (!value) updateReadiness();
   }
 
@@ -2026,6 +2026,7 @@
   versionSelect.addEventListener("change", () => {
     base = new URL(versionSelect.value, window.location.href).href;
     resetWorker();
+    document.getElementById("version-subtitle").textContent = versionSelect.options[versionSelect.selectedIndex].textContent;
     append(`Selected ${versionSelect.options[versionSelect.selectedIndex].textContent}.`);
     showToast(`Using ${versionSelect.options[versionSelect.selectedIndex].textContent}`);
   });
@@ -2223,13 +2224,12 @@
       if (!hadController || refreshing) return;
       reloadUpdateButton.hidden = false;
       updatePending = true;
-      status.textContent = "update ready · local only · no uploads";
       append("A new version is ready. Reload to apply it; this clears the current files.");
     });
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(async (registration) => {
       registration.update().catch(() => {});
       await navigator.serviceWorker.ready;
-      offlineStatus.textContent = "Available offline · OpenSSL 3.5.10";
+      offlineStatus.textContent = "Offline-ready";
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") registration.update().catch(() => {});
       });
@@ -2245,10 +2245,10 @@
   });
 
   window.addEventListener("online", () => {
-    offlineStatus.textContent = "Online · available offline";
+    offlineStatus.textContent = "Online";
   });
   window.addEventListener("offline", () => {
-    offlineStatus.textContent = "Offline · available offline";
+    offlineStatus.textContent = "Offline";
   });
 
   if (!("serviceWorker" in navigator)) offlineStatus.textContent = "Offline cache unavailable";

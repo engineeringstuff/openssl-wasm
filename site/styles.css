@@ -53,19 +53,20 @@ header, main, footer {
 }
 
 header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: .75rem 1rem;
-  padding: 2rem 0 1rem;
+  padding: 1.4rem 0 .8rem;
 }
-
-h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.4rem); letter-spacing: -0.03em; }
+.brand { min-width: 0; }
+h1 { margin: 0; font-size: clamp(1.4rem, 2.5vw, 2rem); letter-spacing: -0.03em; white-space: nowrap; }
 h2 { margin-top: 0; font-size: 1rem; }
-.subtitle { margin: .3rem 0 0; color: var(--muted); }
+.subtitle { margin: .25rem 0 0; color: var(--muted); white-space: nowrap; }
 #main, #workflows-title, #files-panel, .workflow-group-title, #result-panel { scroll-margin-top: 5rem; }
 
-.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .45rem; margin-left: auto; }
 #openssl-version { min-height: 40px; border: 1px solid var(--border); background: #0b1424; color: var(--text); border-radius: 8px; padding: .35rem .5rem; }
 .mobile-only { display: none; }
 .badge {
@@ -460,9 +461,10 @@ body.dragging::after {
   #file-list li { grid-template-columns: auto 1fr; gap: .25rem; }
   #file-list .file-actions { grid-column: 1 / -1; justify-content: start; width: 100%; }
   .file-toolbar { position: static; }
-  header { display: flex; align-items: start; flex-direction: column; padding: 1rem 0 .5rem; gap: .45rem; }
-  header h1 { font-size: 1.55rem; }
-  header .subtitle { font-size: .82rem; }
+  header { display: flex; align-items: start; flex-direction: column; padding: .9rem 0 .5rem; gap: .35rem; }
+  header h1 { font-size: 1.45rem; }
+  header .subtitle { font-size: .8rem; white-space: normal; }
+  header .header-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
   header .header-actions { gap: .35rem; font-size: .75rem; }
   header .header-actions .badge { font-size: .7rem; padding: .25rem .5rem; }
   #offline-status { font-size: .72rem; }
