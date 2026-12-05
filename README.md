@@ -31,7 +31,8 @@ for OpenSSL tags and branches.
 
 The console runs OpenSSL locally in the browser. Use the version selector to
 switch between **3.5.10 LTS** and the optional **4.1.1 non-LTS** build; LTS
-remains the default. It supports command execution, file upload/download,
+remains the default. The selected artifact is hash-verified against its
+`build.json` before the UI reports it as verified. It supports command execution, file upload/download,
 workflow setup, certificate and CSR inspection, CMS, PKCS#12, TLS readiness,
 local CA/CRL, and post-quantum key and signing workflows. Files never leave the browser tab, and the PWA can reload offline.
 

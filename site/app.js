@@ -122,6 +122,7 @@
   const toast = document.getElementById("toast");
   let toastTimer = 0;
   const offlineStatus = document.getElementById("offline-status");
+  const artifactStatus = document.getElementById("artifact-status");
   const resultPanel = document.getElementById("result-panel");
   const resultTitle = document.getElementById("result-title");
   const resultBody = document.getElementById("result-body");
@@ -2215,6 +2216,38 @@
     else if (name === "terminal" || name === "main") showTab("console", false);
   });
 
+  async function sha256Hex(buffer) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
+    return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function verifyArtifact(baseUrl) {
+    artifactStatus.className = "artifact-status";
+    artifactStatus.textContent = "Checking build…";
+    try {
+      const meta = await fetch(new URL("build.json", baseUrl), { cache: "no-store" }).then((response) => {
+        if (!response.ok) throw new Error("no build metadata");
+        return response.json();
+      });
+      const [js, wasm] = await Promise.all([
+        fetch(new URL("openssl.js", baseUrl), { cache: "force-cache" }).then((response) => response.arrayBuffer()),
+        fetch(new URL("openssl.wasm", baseUrl), { cache: "force-cache" }).then((response) => response.arrayBuffer()),
+      ]);
+      const [jsHash, wasmHash] = await Promise.all([sha256Hex(js), sha256Hex(wasm)]);
+      if (jsHash === meta.opensslJsSha256 && wasmHash === meta.opensslWasmSha256) {
+        artifactStatus.className = "artifact-status verified";
+        artifactStatus.textContent = `Verified · ${meta.ref}`;
+        artifactStatus.title = `${jsHash} · ${wasmHash}`;
+      } else {
+        artifactStatus.className = "artifact-status failed";
+        artifactStatus.textContent = "Hash mismatch";
+      }
+    } catch {
+      artifactStatus.className = "artifact-status";
+      artifactStatus.textContent = "Unverified build";
+    }
+  }
+
   const versionSelect = document.getElementById("openssl-version");
   versionSelect.value = new URL(base).pathname.endsWith("/bin/openssl-4.1.1/") ? "./bin/openssl-4.1.1/" : "./bin/openssl-3.5.10/";
   versionSelect.addEventListener("change", () => {
@@ -2223,8 +2256,10 @@
     document.getElementById("version-subtitle").textContent = versionSelect.options[versionSelect.selectedIndex].textContent;
     append(`Selected ${versionSelect.options[versionSelect.selectedIndex].textContent}.`);
     showToast(`Using ${versionSelect.options[versionSelect.selectedIndex].textContent}`);
+    void verifyArtifact(base);
   });
 
+  void verifyArtifact(base);
   const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "console";
   updateReadiness();
   showTab(initialTab, false);

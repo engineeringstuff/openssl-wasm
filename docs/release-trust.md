@@ -15,6 +15,9 @@ unsigned. `v3.5.10-signed` points to the same release commit and provides a
 verifiable pointer. The npm tarball was published before the key existed, so it
 does not contain the detached signatures and has no npm provenance.
 
+The browser workspace verifies the selected artifact's `build.json` SHA-256
+hashes before presenting a `Verified` build state.
+
 ## Verify
 
 ```bash

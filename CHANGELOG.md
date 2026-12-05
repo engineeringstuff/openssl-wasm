@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 - Added an optional OpenSSL 4.1.1 non-LTS build to the browser workspace version
   selector, with 3.5.10 LTS remaining the default. The npm package still ships
   only 3.5.10.
+- Added browser-side SHA-256 verification of the selected OpenSSL artifact.
 - Added downloadable workflow scripts, result reports, certificate expiry
   summaries, encrypted browser workspace save/restore, and non-sensitive
   workflow settings presets.

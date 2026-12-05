@@ -68,6 +68,9 @@ h2 { margin-top: 0; font-size: 1rem; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .45rem; margin-left: auto; }
 #openssl-version { min-height: 40px; border: 1px solid var(--border); background: #0b1424; color: var(--text); border-radius: 8px; padding: .35rem .5rem; }
+.artifact-status { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.artifact-status.verified { color: var(--accent); }
+.artifact-status.failed { color: var(--danger); }
 .mobile-only { display: none; }
 .badge {
   border: 1px solid #2f5d52;

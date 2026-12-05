@@ -79,6 +79,7 @@ function serve(request, response) {
       });
       observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     });
+    await page.waitForFunction(() => document.querySelector("#artifact-status").textContent.includes("Verified"), { timeout: 60000 });
     await page.evaluate(() => window.__CONSOLE_RUN__("version"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 3.5.10"));
     await page.selectOption("#openssl-version", "./bin/openssl-4.1.1/");
