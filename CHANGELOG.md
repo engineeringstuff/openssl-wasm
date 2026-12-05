@@ -6,6 +6,12 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Added an optional OpenSSL 4.1.1 non-LTS build to the browser workspace version
+  selector, with 3.5.10 LTS remaining the default. The npm package still ships
+  only 3.5.10.
+
+### Added
+
 - Added `docs/release-signing.md`, a `sign:release` script alias, and an explicit
   OpenSSL 3.5.x security-release monitoring cadence.
 - Deprecated the OpenSSL 3.1 npm range (`3.1.0` through `3.1.2`, including the

@@ -81,6 +81,11 @@ function serve(request, response) {
     });
     await page.evaluate(() => window.__CONSOLE_RUN__("version"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 3.5.10"));
+    await page.selectOption("#openssl-version", "./bin/openssl-4.1.1/");
+    await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 4.1.1"));
+    await page.selectOption("#openssl-version", "./bin/openssl-3.5.10/");
+    await page.evaluate(() => window.__CONSOLE_RUN__("version"));
 
     await page.setInputFiles("#file-input", {
       name: "message.txt",

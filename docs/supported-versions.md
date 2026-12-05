@@ -20,6 +20,7 @@ Baseline details and methodology are in
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
 | **Published package** | **`openssl-3.5.10`** (OpenSSL 3.5 LTS) | `linux-generic32`, 15/15 smoke checks pass | Keep / current |
+| Browser optional track | `openssl-4.1.1` (OpenSSL 4.1 non-LTS) | `linux-generic32`, 15/15 smoke checks pass | Optional; not npm latest |
 | Historical fallback | `openssl-3.1.2` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep, do not use for security-sensitive work |
 | Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep |
 | Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep as historical fallback |
@@ -31,7 +32,9 @@ Baseline details and methodology are in
 ## Versioning decision
 
 The current package version is `3.5.10`; registry `latest` and `lts` both point to
-`3.5.10`. The `3.1.0` through `3.1.2` releases, including the `3.1.1-1` and
+`3.5.10`. The browser workspace also offers an optional `4.1.1` non-LTS build
+through its version selector; it is not the default and is not shipped in the
+npm tarball. The `3.1.0` through `3.1.2` releases, including the `3.1.1-1` and
 `3.1.1-2` prereleases, are deprecated with a migration notice. `3.1.0-1` was an
 intermediate prerelease.
 

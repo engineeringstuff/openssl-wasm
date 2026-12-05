@@ -21,17 +21,19 @@ for OpenSSL tags and branches.
 > [`docs/supported-versions.md`](docs/supported-versions.md) for the policy and
 > [`SECURITY.md`](SECURITY.md) for vulnerability reporting.
 >
-> The npm package ships only `bin/openssl-3.5.10`; the other retained artifacts
-> live in the repository.
+> The npm package ships only `bin/openssl-3.5.10`; the browser workspace also
+> serves an optional `bin/openssl-4.1.1` build. The npm package does not ship
+> 4.1.1.
 
 ## Try it in the browser
 
 **[Open the live OpenSSL WASM console](https://engineeringstuff.github.io/openssl-wasm/#console)**
 
-The console runs OpenSSL 3.5.10 LTS locally in the browser: command execution,
-file upload/download, workflow setup, certificate and CSR inspection, CMS,
-PKCS#12, TLS readiness, local CA/CRL, and post-quantum key and signing
-workflows. Files never leave the browser tab, and the PWA can reload offline.
+The console runs OpenSSL locally in the browser. Use the version selector to
+switch between **3.5.10 LTS** and the optional **4.1.1 non-LTS** build; LTS
+remains the default. It supports command execution, file upload/download,
+workflow setup, certificate and CSR inspection, CMS, PKCS#12, TLS readiness,
+local CA/CRL, and post-quantum key and signing workflows. Files never leave the browser tab, and the PWA can reload offline.
 
 ## Documentation
 

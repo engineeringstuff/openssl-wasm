@@ -199,7 +199,7 @@
     csr: "request.csr",
     message: "message.txt",
   };
-  const base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
+  let base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
   const maxFileBytes = 10 * 1024 * 1024;
   const maxTotalBytes = 25 * 1024 * 1024;
 
@@ -2019,6 +2019,15 @@
     if (["console", "workflows", "files"].includes(name)) showTab(name, false);
     else if (name.startsWith("workflow-") || name === "result-panel") showTab("workflows", false);
     else if (name === "terminal" || name === "main") showTab("console", false);
+  });
+
+  const versionSelect = document.getElementById("openssl-version");
+  versionSelect.value = new URL(base).pathname.endsWith("/bin/openssl-4.1.1/") ? "./bin/openssl-4.1.1/" : "./bin/openssl-3.5.10/";
+  versionSelect.addEventListener("change", () => {
+    base = new URL(versionSelect.value, window.location.href).href;
+    resetWorker();
+    append(`Selected ${versionSelect.options[versionSelect.selectedIndex].textContent}.`);
+    showToast(`Using ${versionSelect.options[versionSelect.selectedIndex].textContent}`);
   });
 
   const initialTab = ["console", "workflows", "files"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "console";

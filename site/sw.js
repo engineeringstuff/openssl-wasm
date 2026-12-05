@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "3.5.10-62";
+const VERSION = "3.5.10-63";
 const CACHE = `openssl-wasm-console-${VERSION}`;
 const ASSETS = [
   "./",
@@ -15,6 +15,8 @@ const ASSETS = [
   "./icons/icon-512.png",
   "./bin/openssl-3.5.10/openssl.js",
   "./bin/openssl-3.5.10/openssl.wasm",
+  "./bin/openssl-4.1.1/openssl.js",
+  "./bin/openssl-4.1.1/openssl.wasm",
 ];
 
 self.addEventListener("install", (event) => {
