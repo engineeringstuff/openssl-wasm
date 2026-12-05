@@ -1,0 +1,14 @@
+{
+  "ref": "openssl-4.1.1",
+  "commit": "e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39",
+  "variant": "wasm",
+  "platform": "linux-generic32",
+  "config": "/usr/local/ssl/openssl.cnf",
+  "emsdkVersion": "3.1.74",
+  "emsdkCommit": "3d6d8ee910466516a53e665b86458faa81dae9ba",
+  "ubuntuSnapshot": "20261201T000000Z",
+  "sourceDateEpoch": "1796083200",
+  "builtAt": "2026-12-01T00:00:00Z",
+  "opensslJsSha256": "5c71f4229b16c41ac379527633b4e75b63bed4ac23390fc955d4d683c8a93b78",
+  "opensslWasmSha256": "1b10fc513bf7a7cadbc22a45ee94eafbb2d67cac8661e051748f7f2b6f049e1f"
+}

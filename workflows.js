@@ -1,0 +1,20 @@
+"use strict";
+
+const WORKFLOW_MANIFEST = [
+  { id: "tls", group: "validate", groupTitle: "Validate & inspect", label: "TLS readiness check", description: "Check a certificate, private key, and root/chain for key match, validity, SANs, EKU, chain verification, and CRL status.", needs: "cert.pem + key.pem + root/chain", outputs: [] },
+  { id: "inventory", group: "validate", groupTitle: "Validate & inspect", label: "Certificate inventory", description: "Inspect uploaded certificates and export subject, issuer, serial, validity, and SAN metadata.", needs: "a certificate", outputs: ["inventory.csv"] },
+  { id: "chain-builder", group: "validate", groupTitle: "Validate & inspect", label: "Chain builder", description: "Order a leaf, intermediate, and root chain, verify it, and export the ordered PEM bundle.", needs: "leaf + chain/root", outputs: ["chain-built.pem"] },
+  { id: "chain", group: "validate", groupTitle: "Validate & inspect", label: "Self-signed verify demo", description: "Generate a self-signed test certificate and validate it with openssl verify.", needs: "generated certificate", outputs: ["mldsa.pem", "request.csr", "cert.pem"] },
+  { id: "csr", group: "create", groupTitle: "Create & package", label: "CSR + certificate", description: "Create an ML-DSA CSR, self-sign a certificate, and inspect its algorithm, subject, and validity.", needs: "generated key", outputs: ["mldsa.pem", "request.csr", "cert.pem"] },
+  { id: "csr-sign", group: "create", groupTitle: "Create & package", label: "Sign uploaded CSR", description: "Sign a mapped CSR with a mapped CA certificate and key using the generated SAN policy.", needs: "request.csr + CA cert + CA key", outputs: ["signed.pem"] },
+  { id: "ca", group: "create", groupTitle: "Create & package", label: "Local CA + CRL (revokes leaf)", description: "Create a local CA, issue a leaf certificate with SAN/EKU, revoke it, verify CRL rejection, and generate a CRL.", needs: "generated CA", outputs: ["ca-key.pem", "ca.pem", "leaf-key.pem", "leaf.csr", "leaf.pem", "ca.crl"] },
+  { id: "sign", group: "sign", groupTitle: "Sign & encrypt", label: "Digest + sign/verify", description: "Compute a SHA-256 digest, sign the file with ML-DSA, and verify the signature.", needs: "message.txt", outputs: ["mldsa.pem", "mldsa.pub", "message.sig"] },
+  { id: "cms", group: "sign", groupTitle: "Sign & encrypt", label: "CMS sign + verify", description: "Sign a message with a certificate and key, verify the CMS envelope, and compare the recovered content.", needs: "message.txt", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7s", "verified.txt"] },
+  { id: "cms-encrypt", group: "sign", groupTitle: "Sign & encrypt", label: "CMS encrypt/decrypt", description: "Encrypt a message for a certificate, decrypt it with the matching key, and compare the content.", needs: "message.txt", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7m", "decrypted.txt"] },
+  { id: "pqc", group: "pqc", groupTitle: "PQC & key operations", label: "PQC keygen + signing", description: "Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.", needs: "message.txt", outputs: ["mlkem.pem", "mlkem.pub", "mldsa.pem", "mldsa.pub", "message.sig"], featured: true },
+  { id: "kem", group: "pqc", groupTitle: "PQC & key operations", label: "ML-KEM encap/decap", description: "Generate an ML-KEM keypair, encapsulate a shared secret, and recover it with the private key.", needs: "generated key", outputs: ["mlkem.pem", "mlkem.pub", "ciphertext.bin", "secret.enc", "secret.dec"] },
+  { id: "convert", group: "create", groupTitle: "Create & package", label: "PEM / DER / PKCS#12", description: "Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.", needs: "bundle password", outputs: ["mldsa.pem", "request.csr", "cert.pem", "cert.der", "bundle.p12"] },
+];
+
+if (typeof window !== "undefined") window.WORKFLOW_MANIFEST = WORKFLOW_MANIFEST;
+if (typeof module !== "undefined") module.exports = WORKFLOW_MANIFEST;

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="A local OpenSSL command console for common certificate, key, digest, and post-quantum operations.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'">
+  <title>openssl-wasm console</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <noscript><p class="noscript">This console requires JavaScript and WebAssembly.</p></noscript>
+  <a class="skip-link" href="#terminal">Skip to console</a>
+  <header>
+    <div class="brand">
+      <h1>openssl-wasm console</h1>
+      <p class="subtitle"><span id="version-subtitle">OpenSSL 3.5.10 LTS</span> in your browser</p>
+    </div>
+    <div class="header-actions">
+      <div class="badge" id="status" role="status">local only · no uploads</div>
+      <label class="sr-only" for="openssl-version">OpenSSL version</label>
+      <select id="openssl-version" aria-label="OpenSSL version">
+        <option value="./bin/openssl-3.5.10/">OpenSSL 3.5.10 LTS</option>
+        <option value="./bin/openssl-4.1.1/">OpenSSL 4.1.1 (non-LTS)</option>
+      </select>
+      <span id="artifact-status" class="artifact-status" role="status" aria-live="polite">Checking build…</span>
+      <span id="offline-status" role="status">Checking offline cache…</span>
+      <button id="install-button" type="button" hidden>Install app</button>
+      <button id="reload-update" type="button" hidden>Reload to update</button>
+    </div>
+  </header>
+
+
+
+
+
+
+  <nav class="workspace-tabs" role="tablist" aria-label="Workspace sections">
+    <button id="tab-console" role="tab" aria-controls="panel-console" aria-selected="false" tabindex="-1">Console <span id="console-indicator" hidden>•</span></button>
+    <button id="tab-workflows" role="tab" aria-controls="panel-workflows" aria-selected="true" tabindex="0">Workflows <span id="workflow-count"></span></button>
+    <button id="tab-files" role="tab" aria-controls="panel-files" aria-selected="false" tabindex="-1">Files <span id="file-count"></span></button>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <section id="panel-console" class="tab-panel" role="tabpanel" aria-labelledby="tab-console" hidden>
+    <section class="terminal-shell" aria-label="OpenSSL command console">
+      <div class="terminal-bar">
+        <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h2 class="console-title">openssl-wasm · /work</h2>
+        <div>
+          <button id="copy-log" type="button">Copy</button>
+          <button id="download-log" type="button">Download</button>
+          <button id="clear-log" type="button">Clear</button>
+        </div>
+      </div>
+      <pre id="terminal" role="log" tabindex="0" aria-label="OpenSSL output"></pre>
+      <form id="command-form" autocomplete="off">
+        <span class="prompt" aria-hidden="true">openssl-wasm:/work $</span>
+        <label class="sr-only" for="command">OpenSSL command</label>
+        <input id="command" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="version, dgst, help">
+        <button type="submit">Run</button>
+      </form>
+      <div class="terminal-chips" role="group" aria-label="Common commands">
+        <button type="button" data-command="version">version</button>
+        <button type="button" data-command="help">help</button>
+        <button type="button" data-command="ls">ls</button>
+        <button id="onboarding-sample" type="button">Generate sample TLS files</button>
+        <button id="onboarding-open-files" type="button">Open files</button>
+      </div>
+      <details class="console-examples">
+        <summary>More examples</summary>
+        <div class="examples-actions">
+          <button type="button" data-command="version">version</button>
+          <button type="button" data-command="rand -hex 8">rand -hex 8</button>
+          <button type="button" data-command="dgst -sha256 message.txt">dgst -sha256 message.txt</button>
+          <button type="button" data-command="genpkey -algorithm ML-KEM-768 -out mlkem.pem">ML-KEM keygen</button>
+          <button type="button" data-command="help">help</button>
+        </div>
+      </details>
+    </section>
+    </section>
+
+
+
+
+
+
+  <section id="panel-workflows" class="tab-panel" role="tabpanel" aria-labelledby="tab-workflows">
+    <div class="section-heading">
+      <h2 id="workflows-title" tabindex="-1">Workflows</h2>
+      <p class="hint">Run a complete local workflow. Outputs appear in Files.</p>
+    </div>
+
+
+
+
+    <div class="workflow-grid" id="workflow-grid"></div>
+    <p id="workflow-result" class="workflow-result"></p>
+  </section>
+    <section class="tools tab-panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
+      <h2 id="files-title" tabindex="-1">Files</h2>
+      <p class="hint">Files never leave your browser. A sample <code>message.txt</code> is created on first load; reset removes it.</p>
+
+      <div id="dropzone" class="dropzone">
+        <strong>Drop files here</strong>
+        <span>or</span>
+        <button id="upload-button" type="button">Choose files</button>
+      </div>
+      <input id="workspace-input" type="file" accept="application/json" hidden>
+      <input id="file-input" type="file" multiple hidden>
+
+      <p id="key-warning" class="warning" role="alert" hidden>Private key material is in this tab. Use test keys, not production keys. Refreshing clears the files.</p>
+      <p id="file-result" class="file-result" role="status" hidden></p>
+
+      <div class="file-toolbar">
+        <label class="sr-only" for="file-search">Search files</label>
+        <input id="file-search" type="search" placeholder="Search files">
+        <label class="sr-only" for="file-filter">Filter by type</label>
+        <select id="file-filter">
+          <option value="">All types</option>
+          <option value="certificate">Certificates</option>
+          <option value="key">Private keys</option>
+          <option value="csr">CSRs</option>
+          <option value="pkcs12">PKCS#12</option>
+          <option value="der">DER</option>
+          <option value="text">Text</option>
+          <option value="signature">Signatures</option>
+        </select>
+        <label class="sr-only" for="file-sort">Sort files</label>
+        <select id="file-sort"><option value="name">Name</option><option value="size">Size</option><option value="type">Type</option></select>
+        <button id="open-setup" type="button">Workflow inputs</button>
+      </div>
+
+      <div id="mapping-summary" class="mapping-summary"></div>
+      <p id="file-summary" class="hint"></p>
+      <div id="selection-bar" class="selection-bar" hidden>
+        <span id="selection-count">0 selected</span>
+        <button id="bulk-download" type="button">Download selected</button>
+        <button id="bulk-delete" type="button" class="danger">Delete selected</button>
+      </div>
+      <div class="file-list-head"><label><input id="select-all" type="checkbox"> <span>Name / details</span></label><span>Actions</span></div>
+      <ul id="file-list" aria-label="Files"></ul>
+
+      <div class="buttons file-bulk-actions">
+        <button id="download-all" type="button">Download all (.tar)</button>
+        <button id="export-workspace" type="button">Export workspace</button>
+        <button id="import-workspace" type="button">Import workspace</button>
+        <button id="save-browser" type="button">Save to browser</button>
+        <button id="restore-browser" type="button">Restore from browser</button>
+        <button id="forget-browser" type="button" class="danger">Forget saved</button>
+        <button id="reset-button" type="button" class="danger">Reset</button>
+      </div>
+      <p class="hint">File size is limited to 10 MB per file and 25 MB total. This is a command console, not a general shell; network commands are unavailable.</p>
+    </section>
+  </main>
+
+
+
+
+
+  <footer>
+    <a class="made-by" href="https://ma.tthewjohnson.com" target="_blank" rel="noopener noreferrer">
+      <img src="./assets/headshot.jpg" alt="Matthew Johnson" width="44" height="44">
+      <span>Made by Ma.tthewJohnson.com</span>
+    </a>
+    <span>Files and keys stay in this browser tab; refreshing clears them. No uploads or external requests.</span>
+    <span id="install-hint" class="hint">Install via your browser menu if no install button appears.</span>
+    <a href="https://github.com/engineeringstuff/openssl-wasm">Source</a>
+    <a href="https://github.com/engineeringstuff/openssl-wasm/issues">Feedback</a>
+  </footer>
+
+  <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-dialog-title">
+    <h2 id="setup-dialog-title">Set up workflow inputs</h2>
+    <p id="setup-dialog-message" class="hint"></p>
+        <label class="password-label" for="password">Bundle/key password <span>(required for Convert; never logged)</span></label>
+        <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
+        <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
+        <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
+        <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
+        <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
+        <div class="mapping">
+          <h3>Mapping</h3>
+          <p class="hint">Map uploaded files to the names used by workflows.</p>
+          <label for="map-cert">Leaf certificate → cert.pem</label>
+          <select id="map-cert" data-map="cert"></select>
+          <label for="map-key">Private key → key.pem</label>
+          <select id="map-key" data-map="key"></select>
+          <label for="map-ca-key">CA private key → ca-key.pem</label>
+          <select id="map-ca-key" data-map="ca-key"></select>
+          <label for="map-intermediate">Intermediate → intermediate.pem</label>
+          <select id="map-intermediate" data-map="intermediate"></select>
+          <label for="map-root">Root / CA certificate → root.pem</label>
+          <select id="map-root" data-map="root"></select>
+          <label for="map-chain">Chain bundle → chain.pem</label>
+          <select id="map-chain" data-map="chain"></select>
+          <label for="map-csr">CSR → request.csr</label>
+          <select id="map-csr" data-map="csr"></select>
+          <label for="map-message">Message → message.txt</label>
+          <select id="map-message" data-map="message"></select>
+        </div>
+    <div class="dialog-actions">
+      <button id="setup-save-preset" type="button">Save settings preset</button>
+      <button id="setup-load-preset" type="button">Load settings preset</button>
+      <button id="setup-open-files" type="button">Open files</button>
+      <button id="setup-done" type="button">Done</button>
+    </div>
+  </dialog>
+  <dialog id="app-dialog" aria-labelledby="app-dialog-title">
+    <form method="dialog">
+      <h2 id="app-dialog-title">Confirm</h2>
+      <p id="app-dialog-message"></p>
+      <label id="app-dialog-label" for="app-dialog-input" hidden>Value</label>
+      <input id="app-dialog-input" type="text" hidden autocomplete="off">
+      <div class="dialog-actions">
+        <button id="app-dialog-confirm" value="confirm">Continue</button>
+        <button id="app-dialog-cancel" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="workspace-dialog" aria-labelledby="workspace-dialog-title">
+    <form method="dialog">
+      <h2 id="workspace-dialog-title">Workspace password</h2>
+      <label for="workspace-password">Password</label>
+      <input id="workspace-password" type="password" autocomplete="new-password">
+      <div class="dialog-actions">
+        <button id="workspace-confirm" value="confirm">Continue</button>
+        <button id="app-dialog-cancel" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="result-panel" class="result-panel" aria-labelledby="result-title" tabindex="-1">
+    <h3 id="result-title">Result</h3>
+    <div id="result-body"></div>
+    <div id="result-files" class="result-files"></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-script" type="button" hidden>Download script</button><button id="result-report" type="button" hidden>Download report</button><button id="result-dismiss" type="button">Dismiss result</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  <script src="./workflows.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
