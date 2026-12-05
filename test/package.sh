@@ -98,6 +98,7 @@ const expected = [
   `${bin}/sbom.json.asc`,
   `${bin}/SHA256SUMS.asc`,
   `${bin}/build.json.asc`,
+  "docs/architecture.md",
   "docs/artifact-inventory.json",
   "docs/decisions/0001-artifact-retention-and-versioning.md",
   "docs/good-first-issues.md",

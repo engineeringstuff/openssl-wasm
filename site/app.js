@@ -137,6 +137,7 @@
   const importWorkspaceButton = document.getElementById("import-workspace");
   const saveBrowserButton = document.getElementById("save-browser");
   const restoreBrowserButton = document.getElementById("restore-browser");
+  const forgetBrowserButton = document.getElementById("forget-browser");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
   const setupDialog = document.getElementById("setup-dialog");
@@ -1834,11 +1835,25 @@
     }
   }
 
+  function workspaceDb() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open("openssl-wasm", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("workspace");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function workspaceStore(mode) {
+    const db = await workspaceDb();
+    return db.transaction("workspace", mode).objectStore("workspace");
+  }
+
   async function saveWorkspaceToBrowser() {
     const password = await promptDialog("Enter a password to save an encrypted copy in this browser.", { title: "Save workspace", label: "Password", confirmText: "Save" });
     if (!password) return;
     try {
-      const payload = {
+      const plaintext = {
         version: 2,
         exportedAt: new Date().toISOString(),
         mappings: [...mappedFrom.entries()],
@@ -1847,8 +1862,15 @@
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const key = await workspaceKey(password, salt);
-      const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(payload))));
-      localStorage.setItem("openssl-wasm-workspace", JSON.stringify({ version: 2, encrypted: true, salt: bytesToBase64(salt), iv: bytesToBase64(iv), data: bytesToBase64(data) }));
+      const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(plaintext))));
+      const payload = { version: 2, encrypted: true, salt: bytesToBase64(salt), iv: bytesToBase64(iv), data: bytesToBase64(data) };
+      if (new Blob([JSON.stringify(payload)]).size > 20 * 1024 * 1024) throw new Error("workspace is too large for browser storage");
+      const store = await workspaceStore("readwrite");
+      await new Promise((resolve, reject) => {
+        const request = store.put(payload, "default");
+        request.onsuccess = resolve;
+        request.onerror = () => reject(request.error);
+      });
       showFileResult("Encrypted workspace saved in this browser.");
       showToast("Encrypted workspace saved in this browser.");
     } catch (error) {
@@ -1857,12 +1879,17 @@
   }
 
   async function restoreWorkspaceFromBrowser() {
-    const stored = localStorage.getItem("openssl-wasm-workspace");
+    const store = await workspaceStore("readonly");
+    const stored = await new Promise((resolve, reject) => {
+      const request = store.get("default");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
     if (!stored) return showFileResult("No saved workspace found in this browser.", true);
     const password = await promptDialog("Enter the password for the saved workspace.", { title: "Restore workspace", label: "Password", confirmText: "Restore" });
     if (!password) return;
     try {
-      const payload = JSON.parse(stored);
+      const payload = stored;
       const key = await workspaceKey(password, base64ToBytes(payload.salt), payload.iterations || 150000);
       const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(payload.iv) }, key, base64ToBytes(payload.data));
       const workspace = JSON.parse(new TextDecoder().decode(plaintext));
@@ -2382,6 +2409,20 @@
   importWorkspaceButton.addEventListener("click", () => workspaceInput.click());
   saveBrowserButton.addEventListener("click", () => void saveWorkspaceToBrowser());
   restoreBrowserButton.addEventListener("click", () => void restoreWorkspaceFromBrowser());
+  forgetBrowserButton.addEventListener("click", async () => {
+    try {
+      const store = await workspaceStore("readwrite");
+      await new Promise((resolve, reject) => {
+        const request = store.delete("default");
+        request.onsuccess = resolve;
+        request.onerror = () => reject(request.error);
+      });
+      showFileResult("Saved browser workspace removed.");
+      showToast("Saved browser workspace removed.");
+    } catch (error) {
+      showFileResult(error instanceof Error ? error.message : String(error), true);
+    }
+  });
   workspaceInput.addEventListener("change", async () => {
     await importWorkspace(workspaceInput.files[0]);
     workspaceInput.value = "";

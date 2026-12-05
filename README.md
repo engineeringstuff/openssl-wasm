@@ -49,6 +49,7 @@ local CA/CRL, and post-quantum key and signing workflows. Files never leave the 
 - [API and embedding](docs/api.md)
 - [Workspace persistence](docs/workspace.md)
 - [Common use cases](docs/use-cases.md)
+- [Architecture](docs/architecture.md)
 - [Roadmap](ROADMAP.md)
 
 ## Requirements

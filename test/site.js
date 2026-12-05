@@ -234,6 +234,7 @@ function serve(request, response) {
       throw new Error(`unexpected external request: ${[...requestOrigins].join(", ")}`);
     }
 
+    await page.evaluate(() => { document.querySelector("#password").value = "test"; });
     for (const [version, label] of [["./bin/openssl-3.5.10/", "3.5.10"], ["./bin/openssl-4.1.1/", "4.1.1"]]) {
       await page.selectOption("#openssl-version", version);
       const versionResult = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
@@ -242,11 +243,10 @@ function serve(request, response) {
         const panel = document.querySelector("#result-panel");
         if (panel.open) document.getElementById("result-dismiss").click();
       });
-      for (const workflow of ["pqc", "cms"]) {
+      for (const workflow of ["pqc", "csr", "convert", "sign", "chain", "kem", "cms", "ca", "cms-encrypt"]) {
         await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
-        await page.waitForFunction(() => document.querySelector("#result-panel").open);
-        const result = await page.evaluate(() => document.querySelector("#result-title").textContent);
-        if (!result) throw new Error(`empty ${workflow} result on ${label}`);
+        const status = await page.textContent("#workflow-result");
+        if (status.includes("failed")) throw new Error(`${workflow} failed on ${label}: ${status}`);
         await page.evaluate(() => document.getElementById("result-dismiss").click());
       }
     }
