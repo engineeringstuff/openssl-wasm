@@ -20,7 +20,7 @@ Baseline details and methodology are in
 | Tier | Ref | State | Action |
 | --- | --- | --- | --- |
 | **Published package** | **`openssl-3.5.10`** (OpenSSL 3.5 LTS) | `linux-generic32`, 15/15 smoke checks pass | Keep / current |
-| Browser optional track | `openssl-4.1.1` (OpenSSL 4.1 non-LTS) | `linux-generic32`, 15/15 smoke checks pass | Optional; not npm latest |
+| Browser optional track | `openssl-4.1.1` (OpenSSL 4.1 non-LTS) | `linux-generic32`, 15/15 smoke checks pass | Optional; npm `next` |
 | Historical fallback | `openssl-3.1.2` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep, do not use for security-sensitive work |
 | Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep |
 | Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep as historical fallback |
@@ -150,4 +150,4 @@ were not probeable through the factory API.
 
 Final `bin/` set: `openssl-3.5.10`, `openssl-3.1.2`, `openssl-3.1.1`,
 `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
-`OpenSSL_1_1_1-stable`. The npm package ships only `openssl-3.5.10`.
+`OpenSSL_1_1_1-stable`. The default npm package ships `openssl-3.5.10`; the optional 4.1.1 package ships its own artifact under `next`.
