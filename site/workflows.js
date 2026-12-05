@@ -13,7 +13,7 @@ const WORKFLOW_MANIFEST = [
   { id: "cms-encrypt", group: "sign", groupTitle: "Sign & encrypt", label: "CMS encrypt/decrypt", description: "Encrypt a message for a certificate, decrypt it with the matching key, and compare the content.", needs: "message.txt", outputs: ["cms-key.pem", "cms-cert.pem", "message.p7m", "decrypted.txt"] },
   { id: "pqc", group: "pqc", groupTitle: "PQC & key operations", label: "PQC keygen + signing", description: "Generate ML-KEM-768 and ML-DSA-65 keypairs, sign a message, and verify the signature.", needs: "message.txt", outputs: ["mlkem.pem", "mlkem.pub", "mldsa.pem", "mldsa.pub", "message.sig"], featured: true },
   { id: "kem", group: "pqc", groupTitle: "PQC & key operations", label: "ML-KEM encap/decap", description: "Generate an ML-KEM keypair, encapsulate a shared secret, and recover it with the private key.", needs: "generated key", outputs: ["mlkem.pem", "mlkem.pub", "ciphertext.bin", "secret.enc", "secret.dec"] },
-  { id: "convert", group: "convert", groupTitle: "Convert & package", label: "PEM / DER / PKCS#12", description: "Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.", needs: "bundle password", outputs: ["mldsa.pem", "request.csr", "cert.pem", "cert.der", "bundle.p12"] },
+  { id: "convert", group: "create", groupTitle: "Create & package", label: "PEM / DER / PKCS#12", description: "Convert a certificate and key to DER and an encrypted PKCS#12 bundle, then inspect the bundle.", needs: "bundle password", outputs: ["mldsa.pem", "request.csr", "cert.pem", "cert.der", "bundle.p12"] },
 ];
 
 if (typeof window !== "undefined") window.WORKFLOW_MANIFEST = WORKFLOW_MANIFEST;

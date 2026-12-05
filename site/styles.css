@@ -275,7 +275,8 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .section-heading .workflow-jump { grid-column: 1 / -1; }
 .section-heading h2 { margin: 0; }
 .workflow-grid { display: block; }
-.workflow-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-bottom: 1rem; }
+.workflow-group { display: block; margin-bottom: .6rem; border: 1px solid var(--border); border-radius: 12px; padding: .6rem .75rem; background: #0d1728; }
+.workflow-group-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-top: .65rem; }
 .workflow-card {
   border: 1px solid var(--border);
   background: #0d1728;
@@ -299,13 +300,17 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .workflow-jump { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; font-size: .8rem; }
 .workflow-jump a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; }
 .workflow-group-title {
-  grid-column: 1 / -1;
-  margin: .5rem 0 0;
+  cursor: pointer;
   color: var(--muted);
-  font-size: .78rem;
+  font-size: .8rem;
   text-transform: uppercase;
   letter-spacing: .08em;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
 }
+.workflow-group-title::marker { color: var(--accent); }
+.workflow-group-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card-status { min-height: 1.1em; margin: .35rem 0 0; font-size: .76rem; color: var(--muted); }
 .card-status.running { color: #93c5fd; }
 .card-status.success { color: var(--accent); }
@@ -447,7 +452,7 @@ body.dragging::after {
 }
 
 @media (max-width: 900px) {
-  .workflow-group { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .workflow-group-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 }
 
 @media (max-width: 800px) {

@@ -11,15 +11,17 @@
       if (!groups.some((group) => group.id === def.group)) groups.push({ id: def.group, title: def.groupTitle });
     }
     for (const group of groups) {
-      const section = document.createElement("section");
+      const section = document.createElement("details");
       section.className = "workflow-group";
+      section.open = groups.findIndex((entry) => entry.id === group.id) === 0;
       section.setAttribute("aria-labelledby", `workflow-group-${group.id}`);
-      const heading = document.createElement("h3");
+      const heading = document.createElement("summary");
       heading.className = "workflow-group-title";
       heading.id = `workflow-group-${group.id}`;
-      heading.tabIndex = -1;
       heading.textContent = group.title;
-      section.appendChild(heading);
+      const content = document.createElement("div");
+      content.className = "workflow-group-grid";
+      section.append(heading, content);
       for (const def of workflowDefs.filter((entry) => entry.group === group.id)) {
         const card = document.createElement("article");
         card.className = `workflow-card${def.featured ? " featured" : ""}`;
@@ -46,7 +48,7 @@
         button.textContent = "Run workflow";
         button.setAttribute("aria-label", `Run ${def.label} workflow`);
         card.append(title, details, status, button);
-        section.appendChild(card);
+        content.appendChild(card);
       }
       grid.appendChild(section);
     }
@@ -280,20 +282,13 @@
   }
 
   function updateGroupCounts() {
-    for (const link of document.querySelectorAll(".workflow-jump a")) {
-      const target = document.querySelector(link.getAttribute("href"));
-      const section = target?.closest(".workflow-group") || target;
-      if (!section) continue;
+    for (const section of document.querySelectorAll(".workflow-group")) {
       const cards = [...section.querySelectorAll(".workflow-card")];
       const ready = cards.filter((card) => !card.querySelector("[data-blocked='1']")).length;
-      const label = link.dataset.label || link.textContent.replace(/\s+\d+\/\d+$/, "");
-      link.dataset.label = label;
-      link.textContent = `${label} ${ready}/${cards.length}`;
       const heading = section.querySelector(".workflow-group-title");
-      if (heading) {
-        if (!heading.dataset.label) heading.dataset.label = heading.textContent;
-        heading.textContent = `${heading.dataset.label} · ${ready}/${cards.length} ready`;
-      }
+      if (!heading) continue;
+      if (!heading.dataset.label) heading.dataset.label = heading.textContent;
+      heading.textContent = `${heading.dataset.label} · ${ready}/${cards.length} ready`;
     }
   }
 

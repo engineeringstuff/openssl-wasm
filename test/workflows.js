@@ -6,7 +6,7 @@ const manifest = require("../site/workflows.js");
 
 assert.strictEqual(manifest.length, 13, "unexpected workflow count");
 assert.strictEqual(new Set(manifest.map((workflow) => workflow.id)).size, manifest.length, "duplicate workflow id");
-const expectedGroups = ["validate", "create", "sign", "pqc", "convert"];
+const expectedGroups = ["validate", "create", "sign", "pqc"];
 assert.deepStrictEqual([...new Set(manifest.map((workflow) => workflow.group))], expectedGroups, "workflow group order drifted");
 for (const workflow of manifest) {
   assert.ok(workflow.label, `${workflow.id} has no label`);
