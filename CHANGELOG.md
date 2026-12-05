@@ -1,3 +1,10 @@
+## 4.1.1 — 2026-12-05
+
+### Added
+
+- Optional non-LTS OpenSSL 4.1.1 npm release. OpenSSL 3.5.10 remains the
+  `latest` and `lts` default; 4.1.1 is published under the `next` dist-tag.
+
 # Changelog
 
 All notable changes to this project are documented here.

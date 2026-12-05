@@ -6,28 +6,28 @@
     "component": {
       "type": "application",
       "name": "openssl-wasm",
-      "version": "3.5.10"
+      "version": "4.1.1"
     }
   },
   "components": [
     {
       "type": "library",
       "name": "openssl",
-      "version": "openssl-3.5.10",
+      "version": "openssl-4.1.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "19b21a1cde382f725223545cee1d7a4161b95b32490d6d37542d76ef1d7ec8fa"
+          "content": "5c71f4229b16c41ac379527633b4e75b63bed4ac23390fc955d4d683c8a93b78"
         },
         {
           "alg": "SHA-256",
-          "content": "5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55"
+          "content": "1b10fc513bf7a7cadbc22a45ee94eafbb2d67cac8661e051748f7f2b6f049e1f"
         }
       ],
       "properties": [
         {
           "name": "openssl:commit",
-          "value": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca"
+          "value": "e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39"
         },
         {
           "name": "openssl:platform",

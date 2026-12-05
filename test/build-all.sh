@@ -79,7 +79,7 @@ else
     pass "build-all records a failed build"
 fi
 
-list_out="$(PATH="$fake_bin:$PATH" OPENSSL_REMOTE="$remote" LIST_ONLY=1 TAG_INCLUDE='^openssl-3\.[0-9]+' TAG_EXCLUDE='3\.1\.1$' BRANCH_INCLUDE='^master$' \
+list_out="$(PATH="$fake_bin:$PATH" OPENSSL_REMOTE="$remote" LIST_ONLY=1 TAG_INCLUDE='^openssl-[0-9]+' TAG_EXCLUDE='3\.1\.1$' BRANCH_INCLUDE='^master$' \
     "$repo_root/src/build-all-tags.sh" 2>&1)" || true
 if grep -q "$ref" <<<"$list_out" \
     && grep -q 'master' <<<"$list_out" \

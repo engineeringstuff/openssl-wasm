@@ -5,7 +5,7 @@
 - Project release key fingerprint:
   `B2F8DF290EC002EAF073BA0A32499492B4926B1A`
 - Public key: `docs/keys/openssl-wasm-release.asc`
-- Current npm release: `openssl-wasm@3.5.10`
+- Current npm release in this branch: `openssl-wasm@4.1.1` (dist-tag `next`)
 - Browser optional build: OpenSSL 4.1.1 (non-LTS; not part of the npm tarball)
 - Release tag: `v3.5.10`
 - Signed pointer tag: `v3.5.10-signed`
