@@ -9,7 +9,7 @@ This repository holds the source files and generated WebAssembly (WASM) output
 for OpenSSL compiled to WASM, plus a small build system for producing artifacts
 for OpenSSL tags and branches.
 
-> **Artifact status:** The npm package ships `bin/openssl-3.5.10`. The repository
+> **Artifact status:** The npm package ships `bin/openssl-4.1.1`. The repository
 > also retains `bin/openssl-3.1.2`, `bin/openssl-3.1.1`, `bin/openssl-3.1.0`,
 > `bin/openssl-3.0.8`, `bin/OpenSSL_1_1_1w`, and `bin/OpenSSL_1_1_1-stable`
 > as historical fallbacks. Legacy artifacts were removed in Phase 4.
@@ -21,7 +21,7 @@ for OpenSSL tags and branches.
 > [`docs/supported-versions.md`](docs/supported-versions.md) for the policy and
 > [`SECURITY.md`](SECURITY.md) for vulnerability reporting.
 >
-> The npm package ships only `bin/openssl-3.5.10`; the browser workspace also
+> The npm package ships only `bin/openssl-4.1.1`; the browser workspace also
 > serves an optional `bin/openssl-4.1.1` build. The npm package does not ship
 > 4.1.1.
 
@@ -79,7 +79,7 @@ support matrix and artifact retention policy.
 
 ## Versioning
 
-The npm versions are linked to OpenSSL versions: installing `openssl-wasm@3.5.10`
+The npm versions are linked to OpenSSL versions: installing `openssl-wasm@4.1.1`
 gives you OpenSSL `3.5.10`. `bin/openssl-3.1.2`, `bin/openssl-3.1.1`, and
 `bin/openssl-3.1.0` are retained as historical fallback artifacts. Wrapper-only
 prereleases use a suffix such as `3.1.1-2` and are published with
@@ -312,7 +312,7 @@ it automatically for refs such as `openssl-3.5.10`, `OpenSSL_1_1_1-stable`, and
 
 `npm test` runs the build-system, build-tag, build-all, browser-traversal,
 package-integrity, and release-tooling tests, then the smoke suite against the
-checked-in `bin/openssl-3.5.10` artifact. `npm run test:build-system` runs only
+checked-in `bin/openssl-4.1.1` artifact. `npm run test:build-system` runs only
 the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes
 `src/`, `test/`, and `docs/`, so `test:smoke`, `test:esm`, and
 `test:build-system` work from an installed package. `test:browser` needs the
@@ -332,7 +332,7 @@ npm run test:site                 # PWA console in Chromium
 npm run test:browser:all          # Chromium, Firefox, and WebKit
 
 ./src/build-wasm2js.sh openssl-3.5.10
-node test/run.js bin/openssl-3.5.10-wasm2js
+node test/run.js bin/openssl-4.1.1-wasm2js
 
 npm run test:reproducibility    # two builds, compare artifacts + metadata
 npm run check:supply-chain      # snapshot/CA/SBOM/Playwright/audit checks
