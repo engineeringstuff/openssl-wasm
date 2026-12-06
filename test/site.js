@@ -147,6 +147,7 @@ function serve(request, response) {
       "hybrid-encrypt": "ML-KEM + AES encryption",
       "pqc-interop": "PQC interoperability checks",
       "cms-encrypt": "CMS encrypt/decrypt",
+      "trust-store": "Build trust store",
     };
     await page.click("#tab-files");
     await page.click("#open-setup");
@@ -211,6 +212,7 @@ function serve(request, response) {
       ["ocsp-request", "Offline OCSP request finished."],
       ["key-match", "Key/cert match verified."],
       ["chain-doctor", "Certificate chain doctor passed."],
+      ["revocation", "Revocation check finished:"],
     ]) {
       await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
       await page.waitForFunction((text) => document.querySelector("#workflow-result").textContent.includes(text), expected, { timeout: 60000 }).catch(async () => {
@@ -239,8 +241,22 @@ function serve(request, response) {
     if (!(await page.textContent("#terminal")).includes("review")) throw new Error("custom policy did not mark the certificate for review");
     await page.evaluate(() => document.getElementById("result-dismiss").click());
     await page.click("#tab-files");
+    await page.click("#open-setup");
+    const oldOptions = await page.locator("#map-old option").evaluateAll((nodes) => nodes.map((node) => node.value));
+    const newOptions = await page.locator("#map-new option").evaluateAll((nodes) => nodes.map((node) => node.value));
+    if (!oldOptions.includes("cert.pem") || !newOptions.includes("renewed.pem")) throw new Error(`mapping options missing: old=${oldOptions.join(",")} new=${newOptions.join(",")}`);
+    await page.selectOption("#map-old", "cert.pem");
+    await page.selectOption("#map-new", "renewed.pem");
+    await page.click("#setup-done");
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("cert-diff"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("Certificate diff finished"));
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
+    await page.click("#tab-files");
     const filesText = await page.textContent("#file-list");
-    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m", "decrypted.txt", "csr-review.md", "pqc-migration.md", "cert-policy.md", "renewed.pem", "ocsp.req", "bundle-merged.p12"]) {
+    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m", "decrypted.txt", "csr-review.md", "pqc-migration.md", "cert-policy.md", "renewed.pem", "ocsp.req", "bundle-merged.p12", "trust-store.pem", "revocation.md", "cert-diff.md"]) {
       if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);
     }
 

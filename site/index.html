@@ -196,6 +196,10 @@
           <select id="policy-preset">
             <option value="">Choose a preset…</option>
             <option value="strict">Strict modern PKI</option>
+            <option value="webpki">Web PKI baseline</option>
+            <option value="iot">IoT device baseline</option>
+            <option value="codesign">Code-signing baseline</option>
+            <option value="pqc">PQC transition</option>
             <option value="legacy">Legacy-tolerant review</option>
           </select>
           <button id="policy-preset-apply" type="button">Apply preset</button>
@@ -225,6 +229,12 @@
           <select id="map-p12" data-map="p12"></select>
           <label for="map-response">OCSP response → ocsp.resp</label>
           <select id="map-response" data-map="response"></select>
+          <label for="map-old">Old certificate → old.pem</label>
+          <select id="map-old" data-map="old"></select>
+          <label for="map-new">New certificate → new.pem</label>
+          <select id="map-new" data-map="new"></select>
+          <label for="map-crl">CRL → ca.crl</label>
+          <select id="map-crl" data-map="crl"></select>
           <label for="map-policy">Policy pack → policy.json</label>
           <select id="map-policy" data-map="policy"></select>
         </div>
@@ -263,7 +273,7 @@
     <div id="result-body"></div>
     <div id="result-files" class="result-files"></div>
     <div id="result-next" class="result-next" hidden></div>
-    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-script" type="button" hidden>Download script</button><button id="result-report" type="button" hidden>Download report</button><button id="result-sign-report" type="button" hidden>Sign report</button><button id="result-dismiss" type="button">Dismiss result</button></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-script" type="button" hidden>Download script</button><button id="result-report" type="button" hidden>Download report</button><button id="result-redacted" type="button" hidden>Shareable report</button><button id="result-sign-report" type="button" hidden>Sign report</button><button id="result-dismiss" type="button">Dismiss result</button></div>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>

@@ -132,6 +132,7 @@
   const resultOpenFilesButton = document.getElementById("result-open-files");
   const resultScriptButton = document.getElementById("result-script");
   const resultReportButton = document.getElementById("result-report");
+  const resultRedactedButton = document.getElementById("result-redacted");
   const resultSignReportButton = document.getElementById("result-sign-report");
   const resultDismissButton = document.getElementById("result-dismiss");
   let lastWorkflowName = "";
@@ -209,6 +210,9 @@
     p12: ["pkcs12"],
     policy: ["text", "file"],
     response: ["der", "file", "signature"],
+    old: ["certificate", "der"],
+    new: ["certificate", "der"],
+    crl: ["file", "text"],
   };
   const mapTargets = {
     cert: "cert.pem",
@@ -222,6 +226,9 @@
     message: "message.txt",
     p12: "bundle.p12",
     response: "ocsp.resp",
+    old: "old.pem",
+    new: "new.pem",
+    crl: "ca.crl",
     policy: "policy.json",
   };
   let base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
@@ -293,6 +300,9 @@
     if (name === "chain-doctor") return files.has("cert.pem") && (files.has("root.pem") || files.has("chain.pem")) ? null : "Needs leaf + root/chain";
     if (name === "ocsp-request") return files.has("cert.pem") && files.has("ca.pem") ? null : "Needs cert.pem + ca.pem";
     if (name === "ocsp-verify") return files.has("ocsp.resp") && files.has("cert.pem") && files.has("ca.pem") ? null : "Needs ocsp.resp + cert.pem + ca.pem";
+    if (name === "cert-diff") return files.has("old.pem") && files.has("new.pem") ? null : "Needs old.pem + new.pem";
+    if (name === "revocation") return files.has("cert.pem") && files.has("ca.pem") && (files.has("ca.crl") || files.has("ocsp.resp")) ? null : "Needs cert.pem + ca.pem + CRL/response";
+    if (name === "trust-store") return hasCertificate ? null : "Needs a certificate";
     if (name === "cert-renew") return files.has("cert.pem") && files.has("key.pem") && files.has("ca.pem") && files.has("ca-key.pem") ? null : "Needs cert.pem + key.pem + CA";
     if (name === "chain-builder") {
       const missing = [];
@@ -447,6 +457,9 @@
     "cert-renew": ["chain-doctor", "tls"],
     "ocsp-request": ["chain-doctor"],
     "ocsp-verify": ["chain-doctor"],
+    "cert-diff": ["tls", "cert-policy"],
+    revocation: ["chain-doctor", "cert-renew"],
+    "trust-store": ["chain-builder"],
   };
 
   function beginWorkflow(name, label) {
@@ -487,6 +500,7 @@
     resultNext.hidden = nextSteps.length === 0;
     resultScriptButton.hidden = lastWorkflowCommands.length === 0;
     resultReportButton.hidden = false;
+    resultRedactedButton.hidden = false;
     resultSignReportButton.hidden = false;
     const outputs = (workflowOutputs[workflowName] || []).filter((name) => files.has(name));
     if (outputs.length) {
@@ -1551,6 +1565,154 @@
     }
   }
 
+  async function certificateFields(name) {
+    const result = await runOpenSSL(["x509", "-in", name, "-noout", "-subject", "-issuer", "-serial", "-dates", "-fingerprint", "-sha256", "-ext", "subjectAltName", "-ext", "extendedKeyUsage"]);
+    if (!result || result.code !== 0) throw new Error(`could not read ${name}`);
+    const field = (label) => (result.stdout.match(new RegExp(`^${label}=(.+)$`, "m")) || [])[1] || "";
+    return {
+      subject: field("subject"), issuer: field("issuer"), serial: field("serial"),
+      notBefore: field("notBefore"), notAfter: field("notAfter"), fingerprint: field("sha256 Fingerprint"),
+      san: /DNS:|IP Address:/.test(result.stdout) ? "present" : "absent",
+      eku: /TLS Web Server Authentication|serverAuth|Code Signing/.test(result.stdout) ? "present" : "absent",
+    };
+  }
+
+  async function runCertDiff() {
+    sessionTouched = true;
+    lastWorkflowCommands = ["openssl x509 -in old.pem -noout -text", "openssl x509 -in new.pem -noout -text"];
+    lastWorkflowLabel = "Certificate diff";
+    setRunning(true);
+    beginWorkflow("cert-diff", "Certificate diff");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Comparing certificates…";
+    append("--- Certificate diff workflow ---");
+    try {
+      if (!files.has("old.pem") || !files.has("new.pem")) throw new Error("map old.pem and new.pem first");
+      const old = await certificateFields("old.pem");
+      const next = await certificateFields("new.pem");
+      const fields = ["subject", "issuer", "serial", "notBefore", "notAfter", "fingerprint", "san", "eku"];
+      const rows = fields.map((field) => [field, old[field] || "", next[field] || "", old[field] === next[field] ? "same" : "changed"]);
+      const changed = rows.filter((row) => row[3] === "changed");
+      const report = [
+        "# Certificate diff", "",
+        `- Old SHA-256: ${old.fingerprint}`,
+        `- New SHA-256: ${next.fingerprint}`,
+        `- Changed fields: ${changed.length ? changed.map((row) => row[0]).join(", ") : "none"}`, "",
+        "| Field | Old | New | Status |", "| --- | --- | --- | --- |",
+        ...rows.map((row) => `| ${row.join(" | ")} |`),
+      ].join("\n") + "\n";
+      files.set("cert-diff.md", new TextEncoder().encode(report));
+      renderFiles();
+      showResult("Certificate diff", tableContent(["field", "old", "new", "status"], rows, "Certificate comparison"), "cert-diff");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = `Certificate diff finished: ${changed.length} changed field(s).`;
+      finishWorkflow("cert-diff", true, "Certificate diff report is ready.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Certificate diff failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("cert-diff", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runRevocation() {
+    sessionTouched = true;
+    lastWorkflowCommands = ["openssl verify -crl_check -CAfile ca.pem -CRLfile ca.crl cert.pem"];
+    lastWorkflowLabel = "Revocation check";
+    setRunning(true);
+    beginWorkflow("revocation", "Revocation check");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Checking revocation…";
+    append("--- Revocation workflow ---");
+    try {
+      if (!files.has("cert.pem") || !files.has("ca.pem")) throw new Error("map cert.pem and ca.pem first");
+      let status = "unknown";
+      let detail = "";
+      if (files.has("ca.crl")) {
+        const result = await runOpenSSL(["verify", "-crl_check", "-CAfile", "ca.pem", "-CRLfile", "ca.crl", "cert.pem"]);
+        const revoked = Boolean(result && result.code !== 0 && /revoked/i.test(result.stderr || ""));
+        status = revoked ? "revoked" : result?.code === 0 ? "good" : "invalid";
+        detail = result?.stderr || result?.stdout || "";
+      } else if (files.has("ocsp.resp")) {
+        lastWorkflowCommands = ["openssl ocsp -respin ocsp.resp -CAfile ca.pem -no_nonce -text"];
+        const result = await runOpenSSL(["ocsp", "-respin", "ocsp.resp", "-CAfile", "ca.pem", "-no_nonce", "-text"]);
+        const output = `${result?.stdout || ""}\n${result?.stderr || ""}`;
+        if (!result || result.code !== 0 || !/Response verify OK/i.test(output)) throw new Error("OCSP response did not verify");
+        status = (/Cert Status:\s*([^\n]+)/i.exec(output) || [])[1] || "unknown";
+        detail = output.split("\n").find((line) => /Cert Status:/i.test(line)) || "";
+      } else {
+        throw new Error("map ca.crl or ocsp.resp first");
+      }
+      const report = [
+        "# Revocation check", "",
+        `- Checked at: ${new Date().toISOString()}`,
+        `- Certificate: cert.pem`,
+        `- Status: ${status}`, "",
+        "Local check only; confirm responder/CRL freshness and source trust independently.",
+      ].join("\n") + "\n";
+      files.set("revocation.md", new TextEncoder().encode(report));
+      renderFiles();
+      showResult("Revocation check", checksContent([
+        { name: "Certificate status", ok: /good|valid/i.test(status), detail: status },
+        { name: "Revocation source", ok: true, detail: files.has("ca.crl") ? "ca.crl" : "ocsp.resp" },
+      ]), "revocation");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = `Revocation check finished: ${status}.`;
+      finishWorkflow("revocation", true, "Revocation report is ready.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Revocation check failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("revocation", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runTrustStore() {
+    sessionTouched = true;
+    lastWorkflowCommands = ["# trust-store.pem is generated locally from certificate blocks"];
+    lastWorkflowLabel = "Build trust store";
+    setRunning(true);
+    beginWorkflow("trust-store", "Build trust store");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Building trust store…";
+    append("--- Build trust store workflow ---");
+    try {
+      const entries = [...files.entries()].filter(([name, bytes]) => !isInternal(name) && ["certificate", "der"].includes(fileKind(name, bytes)));
+      if (entries.length === 0) throw new Error("add at least one certificate");
+      const blocks = [];
+      const manifest = [];
+      for (const [name, bytes] of entries) {
+        if (fileKind(name, bytes) === "certificate") {
+          const certs = splitPemCertificates(bytes);
+          blocks.push(...certs);
+          manifest.push({ file: name, certificates: certs.length });
+        }
+      }
+      if (blocks.length === 0) throw new Error("no PEM certificates found; convert DER inputs first");
+      const pem = new Uint8Array(blocks.reduce((sum, block) => sum + block.byteLength, 0));
+      let offset = 0;
+      for (const block of blocks) { pem.set(block, offset); offset += block.byteLength; }
+      files.set("trust-store.pem", pem);
+      files.set("trust-store.json", new TextEncoder().encode(JSON.stringify({ generatedAt: new Date().toISOString(), certificates: blocks.length, sources: manifest }, null, 2) + "\n"));
+      renderFiles();
+      showResult("Build trust store", checksContent([
+        { name: "Certificates bundled", ok: true, detail: String(blocks.length) },
+        { name: "Output", ok: true, detail: "trust-store.pem + trust-store.json" },
+      ]), "trust-store");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = `Trust store built with ${blocks.length} certificate(s).`;
+      finishWorkflow("trust-store", true, "Trust store outputs are listed under Files.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Trust store failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("trust-store", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function runOcspVerify() {
     sessionTouched = true;
     lastWorkflowCommands = ["openssl ocsp -respin ocsp.resp -CAfile ca.pem -no_nonce -text", "openssl x509 -in cert.pem -noout -serial"];
@@ -1773,6 +1935,18 @@
     }
     if (name === "ocsp-verify") {
       await runOcspVerify();
+      return;
+    }
+    if (name === "cert-diff") {
+      await runCertDiff();
+      return;
+    }
+    if (name === "revocation") {
+      await runRevocation();
+      return;
+    }
+    if (name === "trust-store") {
+      await runTrustStore();
       return;
     }
     if (name === "inventory") {
@@ -2628,6 +2802,16 @@
       if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
       if (!files.has("ca.pem")) return ["map-ca", "issuer ca.pem"];
     }
+    if (name === "cert-diff") {
+      if (!files.has("old.pem")) return ["map-old", "old.pem"];
+      if (!files.has("new.pem")) return ["map-new", "new.pem"];
+    }
+    if (name === "revocation") {
+      if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
+      if (!files.has("ca.pem")) return ["map-ca", "issuer ca.pem"];
+      if (!files.has("ca.crl") && !files.has("ocsp.resp")) return ["map-crl", "CRL or OCSP response"];
+    }
+    if (name === "trust-store" && ![...files.entries()].some(([file, bytes]) => ["certificate", "der"].includes(fileKind(file, bytes)))) return ["setup-open-files", "a certificate file"];
     if (name === "cert-renew") {
       if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
       if (!files.has("key.pem")) return ["map-key", "key.pem"];
@@ -2709,6 +2893,19 @@
   downloadHistoryButton.addEventListener("click", async () => {
     await evidenceQueue;
     downloadBlob(new Blob([JSON.stringify({ generatedAt: new Date().toISOString(), results: resultHistory }, null, 2)], { type: "application/json" }), "openssl-wasm-evidence.json");
+  });
+  resultRedactedButton.addEventListener("click", () => {
+    const report = [
+      `# ${lastWorkflowLabel || "OpenSSL workflow"} shareable summary`,
+      `OpenSSL: ${versionSelect.options[versionSelect.selectedIndex].textContent}`,
+      `Workflow: ${lastWorkflowName || "unknown"}`,
+      `Generated: ${new Date().toISOString()}`,
+      "",
+      "This summary omits file names, commands, and key material.",
+      "",
+      resultBody.textContent.trim(),
+    ].join("\n") + "\n";
+    downloadBlob(new Blob([report], { type: "text/markdown" }), `${(lastWorkflowLabel || "openssl-workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-shareable.md`);
   });
   resultSignReportButton.addEventListener("click", async () => {
     if (running) return;
@@ -2837,6 +3034,10 @@
     if (running) return;
     const presets = {
       strict: { name: "strict", rules: { minimumRsaBits: 3072, allowSha1Signatures: false, requireSan: true, requireServerAuthEku: true, maximumValidityDays: 397 } },
+      webpki: { name: "webpki", rules: { minimumRsaBits: 2048, allowSha1Signatures: false, requireSan: true, requireServerAuthEku: true, maximumValidityDays: 398 } },
+      iot: { name: "iot", rules: { minimumRsaBits: 3072, allowSha1Signatures: false, requireSan: true, requireServerAuthEku: false, maximumValidityDays: 825 } },
+      codesign: { name: "codesign", rules: { minimumRsaBits: 3072, allowSha1Signatures: false, requireSan: false, requireServerAuthEku: false, maximumValidityDays: 825 } },
+      pqc: { name: "pqc", rules: { minimumRsaBits: 3072, allowSha1Signatures: false, requireSan: true, requireServerAuthEku: true, maximumValidityDays: 397 } },
       legacy: { name: "legacy", rules: { minimumRsaBits: 2048, allowSha1Signatures: true, requireSan: false, requireServerAuthEku: false, maximumValidityDays: 825 } },
     };
     const preset = presets[document.getElementById("policy-preset").value];

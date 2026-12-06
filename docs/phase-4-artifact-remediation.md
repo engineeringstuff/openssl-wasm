@@ -56,7 +56,7 @@ Total size is roughly 15 MB including metadata.
 
 ## Verification
 
-- `npm test`: 25 workflow-manifest, 34 build-system, 10 build-tag, 4 build-all,
+- `npm test`: 28 workflow-manifest, 34 build-system, 10 build-tag, 4 build-all,
   14 browser-traversal, 3 KAT, 7 evidence, 2 HSM, 8 interop, 6 PQC, 8 native-parity (when native
   PQC algorithms are available), 11 package, 22 release, an air-gap test, and
   15 smoke checks.
