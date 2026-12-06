@@ -42,6 +42,18 @@ if [[ "$build_ref" != "$name" ]]; then
     echo "error: build.json ref $build_ref does not match package artifact $name" >&2
     exit 1
 fi
+expected_commit="${EXPECTED_RELEASE_COMMIT:?set EXPECTED_RELEASE_COMMIT to the upstream commit being released}"
+actual_commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "../bin/$name/build.json" | head -n 1)"
+if [[ "$actual_commit" != "$expected_commit" ]]; then
+    echo "error: artifact commit $actual_commit does not match EXPECTED_RELEASE_COMMIT $expected_commit" >&2
+    exit 1
+fi
+expected_image="${EXPECTED_RELEASE_IMAGE_ID:?set EXPECTED_RELEASE_IMAGE_ID to the pinned build image}"
+actual_image="$(sed -n 's/.*"imageId": "\([^"]*\)".*/\1/p' "../bin/$name/provenance.json" | head -n 1)"
+if [[ "$actual_image" != "$expected_image" ]]; then
+    echo "error: artifact image $actual_image does not match EXPECTED_RELEASE_IMAGE_ID $expected_image" >&2
+    exit 1
+fi
 expected_version="$(expected_version_for_ref "$name")"
 if [[ -z "$expected_version" ]]; then
     echo "error: no expected OpenSSL version for $name" >&2

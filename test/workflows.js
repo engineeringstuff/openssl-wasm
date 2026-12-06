@@ -4,7 +4,7 @@
 const assert = require("assert");
 const manifest = require("../site/workflows.js");
 
-assert.strictEqual(manifest.length, 28, "unexpected workflow count");
+assert.strictEqual(manifest.length, 33, "unexpected workflow count");
 assert.strictEqual(new Set(manifest.map((workflow) => workflow.id)).size, manifest.length, "duplicate workflow id");
 const expectedGroups = ["validate", "create", "sign", "pqc"];
 assert.deepStrictEqual([...new Set(manifest.map((workflow) => workflow.group))], expectedGroups, "workflow group order drifted");

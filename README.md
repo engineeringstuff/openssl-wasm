@@ -10,9 +10,10 @@ for OpenSSL compiled to WASM, plus a small build system for producing artifacts
 for OpenSSL tags and branches.
 
 > **Artifact status:** The npm package ships `bin/openssl-3.5.10`. The repository
-> also retains `bin/openssl-3.1.2`, `bin/openssl-3.1.1`, `bin/openssl-3.1.0`,
-> `bin/openssl-3.0.8`, `bin/OpenSSL_1_1_1w`, and `bin/OpenSSL_1_1_1-stable`
-> as historical fallbacks. Legacy artifacts were removed in Phase 4.
+> also retains `bin/openssl-4.1.1`, `bin/openssl-3.1.2`, `bin/openssl-3.1.1`,
+> `bin/openssl-3.1.0`, `bin/openssl-3.0.8`, `bin/OpenSSL_1_1_1w`, and
+> `bin/OpenSSL_1_1_1-stable`. The 4.1.1 artifact is optional and unsigned;
+> the 3.1/3.0/1.1.1 artifacts are historical fallbacks.
 >
 > **Security support:** “Supported” here means built and tested by this project,
 > not upstream-supported. OpenSSL 3.5 is the current LTS line; the 3.1, 3.0, and
@@ -68,6 +69,8 @@ local CA/CRL, and post-quantum key and signing workflows. Files never leave the 
 - Docker with a running daemon for builds.
 - Node.js 20+ for builds, smoke tests, and npm package usage.
 - GnuPG for signing regression tests (`npm run test:release`).
+- Native `openssl` for native-parity, signature, and HSM tests
+  (`REQUIRE_NATIVE_OPENSSL=1` is used by the release test scripts).
 - A modern browser or Node.js runtime with WebAssembly BigInt support for the
   generated module.
 
@@ -76,7 +79,8 @@ local CA/CRL, and post-quantum key and signing workflows. Files never leave the 
 - `bin/` — generated WASM artifacts and build logs.
 - `src/` — Docker image, build scripts, embedded config, and a runnable example.
 - `test/` — on-demand smoke, browser, worker, ESM, build, package, release, and supply-chain tests.
-- `docs/` — overview, threat model, browser support, security maintenance, performance, release trust, support matrix, and release policy.
+- `docs/` — overview, threat model, browser support, security maintenance, performance, release trust, support matrix, policy packs, evidence, and release policy.
+- `deploy/` — header-capable hosting examples for the generated site.
 - `ROADMAP.md` — current priorities and non-goals.
 - `site/` — static PWA console and its GitHub Pages build output (`site/dist` is generated).
 - `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` — project governance.
@@ -296,7 +300,8 @@ active release branches (`master`, `openssl-<major>.<minor>`, and
 - `TAG_INCLUDE` / `TAG_EXCLUDE` and `BRANCH_INCLUDE` / `BRANCH_EXCLUDE` are
   awk regex filters.
 - `./src/build-matrix.sh` rebuilds and smoke-tests the default supported set:
-  `openssl-3.5.10`, `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
+  `openssl-3.5.10`, `openssl-4.1.1`, `openssl-3.1.2`, `openssl-3.1.1`,
+  `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
   `OpenSSL_1_1_1-stable`. Pass refs to override the set.
 
 Some historical tags may not compile with the pinned toolchain; failed refs are
@@ -324,10 +329,10 @@ Set `OPENSSL_EXPECTED_VERSION` to assert a specific version. `src/ci.sh` derives
 it automatically for refs such as `openssl-3.5.10`, `OpenSSL_1_1_1-stable`, and
 `OpenSSL_1_0_2u`.
 
-`npm test` runs the workflow-manifest, build-system, build-tag, build-all,
-browser-traversal, KAT, PQC, native-parity, package-integrity, and
-release-tooling tests, then the smoke suite against the checked-in
-`bin/openssl-3.5.10` artifact. `npm run test:build-system` runs only
+`npm test` runs the 33 workflow-manifest, build-system, build-tag, build-all,
+browser-traversal, KAT, evidence, HSM, signature, interop, PQC, native-parity,
+package-integrity, release-tooling, and air-gap tests, then the smoke suite
+against the checked-in `bin/openssl-3.5.10` artifact. `npm run test:build-system` runs only
 the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes
 `src/`, `test/`, and `docs/`, so `test:smoke`, `test:esm`, and
 `test:build-system` work from an installed package. `test:browser` needs the
@@ -344,7 +349,8 @@ npx playwright install chromium   # or use the installed Chrome channel
 npm run test:browser              # Chromium browser + worker
 npm run test:browser:example      # standalone examples/browser/ page
 npm run test:site                 # PWA console in Chromium
-npm run test:browser:all          # Chromium, Firefox, and WebKit
+npm run test:site:all             # PWA console in Chromium, Firefox, and WebKit
+npm run test:browser:all          # browser harness in Chromium, Firefox, and WebKit
 
 ./src/build-wasm2js.sh openssl-3.5.10
 node test/run.js bin/openssl-3.5.10-wasm2js
@@ -360,9 +366,9 @@ npm run size                   # report artifact/package sizes
 npm run test:visual            # screenshot regression check
 ```
 
-WASM2JS is a verification-only artifact and is not part of the npm package. See
-[`docs/phase-5-verification.md`](docs/phase-5-verification.md) for the browser,
-worker, ESM, and WASM2JS results and the runtime matrix.
+WASM2JS is a verification-only artifact and is not part of the npm package.
+`docs/phase-5-verification.md` is historical evidence; current artifact
+verification is covered by the reproducibility and smoke tests.
 
 ## How does it work?
 
@@ -465,7 +471,7 @@ bin/
 ```
 
 The npm package ships the default runtime, checksums, build metadata,
-provenance, and SBOM, plus `src/`, `test/`, and `docs/`; completion markers and
+provenance, and SBOM, plus `src/`, `test/`, `docs/`, and `deploy/`; completion markers and
 logs stay in the repository. Add `OUTPUT_ROOT`
 to point bulk builds at a different output root.
 

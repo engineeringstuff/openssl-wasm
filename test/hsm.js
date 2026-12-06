@@ -9,6 +9,10 @@ const { spawnSync } = require("child_process");
 const root = path.resolve(__dirname, "..");
 const native = process.env.OPENSSL_BIN || "openssl";
 if (spawnSync(native, ["version"], { stdio: "ignore" }).status !== 0) {
+  if (process.env.REQUIRE_NATIVE_OPENSSL === "1") {
+    console.error("FAIL HSM helper: native OpenSSL is required but unavailable");
+    process.exit(1);
+  }
   console.log("SKIP HSM helper: native openssl not available");
   process.exit(0);
 }

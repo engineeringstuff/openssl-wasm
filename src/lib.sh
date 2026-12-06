@@ -48,6 +48,10 @@ sha256_text() {
 }
 
 sha256_file() {
+    if [[ ! -f "$1" || -L "$1" ]]; then
+        echo "error: refusing to hash non-regular file: $1" >&2
+        return 1
+    fi
     if command -v shasum >/dev/null 2>&1; then
         shasum -a 256 "$1" | awk '{ print $1 }'
     elif command -v sha256sum >/dev/null 2>&1; then
@@ -324,6 +328,9 @@ verify_artifact() {
     local js_sha
     local wasm_sha=""
 
+    if [[ -L "$dir/openssl.js" || -L "$dir/SHA256SUMS" || -L "$dir/build.json" || -L "$dir/openssl.wasm" ]]; then
+        return 1
+    fi
     if [[ ! -s "$dir/openssl.js" || ! -f "$dir/SHA256SUMS" || ! -f "$dir/build.json" ]]; then
         return 1
     fi

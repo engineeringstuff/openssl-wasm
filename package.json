@@ -8,7 +8,7 @@
     "tag": "latest"
   },
   "scripts": {
-    "test": "npm run test:workflows && npm run test:build-system && npm run test:build-tag && npm run test:build-all && npm run test:browser-traversal && npm run test:kat && npm run test:evidence && npm run test:hsm && npm run test:interop && npm run test:pqc && npm run test:native-parity && npm run test:package && npm run test:release && npm run test:airgap && node test/run.js",
+    "test": "npm run test:workflows && npm run test:build-system && npm run test:build-tag && npm run test:build-all && npm run test:browser-traversal && npm run test:kat && npm run test:evidence && npm run test:hsm && npm run test:signature && npm run test:interop && npm run test:pqc && npm run test:native-parity && npm run test:package && npm run test:release && npm run test:airgap && npm run test:inventory && node test/run.js",
     "test:workflows": "node test/workflows.js",
     "test:build-system": "bash test/build-system.sh",
     "test:build-tag": "bash test/build-tag.sh",
@@ -36,7 +36,7 @@
     "build:image": "./src/build-image.sh",
     "build:tag": "./src/build-tag.sh",
     "build:wasm2js": "./src/build-wasm2js.sh",
-    "test:native-parity": "node test/native-parity.js",
+    "test:native-parity": "REQUIRE_NATIVE_OPENSSL=1 node test/native-parity.js",
     "test:kat": "node test/kat.js",
     "publish:provenance": "./src/publish-provenance.sh",
     "verify:evidence": "node src/verify-evidence.js",
@@ -45,10 +45,15 @@
     "hsm:review": "./src/hsm-ceremony.sh",
     "size": "./src/report-size.sh",
     "test:visual": "node test/visual.js",
-    "test:hsm": "node test/hsm.js",
+    "test:hsm": "REQUIRE_NATIVE_OPENSSL=1 node test/hsm.js",
     "test:airgap": "bash test/airgap.sh",
     "test:interop": "node test/interop.js",
-    "test:site:all": "npm run test:site && npm run test:site:firefox && npm run test:site:webkit"
+    "test:site:all": "npm run test:site && npm run test:site:firefox && npm run test:site:webkit",
+    "ct:lookup": "node src/ct-lookup.js",
+    "test:site:firefox": "PLAYWRIGHT_BROWSER=firefox node test/site.js",
+    "test:site:webkit": "PLAYWRIGHT_BROWSER=webkit node test/site.js",
+    "test:signature": "REQUIRE_NATIVE_OPENSSL=1 node test/signature.js",
+    "test:inventory": "bash test/inventory.sh"
   },
   "repository": {
     "type": "git",

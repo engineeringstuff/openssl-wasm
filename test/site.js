@@ -4,6 +4,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
+const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
@@ -17,6 +18,10 @@ try {
 
 const root = path.resolve(__dirname, "..");
 const site = path.join(root, "site", "dist");
+const approverFixture = fs.mkdtempSync(path.join(os.tmpdir(), "openssl-wasm-approver-"));
+const approverKey = path.join(approverFixture, "approver2-key.pem");
+const approverCert = path.join(approverFixture, "approver2.pem");
+execFileSync(process.env.OPENSSL_BIN || "openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=SecondApprover", "-days", "1", "-keyout", approverKey, "-out", approverCert], { stdio: "ignore" });
 const axePath = require.resolve("axe-core/axe.min.js");
 const securityHeaders = {
   "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
@@ -112,7 +117,7 @@ function serve(request, response) {
     await page.selectOption("#openssl-version", "./bin/openssl-4.1.1/");
     const switchVersion = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
     if (!switchVersion || !switchVersion.stdout.includes("OpenSSL 4.1.1")) throw new Error("4.1.1 version switch failed");
-    await page.waitForFunction(() => document.querySelector("#artifact-status").textContent.includes("unsigned"));
+    await page.waitForFunction(() => document.querySelector("#artifact-status").textContent.includes("Hash-matched · openssl-4.1.1"));
     await page.selectOption("#openssl-version", "./bin/openssl-3.5.10/");
     const switchBack = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
     if (!switchBack || !switchBack.stdout.includes("OpenSSL 3.5.10")) throw new Error("3.5.10 version switch failed");
@@ -138,6 +143,7 @@ function serve(request, response) {
       cms: "CMS sign + verify",
       ca: "Local CA + CRL (revokes leaf)",
       "csr-review": "CSR ceremony review",
+      "enrollment-handoff": "Enrollment handoff",
       "csr-sign": "Sign uploaded CSR",
       inventory: "Certificate inventory",
       "pqc-migration": "PQC migration report",
@@ -148,6 +154,7 @@ function serve(request, response) {
       "pqc-interop": "PQC interoperability checks",
       "cms-encrypt": "CMS encrypt/decrypt",
       "trust-store": "Build trust store",
+      "renewal-monitor": "Renewal monitor",
     };
     await page.click("#tab-files");
     await page.click("#open-setup");
@@ -198,6 +205,11 @@ function serve(request, response) {
     await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("evidence.sig"));
     await page.evaluate(() => window.__CONSOLE_RUN__("pkeyutl -verify -rawin -certin -in evidence.md -inkey cert.pem -sigfile evidence.sig"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Verified Successfully"));
+    await page.evaluate(() => document.getElementById("result-verify-evidence").click());
+    await page.waitForFunction(() => document.querySelector("#file-result").textContent.includes("Evidence signature verified."));
+    await page.evaluate(() => window.__CONSOLE_RUN__("rm evidence.sig"));
+    await page.evaluate(() => document.getElementById("result-verify-evidence").click());
+    await page.waitForFunction(() => document.querySelector("#file-result").textContent.includes("Evidence signature verification failed"));
     if (await page.locator("#result-next button").count() === 0) throw new Error("guided next-step action was not shown");
     await page.evaluate(() => document.getElementById("result-dismiss").click());
     await page.waitForFunction(() => !document.querySelector("#result-panel").open);
@@ -211,6 +223,7 @@ function serve(request, response) {
       ["cert-renew", "Certificate renewal finished."],
       ["ocsp-request", "Offline OCSP request finished."],
       ["key-match", "Key/cert match verified."],
+      ["approval", "Approval record created and signed."],
       ["chain-doctor", "Certificate chain doctor passed."],
       ["revocation", "Revocation check finished:"],
     ]) {
@@ -224,6 +237,27 @@ function serve(request, response) {
         if (result.open) document.getElementById("result-dismiss").click();
       });
     }
+    await page.setInputFiles("#file-input", [
+      approverCert,
+      approverKey,
+    ]);
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("approver2.pem"));
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("approval"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("two signatures"));
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
+    await page.click("#open-setup");
+    await page.selectOption("#policy-preset", "dual");
+    await page.click("#policy-preset-apply");
+    await page.click("#setup-done");
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("csr-sign"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("signed.pem created and verified"));
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
     await page.click("#open-setup");
     await page.selectOption("#policy-preset", "strict");
     await page.click("#policy-preset-apply");
@@ -254,9 +288,11 @@ function serve(request, response) {
       const result = document.querySelector("#result-panel");
       if (result.open) document.getElementById("result-dismiss").click();
     });
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("ct-sct"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("contains no embedded SCTs"));
     await page.click("#tab-files");
     const filesText = await page.textContent("#file-list");
-    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m", "decrypted.txt", "csr-review.md", "pqc-migration.md", "cert-policy.md", "renewed.pem", "ocsp.req", "bundle-merged.p12", "trust-store.pem", "revocation.md", "cert-diff.md"]) {
+    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m", "decrypted.txt", "csr-review.md", "pqc-migration.md", "cert-policy.md", "renewed.pem", "ocsp.req", "bundle-merged.p12", "trust-store.pem", "revocation.md", "cert-diff.md", "approval.json", "approval.sig", "enrollment-handoff.md", "renewal-monitor.md", "renewal-monitor.json"]) {
       if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);
     }
 
@@ -475,11 +511,67 @@ function serve(request, response) {
       if (result.open) document.getElementById("result-dismiss").click();
     });
     await page.click("#tab-files");
+    await page.setInputFiles("#file-input", {
+      name: "inventory.json",
+      mimeType: "application/json",
+      buffer: fs.readFileSync(path.join(root, "test", "fixtures", "k8s-secret.json")),
+    });
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("inventory.json"));
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("batch-import"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("Batch import finished"));
+    if (!(await page.textContent("#file-list")).includes("k8s-tls.crt")) throw new Error("Kubernetes secret import did not create a certificate");
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
     await page.evaluate(() => { window.__AUTO_CONFIRM = false; });
+    await page.click("#save-browser");
+    await page.waitForSelector("#app-dialog[open]");
+    await page.fill("#app-dialog-input", "browserpass");
+    await page.click("#app-dialog-confirm");
+    await page.waitForFunction(() => document.querySelector("#file-result").textContent.includes("Encrypted workspace saved"));
+    const storedWorkspace = await page.evaluate(async () => new Promise((resolve, reject) => {
+      const request = indexedDB.open("openssl-wasm", 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const all = db.transaction("workspace", "readonly").objectStore("workspace").getAll();
+        all.onsuccess = () => resolve(JSON.stringify(all.result));
+        all.onerror = () => reject(all.error);
+      };
+    }));
+    if (!storedWorkspace.includes("encrypted")) throw new Error(`browser workspace was not stored: ${storedWorkspace}`);
+    if (storedWorkspace.includes("browserpass") || storedWorkspace.includes("mldsa.pem")) throw new Error("saved workspace contains plaintext or password material");
+    await page.click("#reset-button");
+    await page.waitForSelector("#app-dialog[open]");
+    await page.click("#app-dialog-confirm");
+    await page.waitForFunction(() => document.querySelectorAll("#file-list .file-item").length === 0);
+    await page.click("#restore-browser");
+    await page.waitForSelector("#app-dialog[open]");
+    await page.fill("#app-dialog-input", "wrong");
+    await page.click("#app-dialog-confirm");
+    await page.waitForFunction(() => document.querySelector("#file-result").textContent.includes("Incorrect password"));
+    await page.click("#restore-browser");
+    await page.waitForSelector("#app-dialog[open]");
+    await page.fill("#app-dialog-input", "browserpass");
+    await page.click("#app-dialog-confirm");
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("ocsp-verify.md"));
+    await page.click("#forget-browser");
+    await page.waitForSelector("#app-dialog[open]");
+    await page.click("#app-dialog-confirm");
+    await page.waitForFunction(async () => new Promise((resolve) => {
+      const request = indexedDB.open("openssl-wasm", 1);
+      request.onsuccess = () => {
+        const all = request.result.transaction("workspace", "readonly").objectStore("workspace").getAll();
+        all.onsuccess = () => resolve(all.result.length === 0);
+        all.onerror = () => resolve(false);
+      };
+    }));
     console.log("Site console passed: version matrix, upload, PQC keygen, core workflows, file manager, setup dialog, tabs, load budget, local-only requests, service worker, offline reload");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(approverFixture, { recursive: true, force: true });
   }
 })().catch((error) => {
   console.error("Site test failed:", error);

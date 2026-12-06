@@ -7,6 +7,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const matrix = {
   generatedAt: new Date().toISOString(),
+  kind: "coverage-plan",
   executed: false,
   checks: [
     { area: "SHA-256", check: "abc/empty/HMAC RFC 4231", command: "npm run test:kat" },
@@ -25,4 +26,18 @@ const matrix = {
   ],
 };
 fs.writeFileSync(path.join(root, "docs", "interop-matrix.json"), `${JSON.stringify(matrix, null, 2)}\n`);
-console.log("Wrote docs/interop-matrix.json");
+const markdown = [
+  "# Interoperability coverage plan",
+  "",
+  "This is a planned coverage map, not executed interoperability evidence.",
+  "",
+  "| Area | Check | Command |",
+  "| --- | --- | --- |",
+  ...matrix.checks.map((check) => `| ${check.area} | ${check.check} | \`${check.command}\` |`),
+  "",
+  "## Limitations",
+  ...matrix.limitations.map((item) => `- ${item}`),
+  "",
+].join("\n");
+fs.writeFileSync(path.join(root, "docs", "interop-matrix.md"), markdown);
+console.log("Wrote docs/interop-matrix.{md,json}");

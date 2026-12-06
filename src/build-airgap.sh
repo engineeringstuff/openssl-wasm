@@ -27,6 +27,10 @@ fi
 out_abs="$(resolve_path "$out")"
 tmp_root="${TMPDIR:-/tmp}"; tmp_root="${tmp_root%/}"; tmp_root="$(resolve_path "$tmp_root")"
 standard_tmp="$(resolve_path /tmp)"
+case "$tmp_root" in
+    "$standard_tmp"|"$standard_tmp"/*|/var/folders/*|/private/var/folders/*) ;;
+    *) echo "warning: ignoring unsafe TMPDIR; using $standard_tmp" >&2; tmp_root="$standard_tmp"; export TMPDIR="$tmp_root" ;;
+esac
 home_real="$(resolve_path "$HOME")"
 case "$out_abs" in
     /|"$home_real"|"$PWD"|"$PWD/site"|"$PWD/src"|"$PWD/test")

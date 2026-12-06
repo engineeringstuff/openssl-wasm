@@ -156,6 +156,12 @@ if ! docker "${docker_args[@]}" "$image_id" "$ref"; then
     exit 1
 fi
 
+if find "$tmp_dir" -type l -print -quit | grep -q .; then
+    echo "error: build output contains a symlink; refusing to promote" >&2
+    preserve_logs
+    exit 1
+fi
+
 artifacts=(openssl.js)
 if [[ "$variant" == "wasm" ]]; then
     artifacts+=(openssl.wasm)

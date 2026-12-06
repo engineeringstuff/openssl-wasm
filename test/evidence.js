@@ -24,7 +24,7 @@ for (const title of ["first", "second", "third"]) {
   entry.hash = crypto.createHash("sha256").update(`${entry.previousHash}${JSON.stringify(entry)}`).digest("hex");
   chain.unshift(entry);
 }
-fs.writeFileSync(file, JSON.stringify({ generatedAt: new Date().toISOString(), results: chain }));
+fs.writeFileSync(file, JSON.stringify({ generatedAt: new Date().toISOString(), entryCount: chain.length, headHash: chain[0].hash, results: chain }));
 
 function verify(target) {
   return spawnSync(process.execPath, [path.join(root, "src", "verify-evidence.js"), target], { encoding: "utf8" });
@@ -79,6 +79,13 @@ for (const [name, mutate] of [
     console.log(`PASS ${name} is rejected`);
   }
 }
+fs.writeFileSync(file, JSON.stringify({ entryCount: chain.length, headHash: chain[0].hash, results: chain.slice(0, 2) }));
+if (verify(file).status === 0) {
+  failures += 1;
+  console.error("FAIL truncated evidence was accepted");
+} else {
+  console.log("PASS truncated evidence is rejected");
+}
 fs.rmSync(temp, { recursive: true, force: true });
 if (failures) process.exit(1);
-console.log("All 7 evidence tests passed");
+console.log("All 8 evidence tests passed");

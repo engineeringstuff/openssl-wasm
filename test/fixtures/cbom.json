@@ -1,0 +1,14 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "legacy-rsa-cert",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "algorithmProperties": { "primitive": "signature", "algorithmFamily": "RSA" }
+      }
+    }
+  ]
+}

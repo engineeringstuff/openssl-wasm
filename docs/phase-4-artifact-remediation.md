@@ -56,9 +56,9 @@ Total size is roughly 15 MB including metadata.
 
 ## Verification
 
-- `npm test`: 28 workflow-manifest, 34 build-system, 10 build-tag, 4 build-all,
-  14 browser-traversal, 3 KAT, 7 evidence, 2 HSM, 8 interop, 6 PQC, 8 native-parity (when native
-  PQC algorithms are available), 11 package, 22 release, an air-gap test, and
+- `npm test`: 33 workflow-manifest, 34 build-system, 10 build-tag, 4 build-all,
+  14 browser-traversal, 3 KAT, 8 evidence, 2 HSM, 2 signature, 8 interop, 6 PQC, 8 native-parity (when native
+  PQC algorithms are available), 11 package, 24 release, an air-gap test, and
   15 smoke checks.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
   and passed the full smoke suite. The default selection contains 84 refs

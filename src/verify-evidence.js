@@ -4,9 +4,9 @@
 const crypto = require("crypto");
 const fs = require("fs");
 
-const file = process.argv[2];
+const file = process.argv[2] && process.argv[2] !== "--head" ? process.argv[2] : "";
 if (!file || file === "--help" || file === "-h") {
-  console.error("usage: node src/verify-evidence.js openssl-wasm-evidence.json");
+  console.error("usage: node src/verify-evidence.js openssl-wasm-evidence.json [--head <hash>]");
   process.exit(file ? 0 : 2);
 }
 
@@ -23,6 +23,19 @@ if (!Array.isArray(payload.results) || payload.results.length === 0) {
 }
 
 let failures = 0;
+const expectedHead = process.argv.includes("--head") ? process.argv[process.argv.indexOf("--head") + 1] : "";
+if (payload.entryCount !== undefined && payload.entryCount !== payload.results.length) {
+  failures += 1;
+  console.error("entryCount does not match results length");
+}
+if (payload.headHash && payload.headHash !== payload.results[0].hash) {
+  failures += 1;
+  console.error("headHash does not match first entry");
+}
+if (expectedHead && expectedHead !== payload.results[0].hash) {
+  failures += 1;
+  console.error("head does not match --head anchor");
+}
 for (let index = 0; index < payload.results.length; index += 1) {
   const entry = payload.results[index];
   const { hash, ...body } = entry;

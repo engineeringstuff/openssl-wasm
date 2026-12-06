@@ -13,6 +13,10 @@ const native = process.env.OPENSSL_BIN || "openssl";
 
 const probe = spawnSync(native, ["version"], { encoding: "utf8" });
 if (probe.error || probe.status !== 0) {
+  if (process.env.REQUIRE_NATIVE_OPENSSL === "1") {
+    console.error("FAIL native parity: native OpenSSL is required but unavailable");
+    process.exit(1);
+  }
   console.log("SKIP native parity: no native openssl found");
   process.exit(0);
 }

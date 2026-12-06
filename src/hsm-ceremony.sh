@@ -30,11 +30,11 @@ subject="$(openssl req -in "$csr" -noout -subject 2>/dev/null || true)"
     echo "No private key was imported or used by this review."
     echo "Complete signing or issuance inside the external HSM ceremony."
     echo
-    echo "## External command template"
+    echo "## External ceremony"
     echo '```sh'
-    echo '# Set PKCS11_URI and PKCS11_PIN in the HSM host environment first.'
-    echo 'openssl req -in request.csr -noout -verify'
-    echo 'openssl x509 -req -in request.csr -CA ca.pem -CAkey "$PKCS11_URI" -CAcreateserial -days 30 -out signed.pem'
+    printf 'openssl req -in %q -noout -verify\n' "$csr"
+    echo '# Issue with the HSM vendor tool or a provider/engine configured on the HSM host.'
+    echo '# Do not pass a PKCS#11 URI directly to openssl -CAkey without provider-specific options.'
     echo '```'
 } >"$out/hsm-ceremony-review.md"
 echo "Wrote $out/hsm-ceremony-review.md"

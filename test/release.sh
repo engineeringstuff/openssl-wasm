@@ -3,8 +3,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 if ! git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
-    echo "SKIP release tests: git metadata is not available in this package"
-    exit 0
+    echo "FAIL release tests: git metadata is required for release checks" >&2
+    exit 1
 fi
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -110,6 +110,13 @@ if env -u GITHUB_ACTIONS -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQ
 else
     pass "provenance publishing requires OIDC"
 fi
+for form in "--ignore-scripts=true" "--ignore-scripts=1"; do
+    if GITHUB_ACTIONS=true ACTIONS_ID_TOKEN_REQUEST_URL=https://example.invalid ACTIONS_ID_TOKEN_REQUEST_TOKEN=test "$repo_root/src/publish-provenance.sh" "$form" >/dev/null 2>&1; then
+        fail "provenance publishing rejects $form"
+    else
+        pass "provenance publishing rejects $form"
+    fi
+done
 
 if EXPECTED_RELEASE_COMMIT=0000000000000000000000000000000000000000 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
     fail "wrong expected release commit is rejected"
@@ -195,9 +202,11 @@ git -C "$guard_repo" init -q
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test add -A
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test commit -qm release
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test tag -a "v$package_version" -m "Test release"
+guard_commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$artifact/build.json" | head -n 1)"
+guard_image="$(sed -n 's/.*"imageId": "\([^"]*\)".*/\1/p' "$artifact/provenance.json" | head -n 1)"
 guard_log="$tmp/npm-guard.log"
 : >"$guard_log"
-if PATH="$guard_bin:$PATH" NPM_TEST_LOG="$guard_log" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+if PATH="$guard_bin:$PATH" NPM_TEST_LOG="$guard_log" EXPECTED_RELEASE_COMMIT="$guard_commit" EXPECTED_RELEASE_IMAGE_ID="$guard_image" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
     pass "release guard success path"
 else
     fail "release guard success path"
@@ -207,7 +216,7 @@ if grep -qx "test" "$guard_log" && grep -qx "run test:site" "$guard_log" && grep
 else
     fail "release guard invokes test gates"
 fi
-if PATH="$guard_bin:$PATH" NPM_FAIL_TEST=1 "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+if PATH="$guard_bin:$PATH" NPM_FAIL_TEST=1 EXPECTED_RELEASE_COMMIT="$guard_commit" EXPECTED_RELEASE_IMAGE_ID="$guard_image" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
     fail "release guard propagates a failing test gate"
 else
     pass "release guard propagates a failing test gate"
@@ -215,14 +224,14 @@ fi
 
 git -C "$guard_repo" tag -d "v$package_version" >/dev/null 2>&1 || true
 git -C "$guard_repo" tag "v$package_version"
-if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+if PATH="$guard_bin:$PATH" EXPECTED_RELEASE_COMMIT="$guard_commit" EXPECTED_RELEASE_IMAGE_ID="$guard_image" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
     fail "lightweight release tag is rejected"
 else
     pass "lightweight release tag is rejected"
 fi
 git -C "$guard_repo" tag -d "v$package_version" >/dev/null 2>&1 || true
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test tag -a "v3x5y10" -m "Decoy tag"
-if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+if PATH="$guard_bin:$PATH" EXPECTED_RELEASE_COMMIT="$guard_commit" EXPECTED_RELEASE_IMAGE_ID="$guard_image" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
     fail "decoy tag does not satisfy the release version"
 else
     pass "decoy tag does not satisfy the release version"
