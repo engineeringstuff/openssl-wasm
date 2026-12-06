@@ -33,8 +33,9 @@ for OpenSSL tags and branches.
 
 The console runs OpenSSL locally in the browser. Use the version selector to
 switch between **3.5.10 LTS** and the optional **4.1.1 non-LTS** build; LTS
-remains the default. The selected artifact is hash-verified against its
-`build.json` before the UI reports it as verified. It supports command execution, file upload/download,
+remains the default. The selected artifact is hash-checked against its `build.json` before the UI
+reports it as hash-matched. This is not a signature verification; only the
+3.5.10 metadata currently has detached signatures. It supports command execution, file upload/download,
 workflow setup, certificate and CSR inspection, CMS, PKCS#12, TLS readiness,
 local CA/CRL, and post-quantum key and signing workflows. Files never leave the browser tab, and the PWA can reload offline.
 
@@ -53,6 +54,13 @@ local CA/CRL, and post-quantum key and signing workflows. Files never leave the 
 - [Workspace persistence](docs/workspace.md)
 - [Common use cases](docs/use-cases.md)
 - [Architecture](docs/architecture.md)
+- [Air-gapped bundle](docs/airgap.md)
+- [Policy packs](docs/policy-packs.md)
+- [Evidence and hash chain](docs/evidence.md)
+- [HSM-adjacent workflows](docs/hsm.md)
+- [Guided workflows](docs/guided-workflows.md)
+- [Interoperability matrix](docs/interop-matrix.md)
+- [Audit readiness](docs/audit-readiness.md)
 - [Roadmap](ROADMAP.md)
 
 ## Requirements
@@ -316,9 +324,10 @@ Set `OPENSSL_EXPECTED_VERSION` to assert a specific version. `src/ci.sh` derives
 it automatically for refs such as `openssl-3.5.10`, `OpenSSL_1_1_1-stable`, and
 `OpenSSL_1_0_2u`.
 
-`npm test` runs the build-system, build-tag, build-all, browser-traversal,
-package-integrity, and release-tooling tests, then the smoke suite against the
-checked-in `bin/openssl-3.5.10` artifact. `npm run test:build-system` runs only
+`npm test` runs the workflow-manifest, build-system, build-tag, build-all,
+browser-traversal, KAT, PQC, native-parity, package-integrity, and
+release-tooling tests, then the smoke suite against the checked-in
+`bin/openssl-3.5.10` artifact. `npm run test:build-system` runs only
 the hardening tests; `npm run ci` invokes `src/ci.sh`. The npm package includes
 `src/`, `test/`, and `docs/`, so `test:smoke`, `test:esm`, and
 `test:build-system` work from an installed package. `test:browser` needs the
@@ -343,7 +352,12 @@ node test/run.js bin/openssl-3.5.10-wasm2js
 npm run test:reproducibility    # two builds, compare artifacts + metadata
 npm run check:supply-chain      # snapshot/CA/SBOM/Playwright/audit checks
 npm run sbom                    # regenerate the CycloneDX document
-npm run preflight               # tests/ESM/repro/supply gate
+npm run preflight               # tests/site/ESM/repro/supply gate
+npm run publish:provenance     # only from OIDC-capable CI
+npm run verify:evidence -- <file> # verify a downloaded evidence chain
+npm run interop:matrix         # regenerate docs/interop-matrix.json
+npm run size                   # report artifact/package sizes
+npm run test:visual            # screenshot regression check
 ```
 
 WASM2JS is a verification-only artifact and is not part of the npm package. See
@@ -450,8 +464,9 @@ bin/
     output-*.txt     build logs (repository only)
 ```
 
-The npm package ships only the runtime, checksums, build metadata, provenance,
-and SBOM; completion markers and logs stay in the repository. Add `OUTPUT_ROOT`
+The npm package ships the default runtime, checksums, build metadata,
+provenance, and SBOM, plus `src/`, `test/`, and `docs/`; completion markers and
+logs stay in the repository. Add `OUTPUT_ROOT`
 to point bulk builds at a different output root.
 
 Temporary build directories and lock directories are hidden and removed
@@ -480,8 +495,9 @@ hard kill in that window leaves the backup for the next build to recover.
 ## Rebuilding and publishing
 
 The files under `bin/` are build outputs. The retained set includes
-`3.5.10`, `3.1.2`, `3.1.1`, `3.1.0`, `3.0.8`, `OpenSSL_1_1_1w`, and
-`OpenSSL_1_1_1-stable`; all were built with the current pipeline. After changing
+`3.5.10`, `4.1.1`, `3.1.2`, `3.1.1`, `3.1.0`, `3.0.8`,
+`OpenSSL_1_1_1w`, and `OpenSSL_1_1_1-stable`; all were built with the current
+pipeline. After changing
 flags or the toolchain, rebuild and test before publishing:
 
 ```bash

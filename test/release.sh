@@ -2,6 +2,12 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+if ! git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
+    echo "SKIP release tests: git metadata is not available in this package"
+    exit 0
+fi
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 package_version="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$repo_root/package.json")"
 ref="openssl-$package_version"
 artifact="$repo_root/bin/$ref"
@@ -34,10 +40,11 @@ else
 fi
 
 mv "$sbom_file" "$tmp/sbom.saved"
-if STRICT_SUPPLY_CHAIN=1 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
-    fail "strict supply-chain rejects a missing SBOM"
-else
+sbom_output="$(STRICT_SUPPLY_CHAIN=1 "$repo_root/src/check-supply-chain.sh" 2>&1 || true)"
+if [[ "$sbom_output" == *"SBOM"* ]]; then
     pass "strict supply-chain rejects a missing SBOM"
+else
+    fail "strict supply-chain rejects a missing SBOM"
 fi
 mv "$tmp/sbom.saved" "$sbom_file"
 
@@ -73,7 +80,7 @@ signing_key="$(gpg --batch --with-colons --list-secret-keys 2>/dev/null | awk -F
 if [[ -z "$signing_key" ]]; then
     fail "temporary signing key creation"
 else
-    if RELEASE_SIGNING_KEY="$signing_key" "$sign_repo/src/sign-release.sh" "$ref" >/dev/null 2>&1; then
+    if RELEASE_SIGNING_KEY="$signing_key" EXPECTED_SIGNING_FINGERPRINT="$signing_key" EXPECTED_SHA256SUMS="$artifact/SHA256SUMS" "$sign_repo/src/sign-release.sh" "$ref" >/dev/null 2>&1; then
         pass "release signing"
     else
         fail "release signing"
@@ -85,7 +92,36 @@ else
         fail "release signature verification"
     fi
 fi
+if EXPECTED_SIGNING_FINGERPRINT=0000000000000000000000000000000000000000 RELEASE_SIGNING_KEY="$signing_key" EXPECTED_SHA256SUMS="$artifact/SHA256SUMS" "$sign_repo/src/sign-release.sh" "$ref" >/dev/null 2>&1; then
+    fail "wrong signing fingerprint is rejected"
+else
+    pass "wrong signing fingerprint is rejected"
+fi
 unset GNUPGHOME
+
+if EXPECTED_RELEASE_FINGERPRINT=0000000000000000000000000000000000000000 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
+    fail "wrong release key fingerprint is rejected"
+else
+    pass "wrong release key fingerprint is rejected"
+fi
+
+if env -u GITHUB_ACTIONS -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN "$repo_root/src/publish-provenance.sh" >/dev/null 2>&1; then
+    fail "provenance publishing requires OIDC"
+else
+    pass "provenance publishing requires OIDC"
+fi
+
+if EXPECTED_RELEASE_COMMIT=0000000000000000000000000000000000000000 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
+    fail "wrong expected release commit is rejected"
+else
+    pass "wrong expected release commit is rejected"
+fi
+
+if EXPECTED_RELEASE_IMAGE_ID=sha256:0000000000000000000000000000000000000000000000000000000000000000 "$repo_root/src/check-supply-chain.sh" >/dev/null 2>&1; then
+    fail "wrong expected release image is rejected"
+else
+    pass "wrong expected release image is rejected"
+fi
 
 # Verify the committed public key, detached metadata signatures, and signed tag.
 verify_home="$tmp/verify-gnupg"
@@ -109,6 +145,13 @@ if GNUPGHOME="$verify_home" gpg --batch --list-keys B2F8DF290EC002EAF073BA0A3249
     else
         fail "signed release pointer verifies"
     fi
+    release_commit="$(git -C "$repo_root" rev-parse "v${package_version}^{commit}" 2>/dev/null || true)"
+    signed_commit="$(git -C "$repo_root" rev-parse "v${package_version}-signed^{commit}" 2>/dev/null || true)"
+    if [[ -n "$release_commit" && "$release_commit" == "$signed_commit" ]]; then
+        pass "signed pointer targets release commit"
+    else
+        fail "signed pointer targets release commit"
+    fi
 else
     fail "release public key imports"
 fi
@@ -124,6 +167,10 @@ cp "$repo_root/package.json" "$guard_repo/package.json"
 cat >"$guard_bin/npm" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+echo "$*" >>"${NPM_TEST_LOG:-/dev/null}"
+if [[ "${NPM_FAIL_TEST:-0}" == "1" && "$1" == "test" ]]; then
+    exit 1
+fi
 case "$1" in
     pack)
         destination=""
@@ -147,12 +194,40 @@ chmod +x "$guard_bin/npm"
 git -C "$guard_repo" init -q
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test add -A
 git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test commit -qm release
-git -C "$guard_repo" tag "v$package_version"
-if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test tag -a "v$package_version" -m "Test release"
+guard_log="$tmp/npm-guard.log"
+: >"$guard_log"
+if PATH="$guard_bin:$PATH" NPM_TEST_LOG="$guard_log" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
     pass "release guard success path"
 else
     fail "release guard success path"
 fi
+if grep -qx "test" "$guard_log" && grep -qx "run test:site" "$guard_log" && grep -qx "run test:smoke" "$guard_log"; then
+    pass "release guard invokes test gates"
+else
+    fail "release guard invokes test gates"
+fi
+if PATH="$guard_bin:$PATH" NPM_FAIL_TEST=1 "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+    fail "release guard propagates a failing test gate"
+else
+    pass "release guard propagates a failing test gate"
+fi
+
+git -C "$guard_repo" tag -d "v$package_version" >/dev/null 2>&1 || true
+git -C "$guard_repo" tag "v$package_version"
+if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+    fail "lightweight release tag is rejected"
+else
+    pass "lightweight release tag is rejected"
+fi
+git -C "$guard_repo" tag -d "v$package_version" >/dev/null 2>&1 || true
+git -C "$guard_repo" -c user.email=test@example.invalid -c user.name=Test tag -a "v3x5y10" -m "Decoy tag"
+if PATH="$guard_bin:$PATH" "$guard_repo/src/release-guard.sh" >/dev/null 2>&1; then
+    fail "decoy tag does not satisfy the release version"
+else
+    pass "decoy tag does not satisfy the release version"
+fi
+unset GNUPGHOME
 
 if (( failures > 0 )); then
     echo "$failures release test(s) failed" >&2

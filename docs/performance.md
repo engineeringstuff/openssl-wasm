@@ -8,6 +8,9 @@
 - The service worker caches `openssl.js`, `openssl.wasm`, and app assets for
   repeat visits and offline use.
 - Avoid adding large UI dependencies or CDN assets.
+- `npm run size` reports artifact, site, air-gap, and npm-package sizes.
+- The site test enforces: app.js <= 250 KB, each artifact glue <= 200 KB, each
+  WASM <= 5 MB, and DOMContentLoaded <= 10 seconds.
 
 ## What to measure
 
@@ -17,6 +20,7 @@
 - Mobile behavior for the Files tab, workflow modals, and result tables.
 - Browser test runtime.
 
-The site test includes basic browser loading and interaction checks. Use browser
+Capture screenshots: `npm run test:visual -- --update` after intended UI changes;
+`npm run test:visual` is the regression check. The site test includes basic browser loading and interaction checks. Use browser
 DevTools Performance and Memory panels for changes affecting the WASM bundle or
 worker lifecycle.

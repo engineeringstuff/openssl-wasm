@@ -2,8 +2,10 @@
 
 Date: 2026-12-02
 
-> **Security support:** These are historical/pinned builds, not upstream-supported
-> releases. See `docs/supported-versions.md` for the security-support disclaimer.
+> **Historical snapshot:** This document records the Phase 4 state, not the
+> current package contents. The current default is OpenSSL 3.5.10 with optional
+> 4.1.1 artifacts. These are historical/pinned builds, not upstream-supported
+> releases; see `docs/supported-versions.md` for the security-support disclaimer.
 
 ## Rebuilt artifacts
 
@@ -28,7 +30,7 @@ embedded config path, and artifact hashes. `provenance.json` records the Docker 
 - Branch artifacts `openssl-3.0` and `openssl-3.1` were removed; tags are the
   release source of truth.
 
-`bin/` now contains only:
+At the end of Phase 4, `bin/` contained:
 
 ```text
 OpenSSL_1_1_1-stable/
@@ -41,7 +43,7 @@ openssl-3.1.2/
 
 Total size is roughly 15 MB including metadata.
 
-## Package changes
+## Package changes (Phase 4)
 
 - `package.json` version: `3.1.2`
 - `main`: `bin/openssl-3.1.2/openssl.js`
@@ -54,7 +56,10 @@ Total size is roughly 15 MB including metadata.
 
 ## Verification
 
-- `npm test`: 34 build-system, 8 build-tag, 4 build-all, 11 browser-traversal, 6 package, 12 release, 4 PQC, and 15 smoke checks pass.
+- `npm test`: 25 workflow-manifest, 34 build-system, 10 build-tag, 4 build-all,
+  14 browser-traversal, 3 KAT, 7 evidence, 2 HSM, 8 interop, 6 PQC, 8 native-parity (when native
+  PQC algorithms are available), 11 package, 22 release, an air-gap test, and
+  15 smoke checks.
 - A restricted `build-all-tags.sh` run completed end-to-end, wrote its marker,
   and passed the full smoke suite. The default selection contains 84 refs
   (73 tags + 11 branches); the full sweep has not been run.

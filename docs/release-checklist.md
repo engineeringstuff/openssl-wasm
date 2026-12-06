@@ -149,3 +149,9 @@ If the new package is broken:
 - Restore the previous `latest` dist-tag only if that version is known to work.
 - Publish a follow-up patch once the fix is verified.
 - Do not overwrite an existing npm version.
+
+## Release evidence record
+
+Copy `docs/release-evidence-template.json`, fill it with the matrix, audit, and
+signing evidence paths, and attach it to the release. Do not mark an item
+complete without evidence.

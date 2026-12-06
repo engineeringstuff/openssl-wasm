@@ -16,8 +16,15 @@ if [[ -n "$(git status --porcelain)" ]]; then
     exit 1
 fi
 
-if ! git tag --points-at HEAD | grep -qx "v$version"; then
-    echo "error: HEAD is not tagged v$version; create the release tag first" >&2
+tag_commit="$(git rev-parse -q --verify "refs/tags/v$version^{commit}" 2>/dev/null || true)"
+head_commit="$(git rev-parse HEAD)"
+if [[ -z "$tag_commit" || "$tag_commit" != "$head_commit" ]]; then
+    echo "error: HEAD is not tagged exactly v$version; create the release tag first" >&2
+    exit 1
+fi
+tag_type="$(git cat-file -t "refs/tags/v$version" 2>/dev/null || true)"
+if [[ "$tag_type" != "tag" && "${ALLOW_LIGHTWEIGHT_RELEASE_TAG:-0}" != "1" ]]; then
+    echo "error: v$version is not an annotated tag; create an annotated release tag" >&2
     exit 1
 fi
 
@@ -44,6 +51,10 @@ fi
 repo_dir="$(cd .. && pwd)"
 echo "==> release guard tests"
 (cd "$repo_dir" && OPENSSL_EXPECTED_VERSION="$expected_version" npm test)
+if [[ "${RELEASE_GUARD_SITE:-1}" != "0" ]]; then
+    echo "==> release guard site tests"
+    (cd "$repo_dir" && npm run test:site)
+fi
 
 echo "==> release guard ESM: $name"
 OPENSSL_EXPECTED_VERSION="$expected_version" node "$(cd .. && pwd)/test/esm-run.mjs" "../bin/$name/openssl.js"

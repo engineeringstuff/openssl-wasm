@@ -12,6 +12,11 @@ from the `gh-pages` branch.
   verifying service-worker scope.
 - Do not add third-party CDNs, fonts, analytics, or telemetry.
 
+## Header-capable examples
+
+`deploy/` contains Netlify and host-agnostic examples for enforcing the headers
+in `site/_headers`. GitHub Pages does not support them.
+
 ## Update process
 
 1. Run `npm test` and `npm run test:site`.
@@ -24,5 +29,8 @@ from the `gh-pages` branch.
 ## Security posture
 
 GitHub Pages cannot set custom security headers. The page uses a restrictive CSP
-meta tag and same-origin assets. If response headers or stricter isolation are
-required, move to controlled static hosting with CSP, HSTS, and security headers.
+meta tag and same-origin assets. `site/_headers` provides equivalent headers for
+hosts that support that format (Netlify, Cloudflare Pages); GitHub Pages ignores
+it, so HSTS/frame-ancestors/COOP are not enforceable there. If response headers
+or stricter isolation are required, move to controlled static hosting with CSP,
+HSTS, and security headers.

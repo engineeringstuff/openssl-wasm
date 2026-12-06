@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "openssl-wasm",
-      "version": "3.5.10"
+      "version": "openssl-3.5.10"
     }
   },
   "components": [
@@ -14,44 +14,12 @@
       "type": "library",
       "name": "openssl",
       "version": "openssl-3.5.10",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "19b21a1cde382f725223545cee1d7a4161b95b32490d6d37542d76ef1d7ec8fa"
-        },
-        {
-          "alg": "SHA-256",
-          "content": "5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55"
-        }
-      ],
+      "hashes": [{"alg": "SHA-256", "content": "19b21a1cde382f725223545cee1d7a4161b95b32490d6d37542d76ef1d7ec8fa"}, {"alg": "SHA-256", "content": "5b876788931900781760b63f52b0f95153488c9feaa69796c7b200b66768bc55"}],
       "properties": [
-        {
-          "name": "openssl:commit",
-          "value": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca"
-        },
-        {
-          "name": "openssl:platform",
-          "value": "linux-generic32"
-        },
-        {
-          "name": "openssl:config",
-          "value": "/usr/local/ssl/openssl.cnf"
-        }
-      ]
-    },
-    {
-      "type": "application",
-      "name": "emsdk",
-      "version": "3.1.74",
-      "properties": [
-        {
-          "name": "emsdk:commit",
-          "value": "3d6d8ee910466516a53e665b86458faa81dae9ba"
-        },
-        {
-          "name": "ubuntu:snapshot",
-          "value": "20261201T000000Z"
-        }
+        { "name": "openssl:commit", "value": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca" },
+        { "name": "openssl:variant", "value": "wasm" },
+        { "name": "openssl:platform", "value": "linux-generic32" },
+        { "name": "openssl:config", "value": "/usr/local/ssl/openssl.cnf" }
       ]
     }
   ]

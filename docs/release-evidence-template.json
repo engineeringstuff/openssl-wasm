@@ -1,0 +1,28 @@
+{
+  "version": "3.5.10",
+  "commit": "",
+  "imageId": "",
+  "fullMatrix": {
+    "completed": false,
+    "refs": 84,
+    "completedAt": "",
+    "evidence": ""
+  },
+  "externalAudit": {
+    "completed": false,
+    "auditor": "",
+    "scope": "security, accessibility, user validation",
+    "report": ""
+  },
+  "signedArtifacts": {
+    "3.5.10": true,
+    "4.1.1": false
+  },
+  "headerHost": {
+    "provider": "",
+    "headersVerified": false
+  },
+  "notes": [
+    "Do not mark an item complete without an attached evidence artifact."
+  ]
+}

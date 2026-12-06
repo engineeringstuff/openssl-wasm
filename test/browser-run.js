@@ -26,6 +26,16 @@ const artifactDir = process.env.ARTIFACT_DIR
   ? path.resolve(root, process.env.ARTIFACT_DIR)
   : path.join(root, path.dirname(packageJson.main));
 const artifactBase = `/${path.relative(root, artifactDir).replace(/\\/g, "/")}/`;
+let expectedVersion = packageJson.version;
+try {
+  const build = JSON.parse(fs.readFileSync(path.join(artifactDir, "build.json"), "utf8"));
+  const ref = String(build.ref || "");
+  let match = ref.match(/^openssl-(\d+\.\d+\.\d+)$/);
+  if (!match) match = ref.match(/^OpenSSL_([0-9]+)_([0-9]+)_([0-9]+)([a-z]*)/);
+  if (match) expectedVersion = match[4] !== undefined ? `${match[1]}.${match[2]}.${match[3]}${match[4]}` : match[1];
+} catch {
+  // Keep the package version when build metadata is unavailable.
+}
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -36,7 +46,12 @@ const mime = {
 function serveFile(request, response) {
   let pathname;
   try {
-    pathname = decodeURIComponent((request.url || "/").split("?")[0]);
+    pathname = (request.url || "/").split("?")[0];
+    for (let i = 0; i < 2; i += 1) {
+      const decoded = decodeURIComponent(pathname);
+      if (decoded === pathname) break;
+      pathname = decoded;
+    }
   } catch {
     response.writeHead(400);
     response.end("bad request");
@@ -44,7 +59,7 @@ function serveFile(request, response) {
   }
 
   const segments = pathname.split("/");
-  if (segments.includes("..") || segments.includes(".")) {
+  if (pathname.includes("\0") || segments.includes("..") || segments.includes(".")) {
     response.writeHead(403);
     response.end("forbidden");
     return;
@@ -130,7 +145,7 @@ async function main() {
       window.__OPENSSL_BASE__ = base;
       window.__OPENSSL_WASM2JS__ = wasm2js;
       window.__OPENSSL_VERSION__ = version;
-    }, { base: artifactBase, wasm2js: Boolean(process.env.WASM2JS), version: packageJson.version });
+    }, { base: artifactBase, wasm2js: Boolean(process.env.WASM2JS), version: expectedVersion });
 
     console.log(`BROWSER: ${process.env.BROWSER || "chromium"}`);
     console.log(`ARTIFACT: ${artifactBase}`);

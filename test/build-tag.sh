@@ -101,6 +101,20 @@ else
     pass "missing build.commit is rejected"
 fi
 
+if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" FAKE_SKIP_COMMIT=1 EXPECTED_HASH="$commit" OUTPUT_ROOT="$tmp/out" \
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
+    fail "missing build.commit cannot satisfy EXPECTED_HASH"
+else
+    pass "missing build.commit cannot satisfy EXPECTED_HASH"
+fi
+
+if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" EXPECTED_IMAGE_ID="sha256:1111111111111111111111111111111111111111111111111111111111111111" OUTPUT_ROOT="$tmp/out" \
+    "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
+    fail "wrong image ID is rejected"
+else
+    pass "wrong image ID is rejected"
+fi
+
 if PATH="$fake_bin:$PATH" FAKE_ARTIFACT="$artifact" FAKE_INVALID_JS=1 OUTPUT_ROOT="$tmp/out" \
     "$repo_root/src/build-tag.sh" "$ref" >/dev/null 2>&1; then
     fail "pre-promotion smoke failure is rejected"

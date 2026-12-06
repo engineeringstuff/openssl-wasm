@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 "use strict";
 
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-let chromium;
+let playwright;
 try {
-  ({ chromium } = require("playwright"));
+  playwright = require("playwright");
 } catch {
   console.error("Playwright is required for the site test.");
   process.exit(2);
@@ -17,6 +18,15 @@ try {
 const root = path.resolve(__dirname, "..");
 const site = path.join(root, "site", "dist");
 const axePath = require.resolve("axe-core/axe.min.js");
+const securityHeaders = {
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+};
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -32,7 +42,7 @@ function serve(request, response) {
   if (pathname === "/axe.min.js") {
     fs.readFile(axePath, (error, data) => {
       if (error) { response.writeHead(404); response.end("not found"); return; }
-      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", ...securityHeaders });
       response.end(data);
     });
     return;
@@ -49,17 +59,32 @@ function serve(request, response) {
       response.end("not found");
       return;
     }
-    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream", ...securityHeaders });
     response.end(data);
   });
 }
 
 (async () => {
+  if (!fs.existsSync(path.join(root, "site", "build.sh"))) {
+    console.log("SKIP site test: site source is not present in this package");
+    return;
+  }
   execFileSync("bash", [path.join(root, "site", "build.sh")], { stdio: "inherit" });
+  for (const [file, maxBytes] of [["app.js", 250 * 1024], ["bin/openssl-3.5.10/openssl.js", 200 * 1024], ["bin/openssl-4.1.1/openssl.js", 200 * 1024], ["bin/openssl-3.5.10/openssl.wasm", 5 * 1024 * 1024], ["bin/openssl-4.1.1/openssl.wasm", 5 * 1024 * 1024]]) {
+    if (fs.statSync(path.join(site, file)).size > maxBytes) throw new Error(`bundle budget exceeded for ${file}`);
+  }
+  if (!fs.existsSync(path.join(site, "_headers"))) throw new Error("security headers file was not built");
+  const headerText = fs.readFileSync(path.join(site, "_headers"), "utf8");
+  for (const header of ["Content-Security-Policy:", "Strict-Transport-Security:", "X-Frame-Options:", "Cross-Origin-Opener-Policy:"]) {
+    if (!headerText.includes(header)) throw new Error(`security header config is missing ${header}`);
+  }
   const server = http.createServer(serve);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  const browser = await chromium.launch({ headless: true });
+  const browserName = process.env.PLAYWRIGHT_BROWSER || "chromium";
+  const browserType = playwright[browserName];
+  if (!browserType) throw new Error(`unsupported PLAYWRIGHT_BROWSER ${browserName}`);
+  const browser = await browserType.launch({ headless: true });
   const page = await browser.newPage();
   const pageErrors = [];
   const requestOrigins = new Set();
@@ -73,20 +98,24 @@ function serve(request, response) {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__CONSOLE_READY__ === true);
     await page.evaluate(() => {
+      window.__AUTO_CONFIRM = true;
       const observer = new MutationObserver(() => {
+        if (window.__AUTO_CONFIRM === false) return;
         const dialog = document.getElementById("app-dialog");
         if (dialog?.open) document.getElementById("app-dialog-confirm").click();
       });
       observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     });
-    await page.waitForFunction(() => document.querySelector("#artifact-status").textContent.includes("Verified"), { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector("#artifact-status").textContent.includes("Hash-matched"), { timeout: 60000 });
     await page.evaluate(() => window.__CONSOLE_RUN__("version"));
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 3.5.10"));
     await page.selectOption("#openssl-version", "./bin/openssl-4.1.1/");
-    await page.evaluate(() => window.__CONSOLE_RUN__("version"));
-    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("OpenSSL 4.1.1"));
+    const switchVersion = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+    if (!switchVersion || !switchVersion.stdout.includes("OpenSSL 4.1.1")) throw new Error("4.1.1 version switch failed");
+    await page.waitForFunction(() => document.querySelector("#artifact-status").textContent.includes("unsigned"));
     await page.selectOption("#openssl-version", "./bin/openssl-3.5.10/");
-    await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+    const switchBack = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+    if (!switchBack || !switchBack.stdout.includes("OpenSSL 3.5.10")) throw new Error("3.5.10 version switch failed");
 
     await page.setInputFiles("#file-input", {
       name: "message.txt",
@@ -97,8 +126,7 @@ function serve(request, response) {
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("SHA2-256"));
 
     await page.evaluate(() => window.__CONSOLE_RUN__("genpkey -algorithm ML-KEM-768 -out mlkem.pem"));
-    await page.evaluate(() => window.__CONSOLE_RUN__("ls"));
-    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("mlkem.pem"));
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("mlkem.pem"));
 
     const workflowLabels = {
       pqc: "PQC keygen + signing",
@@ -109,8 +137,15 @@ function serve(request, response) {
       kem: "ML-KEM encap/decap",
       cms: "CMS sign + verify",
       ca: "Local CA + CRL (revokes leaf)",
+      "csr-review": "CSR ceremony review",
       "csr-sign": "Sign uploaded CSR",
       inventory: "Certificate inventory",
+      "pqc-migration": "PQC migration report",
+      "cert-policy": "Certificate policy check",
+      "p12-tools": "PKCS#12 split/merge",
+      "slh-dsa": "SLH-DSA signing lab",
+      "hybrid-encrypt": "ML-KEM + AES encryption",
+      "pqc-interop": "PQC interoperability checks",
       "cms-encrypt": "CMS encrypt/decrypt",
     };
     await page.click("#tab-files");
@@ -124,7 +159,12 @@ function serve(request, response) {
         throw new Error(`workflow ${workflow} did not start`);
       }
       if (text.includes("exit code: 1")) {
-        throw new Error(`workflow ${workflow} contained a failed command`);
+        throw new Error(`workflow ${workflow} contained a failed command: ${text.slice(-1200)}`);
+      }
+      await page.waitForFunction(() => !document.querySelector("#workflow-result").textContent.includes("Running"));
+      const workflowStatus = await page.textContent("#workflow-result");
+      if (workflowStatus.includes("failed") || /exit code: [1-9]\d*/.test(workflowStatus)) {
+        throw new Error(`workflow ${workflow} failed: ${workflowStatus}`);
       }
     }
 
@@ -140,11 +180,24 @@ function serve(request, response) {
     await page.selectOption("#map-chain", "ca.pem");
     if (await page.inputValue("#map-cert") !== "cert.pem") throw new Error("certificate mapping was not applied");
     await page.click("#setup-done");
+    await page.evaluate(() => { document.querySelector("#tls-host").value = "wrong.example"; });
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("tls"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("TLS readiness failed"));
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
+    await page.evaluate(() => { document.querySelector("#tls-host").value = "service.example"; });
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("tls"));
     if (!(await page.textContent("#workflow-result")).includes("TLS readiness passed")) {
       throw new Error("TLS readiness did not pass with mapped CA chain");
     }
     if (!(await page.evaluate(() => document.querySelector("#result-panel").open))) throw new Error("structured result panel was not shown");
+    await page.click("#result-sign-report");
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("evidence.sig"));
+    await page.evaluate(() => window.__CONSOLE_RUN__("pkeyutl -verify -rawin -certin -in evidence.md -inkey cert.pem -sigfile evidence.sig"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Verified Successfully"));
+    if (await page.locator("#result-next button").count() === 0) throw new Error("guided next-step action was not shown");
     await page.evaluate(() => document.getElementById("result-dismiss").click());
     await page.waitForFunction(() => !document.querySelector("#result-panel").open);
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("chain-builder"));
@@ -153,17 +206,49 @@ function serve(request, response) {
     }
     await page.evaluate(() => document.getElementById("result-dismiss").click());
     await page.waitForFunction(() => !document.querySelector("#result-panel").open);
+    for (const [workflow, expected] of [
+      ["cert-renew", "Certificate renewal finished."],
+      ["ocsp-request", "Offline OCSP request finished."],
+      ["key-match", "Key/cert match verified."],
+      ["chain-doctor", "Certificate chain doctor passed."],
+    ]) {
+      await page.evaluate((name) => window.__CONSOLE_WORKFLOW__(name), workflow);
+      await page.waitForFunction((text) => document.querySelector("#workflow-result").textContent.includes(text), expected, { timeout: 60000 }).catch(async () => {
+        throw new Error(`${workflow} did not finish: ${await page.textContent("#workflow-result")}`);
+      });
+      if ((await page.textContent("#workflow-result")).includes("failed")) throw new Error(`${workflow} failed after mapping`);
+      await page.evaluate(() => {
+        const result = document.querySelector("#result-panel");
+        if (result.open) document.getElementById("result-dismiss").click();
+      });
+    }
+    await page.click("#open-setup");
+    await page.selectOption("#policy-preset", "strict");
+    await page.click("#policy-preset-apply");
+    await page.click("#setup-done");
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("policy.json"));
+    await page.setInputFiles("#file-input", {
+      name: "policy.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ name: "strict", rules: { minimumRsaBits: 3072, allowSha1Signatures: false, requireSan: false, requireServerAuthEku: false, maximumValidityDays: 1 } })),
+    });
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("cert-policy"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("Certificate policy report created"));
+    await page.evaluate(() => window.__CONSOLE_INSPECT__("cert-policy.md"));
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("policy.json"));
+    if (!(await page.textContent("#terminal")).includes("review")) throw new Error("custom policy did not mark the certificate for review");
+    await page.evaluate(() => document.getElementById("result-dismiss").click());
     await page.click("#tab-files");
     const filesText = await page.textContent("#file-list");
-    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m"]) {
+    for (const expected of ["inventory.csv", "chain-built.pem", "ca.crl", "message.p7m", "decrypted.txt", "csr-review.md", "pqc-migration.md", "cert-policy.md", "renewed.pem", "ocsp.req", "bundle-merged.p12"]) {
       if (!filesText.includes(expected)) throw new Error(`missing workflow output ${expected}`);
     }
 
-    await page.evaluate(() => window.__CONSOLE_INSPECT__("request.csr"));
+    await page.evaluate(() => { document.querySelector("#terminal").textContent = ""; window.__CONSOLE_INSPECT__("request.csr"); });
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Certificate Request"));
-    await page.evaluate(() => window.__CONSOLE_INSPECT__("cert.pem"));
-    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Algorithm: ML-DSA-65"));
-    await page.evaluate(() => window.__CONSOLE_INSPECT__("bundle.p12"));
+    await page.evaluate(() => { document.querySelector("#terminal").textContent = ""; window.__CONSOLE_INSPECT__("cert.pem"); });
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Signature Algorithm: ecdsa-with-SHA256"));
+    await page.evaluate(() => { document.querySelector("#terminal").textContent = ""; window.__CONSOLE_INSPECT__("bundle.p12"); });
     await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("PKCS7 Encrypted data"));
     await page.click("#tab-files");
     if (await page.isHidden("#key-warning")) throw new Error("private key warning did not appear");
@@ -172,6 +257,85 @@ function serve(request, response) {
     await page.evaluate(() => window.__CONSOLE_WORKFLOW__("sign"));
     await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("finished"));
     if ((await page.textContent("#workflow-result")).includes("failed")) throw new Error("workflow failed after reset");
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
+    await page.click("#tab-files");
+    const [evidenceDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click("#download-history"),
+    ]);
+    const evidencePath = await evidenceDownload.path();
+    const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8"));
+    if (!evidence.results.length) throw new Error("evidence chain was empty");
+    if (!/^[a-f0-9]{64}$/.test(evidence.results[0].hash || "")) throw new Error("evidence entry was not hashed");
+    if (evidence.results[0].previousHash && evidence.results[0].previousHash !== evidence.results[1]?.hash) throw new Error("evidence chain link is invalid");
+    for (const entry of evidence.results) {
+      const { hash, ...payload } = entry;
+      const expectedHash = crypto.createHash("sha256").update(`${entry.previousHash || ""}${JSON.stringify(payload)}`).digest("hex");
+      if (hash !== expectedHash) throw new Error("evidence entry hash does not verify");
+    }
+
+    await page.evaluate(() => { document.querySelector("#password").value = "test"; });
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("convert"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("PEM / DER / PKCS#12 finished."), { timeout: 60000 }).catch(async () => {
+      throw new Error(`convert did not finish: ${await page.textContent("#workflow-result")}`);
+    });
+    const [reportDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click("#result-report"),
+    ]);
+    const reportText = fs.readFileSync(await reportDownload.path(), "utf8");
+    if (reportText.includes("pass:test")) throw new Error("evidence report leaked the workspace password");
+    const [scriptDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click("#result-script"),
+    ]);
+    const scriptText = fs.readFileSync(await scriptDownload.path(), "utf8");
+    if (!scriptText.includes("openssl pkcs12") || !scriptText.includes("OPENSSL_PASSWORD") || scriptText.includes("pass:test")) {
+      throw new Error("exported workflow script is not runnable or leaks the password");
+    }
+
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+      window.__AUTO_CONFIRM = false;
+    });
+    await page.waitForFunction(() => !document.querySelector("#result-panel").open);
+    await page.click("#tab-files");
+    await page.locator('[data-file="mldsa.pem"] button', { hasText: "Delete" }).click();
+    await page.waitForSelector("#app-dialog[open]");
+    await page.click("#app-dialog-cancel");
+    if (!(await page.textContent("#file-list")).includes("mldsa.pem")) throw new Error("cancel did not preserve the file");
+    await page.evaluate(() => { window.__AUTO_CONFIRM = true; });
+    await page.click("#open-setup");
+    await page.selectOption("#map-key", "mldsa.pem");
+    await page.click("#setup-done");
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("key.pem"));
+    await page.click("#open-setup");
+    await page.selectOption("#map-key", "");
+    await page.click("#setup-done");
+    await page.waitForFunction(() => !document.querySelector("#file-list").textContent.includes("key.pem"));
+
+    await page.setInputFiles("#file-input", {
+      name: "oversized.pem",
+      mimeType: "application/x-pem-file",
+      buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
+    });
+    await page.waitForFunction(() => document.querySelector("#terminal").textContent.includes("Skipped oversized.pem"));
+    await page.setInputFiles("#file-input", {
+      name: "../unsafe.pem",
+      mimeType: "application/x-pem-file",
+      buffer: Buffer.from("not a certificate"),
+    });
+    await page.waitForFunction(() => [...document.querySelectorAll("#file-list .file-name")].every((node) => !node.textContent.includes("unsafe.pem")));
+    await page.setInputFiles("#workspace-input", {
+      name: "bad-workspace.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"files": "not-an-array"}'),
+    });
+    await page.waitForFunction(() => document.querySelector("#file-result").textContent.includes("invalid"));
 
     await page.evaluate(() => window.__CONSOLE_RUN__("not-a-command"));
     await page.waitForFunction(() => document.querySelector(".terminal-entry.error"));
@@ -194,10 +358,12 @@ function serve(request, response) {
       actions: document.querySelectorAll("#file-list .file-actions button").length,
       label: document.querySelector("#file-list").getAttribute("aria-label"),
     }));
-    if (!fileUi.dropzone || !fileUi.search || !fileUi.filter || !fileUi.sort || fileUi.actions === 0) {
+    if (!fileUi.dropzone || !fileUi.search || !fileUi.filter || !fileUi.sort || !fileUi.selectAll || fileUi.actions === 0) {
       throw new Error("file-manager controls are incomplete");
     }
     if (fileUi.label !== "Files") throw new Error("file list is not labelled");
+    const responseOptions = await page.locator("#map-response option").count();
+    if (responseOptions < 1) throw new Error("OCSP response mapping has no selectable source");
     await page.click("#open-setup");
     if (!(await page.evaluate(() => document.querySelector("#setup-dialog").open))) {
       throw new Error("setup dialog did not open");
@@ -211,7 +377,15 @@ function serve(request, response) {
       nav: performance.getEntriesByType("navigation")[0]?.domContentLoadedEventEnd || 0,
     }));
     if (tabs.count !== 3 || tabs.panels !== 3 || tabs.selected !== 1) throw new Error("tab semantics are incomplete");
+    if (!tabs.nav) throw new Error("navigation timing was unavailable");
     if (tabs.nav > 10000) throw new Error(`site load exceeded budget: ${Math.round(tabs.nav)}ms`);
+
+    await page.focus("#tab-console");
+    await page.keyboard.press("ArrowRight");
+    if (await page.getAttribute("#tab-workflows", "aria-selected") !== "true") throw new Error("keyboard tab navigation failed");
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (!(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth + 1))) throw new Error("mobile layout overflows horizontally");
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     for (const tab of ["console", "workflows", "files"]) {
       await page.click(`#tab-${tab}`);
@@ -251,7 +425,42 @@ function serve(request, response) {
         await page.evaluate(() => document.getElementById("result-dismiss").click());
       }
     }
-    console.log("Site console passed: version matrix, upload, PQC keygen, thirteen workflows, file manager, setup dialog, tabs, load budget, local-only requests, service worker");
+    const tamperContext = await browser.newContext({ serviceWorkers: "block" });
+    const tamperPage = await tamperContext.newPage();
+    const build = JSON.parse(fs.readFileSync(path.join(site, "bin/openssl-3.5.10/build.json"), "utf8"));
+    await tamperPage.route("**/bin/openssl-3.5.10/build.json", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...build, opensslJsSha256: "0".repeat(64) }),
+    }));
+    await tamperPage.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    await tamperPage.waitForFunction(() => /(Hash mismatch|Hash check failed)/.test(document.querySelector("#artifact-status").textContent));
+    await tamperContext.close();
+
+    await page.context().setOffline(true);
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.__CONSOLE_READY__ === true, { timeout: 60000 });
+    const offlineVersion = await page.evaluate(() => window.__CONSOLE_RUN__("version"));
+    if (!offlineVersion || !offlineVersion.stdout.includes("OpenSSL")) throw new Error("offline command execution failed");
+    await page.context().setOffline(false);
+    await page.setInputFiles("#file-input", [
+      path.join(root, "test", "fixtures", "ocsp", "ca.pem"),
+      path.join(root, "test", "fixtures", "ocsp", "cert.pem"),
+      path.join(root, "test", "fixtures", "ocsp", "ocsp.resp"),
+    ]);
+    await page.waitForFunction(() => ["ca.pem", "cert.pem", "ocsp.resp"].every((name) => document.querySelector("#file-list").textContent.includes(name)));
+    await page.evaluate(() => window.__CONSOLE_WORKFLOW__("ocsp-verify"));
+    await page.waitForFunction(() => document.querySelector("#workflow-result").textContent.includes("OCSP response verified."), { timeout: 60000 }).catch(async () => {
+      throw new Error(`OCSP verify did not finish: ${await page.textContent("#workflow-result")}`);
+    });
+    await page.waitForFunction(() => document.querySelector("#file-list").textContent.includes("ocsp-verify.md"));
+    await page.evaluate(() => {
+      const result = document.querySelector("#result-panel");
+      if (result.open) document.getElementById("result-dismiss").click();
+    });
+    await page.click("#tab-files");
+    await page.evaluate(() => { window.__AUTO_CONFIRM = false; });
+    console.log("Site console passed: version matrix, upload, PQC keygen, core workflows, file manager, setup dialog, tabs, load budget, local-only requests, service worker, offline reload");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

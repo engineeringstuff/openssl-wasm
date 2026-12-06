@@ -97,6 +97,11 @@
 
 
 
+    <ol class="quick-start" aria-label="Workflow quick start">
+      <li><strong>Add files</strong> in Files or generate a sample.</li>
+      <li><strong>Map roles</strong> such as certificate, key, CA, or CSR.</li>
+      <li><strong>Run a workflow</strong>; inspect outputs and evidence locally.</li>
+    </ol>
     <div class="workflow-grid" id="workflow-grid"></div>
     <p id="workflow-result" class="workflow-result"></p>
   </section>
@@ -141,7 +146,7 @@
         <button id="bulk-download" type="button">Download selected</button>
         <button id="bulk-delete" type="button" class="danger">Delete selected</button>
       </div>
-      <div class="file-list-head"><label><input id="select-all" type="checkbox"> <span>Name / details</span></label><span>Actions</span></div>
+      <div class="file-list-head"><label><input id="select-all" type="checkbox" aria-label="Select all files"> <span>Name / details</span></label><span>Actions</span></div>
       <ul id="file-list" aria-label="Files"></ul>
 
       <div class="buttons file-bulk-actions">
@@ -153,6 +158,11 @@
         <button id="forget-browser" type="button" class="danger">Forget saved</button>
         <button id="reset-button" type="button" class="danger">Reset</button>
       </div>
+      <section class="history-panel" aria-labelledby="history-title">
+        <h2 id="history-title">Recent results</h2>
+        <ol id="history-list" class="history-list"></ol>
+        <button id="download-history" type="button">Download evidence</button>
+      </section>
       <p class="hint">File size is limited to 10 MB per file and 25 MB total. This is a command console, not a general shell; network commands are unavailable.</p>
     </section>
   </main>
@@ -175,12 +185,21 @@
   <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-dialog-title">
     <h2 id="setup-dialog-title">Set up workflow inputs</h2>
     <p id="setup-dialog-message" class="hint"></p>
-        <label class="password-label" for="password">Bundle/key password <span>(required for Convert; never logged)</span></label>
-        <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 or encrypted keys">
+        <label class="password-label" for="password">PKCS#12 password <span>(required for Convert/PKCS#12; never logged)</span></label>
+        <input id="password" type="password" autocomplete="off" placeholder="For PKCS#12 workflows">
         <label class="password-label" for="tls-host">TLS hostname <span>(optional SAN check)</span></label>
         <input id="tls-host" type="text" autocomplete="off" placeholder="service.example">
         <label class="password-label" for="csr-san">CSR SAN <span>(optional; default service.example)</span></label>
         <input id="csr-san" type="text" autocomplete="off" placeholder="service.example,alt.example">
+        <label class="password-label" for="policy-preset">Policy pack preset <span>(writes policy.json)</span></label>
+        <div class="preset-row">
+          <select id="policy-preset">
+            <option value="">Choose a preset…</option>
+            <option value="strict">Strict modern PKI</option>
+            <option value="legacy">Legacy-tolerant review</option>
+          </select>
+          <button id="policy-preset-apply" type="button">Apply preset</button>
+        </div>
         <div class="mapping">
           <h3>Mapping</h3>
           <p class="hint">Map uploaded files to the names used by workflows.</p>
@@ -190,6 +209,8 @@
           <select id="map-key" data-map="key"></select>
           <label for="map-ca-key">CA private key → ca-key.pem</label>
           <select id="map-ca-key" data-map="ca-key"></select>
+          <label for="map-ca">CA certificate → ca.pem</label>
+          <select id="map-ca" data-map="ca"></select>
           <label for="map-intermediate">Intermediate → intermediate.pem</label>
           <select id="map-intermediate" data-map="intermediate"></select>
           <label for="map-root">Root / CA certificate → root.pem</label>
@@ -200,6 +221,12 @@
           <select id="map-csr" data-map="csr"></select>
           <label for="map-message">Message → message.txt</label>
           <select id="map-message" data-map="message"></select>
+          <label for="map-p12">PKCS#12 bundle → bundle.p12</label>
+          <select id="map-p12" data-map="p12"></select>
+          <label for="map-response">OCSP response → ocsp.resp</label>
+          <select id="map-response" data-map="response"></select>
+          <label for="map-policy">Policy pack → policy.json</label>
+          <select id="map-policy" data-map="policy"></select>
         </div>
     <div class="dialog-actions">
       <button id="setup-save-preset" type="button">Save settings preset</button>
@@ -227,7 +254,7 @@
       <input id="workspace-password" type="password" autocomplete="new-password">
       <div class="dialog-actions">
         <button id="workspace-confirm" value="confirm">Continue</button>
-        <button id="app-dialog-cancel" value="cancel">Cancel</button>
+        <button id="workspace-cancel" value="cancel">Cancel</button>
       </div>
     </form>
   </dialog>
@@ -235,7 +262,8 @@
     <h3 id="result-title">Result</h3>
     <div id="result-body"></div>
     <div id="result-files" class="result-files"></div>
-    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-script" type="button" hidden>Download script</button><button id="result-report" type="button" hidden>Download report</button><button id="result-dismiss" type="button">Dismiss result</button></div>
+    <div id="result-next" class="result-next" hidden></div>
+    <div class="result-actions"><button id="result-back" type="button">Back to workflow</button><button id="result-open-files" type="button">Open Files</button><button id="result-script" type="button" hidden>Download script</button><button id="result-report" type="button" hidden>Download report</button><button id="result-sign-report" type="button" hidden>Sign report</button><button id="result-dismiss" type="button">Dismiss result</button></div>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>

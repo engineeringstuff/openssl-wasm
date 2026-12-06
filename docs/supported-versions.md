@@ -21,6 +21,7 @@ Baseline details and methodology are in
 | --- | --- | --- | --- |
 | **Published package** | **`openssl-3.5.10`** (OpenSSL 3.5 LTS) | `linux-generic32`, 15/15 smoke checks pass | Keep / current |
 | Browser optional track | `openssl-4.1.1` (OpenSSL 4.1 non-LTS) | `linux-generic32`, 15/15 smoke checks pass | Optional; npm `next` |
+| Deprecated fallback | `openssl-3.1.1` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep, do not use |
 | Historical fallback | `openssl-3.1.2` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep, do not use for security-sensitive work |
 | Fallback (pinned) | `openssl-3.1.0` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep |
 | Pinned 3.0 | `openssl-3.0.8` | `linux-generic32`, 15/15 smoke checks pass; upstream EOL | Keep as historical fallback |
@@ -40,7 +41,7 @@ intermediate prerelease.
 
 ## Artifact retention
 
-- Keep the five retained artifacts in git.
+- Keep the eight retained artifacts in git.
 - The 61 superseded/legacy directories have been removed.
 - Do not introduce Git LFS at this stage. Revisit if the retained artifact set
   grows beyond roughly 20 MB.
@@ -148,6 +149,6 @@ were not probeable through the factory API.
 | `OpenSSL_1_0_2u` | Build succeeded but output was not modularized; removed and unsupported |
 | Legacy set | 61 directories removed |
 
-Final `bin/` set: `openssl-3.5.10`, `openssl-3.1.2`, `openssl-3.1.1`,
-`openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
+Final `bin/` set: `openssl-3.5.10`, `openssl-4.1.1`, `openssl-3.1.2`,
+`openssl-3.1.1`, `openssl-3.1.0`, `openssl-3.0.8`, `OpenSSL_1_1_1w`, and
 `OpenSSL_1_1_1-stable`. The default npm package ships `openssl-3.5.10`; the optional 4.1.1 package ships its own artifact under `next`.

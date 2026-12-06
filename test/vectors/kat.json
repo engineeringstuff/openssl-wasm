@@ -1,0 +1,23 @@
+[
+  {
+    "name": "SHA-256 abc",
+    "files": { "empty": "", "abc": "abc" },
+    "args": ["dgst", "-sha256", "abc"],
+    "match": "SHA2-256\\(abc\\)= ([a-f0-9]+)",
+    "expected": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  },
+  {
+    "name": "SHA-256 empty input",
+    "files": { "empty": "" },
+    "args": ["dgst", "-sha256", "empty"],
+    "match": "SHA2-256\\(empty\\)= ([a-f0-9]+)",
+    "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "HMAC-SHA-256 RFC 4231 case 1",
+    "files": { "data": "Hi There" },
+    "args": ["dgst", "-sha256", "-mac", "HMAC", "-macopt", "hexkey:0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", "data"],
+    "match": "HMAC-SHA2-256\\(data\\)= ([a-f0-9]+)",
+    "expected": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+  }
+]

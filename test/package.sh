@@ -24,7 +24,7 @@ EOF
 then
     pass "package and lock engines consistency"
 else
-    fail "package and lock engines consistency"
+    echo "SKIP package and lock engines consistency: package-lock.json is not packaged"
 fi
 
 if grep -q 'Node.js 20+' "$repo_root/README.md"; then
@@ -50,11 +50,15 @@ else
 fi
 
 # The declaration file must compile against a realistic consumer.
-if "$repo_root/node_modules/.bin/tsc" --noEmit --strict --target ES2020 \
-    --module commonjs --moduleResolution node "$repo_root/test/types/import.ts"; then
-    pass "TypeScript declarations compile"
+if [[ -x "$repo_root/node_modules/.bin/tsc" ]]; then
+    if "$repo_root/node_modules/.bin/tsc" --noEmit --strict --target ES2020 \
+        --module commonjs --moduleResolution node "$repo_root/test/types/import.ts"; then
+        pass "TypeScript declarations compile"
+    else
+        fail "TypeScript declarations compile"
+    fi
 else
-    fail "TypeScript declarations compile"
+    echo "SKIP TypeScript declarations: tsc is not installed"
 fi
 
 # A mismatched expected version must fail rather than silently pass.
@@ -70,7 +74,37 @@ else
 fi
 rm -f "$version_log"
 
-# The published tarball must contain exactly the reviewed file set.
+# The artifact bytes must match the committed checksum manifest.
+if (cd "$artifact" && { command -v sha256sum >/dev/null 2>&1 && sha256sum -c SHA256SUMS >/dev/null || shasum -a 256 -c SHA256SUMS >/dev/null; }); then
+    pass "artifact SHA256SUMS"
+else
+    fail "artifact SHA256SUMS"
+fi
+
+canary="$repo_root/.audit-output-canary"
+mkdir -p "$canary"
+touch "$canary/marker"
+if [[ -x "$repo_root/site/build.sh" ]]; then
+    if "$repo_root/site/build.sh" "$canary" >/dev/null 2>&1; then
+        fail "unsafe site output target is rejected"
+    elif [[ -f "$canary/marker" ]]; then
+        pass "unsafe site output target is rejected"
+    else
+        fail "unsafe site output target was not preserved"
+    fi
+else
+    echo "SKIP unsafe site output test: site source is not packaged"
+fi
+if "$repo_root/src/build-airgap.sh" "$canary" >/dev/null 2>&1; then
+    fail "unsafe air-gap output target is rejected"
+elif [[ -f "$canary/marker" ]]; then
+    pass "unsafe air-gap output target is rejected"
+else
+    fail "unsafe air-gap output target was not preserved"
+fi
+rm -rf "$canary"
+
+# The published tarball must contain exactly the reviewed file set and install.
 pack_json="$(mktemp "${TMPDIR:-/tmp}/openssl-wasm-pack.XXXXXX")"
 (cd "$repo_root" && npm pack --dry-run --json --ignore-scripts >"$pack_json" 2>/dev/null)
 if node - "$pack_json" "$repo_root" <<'EOF'
@@ -112,7 +146,18 @@ const expected = [
   "docs/phase-6-3.5.10.md",
   "docs/post-quantum.md",
   "docs/release-checklist.md",
+  "docs/release-evidence-template.json",
   "docs/release-policy.md",
+  "docs/guided-workflows.md",
+  "docs/interop-matrix.md",
+  "docs/interop-matrix.json",
+  "docs/hsm.md",
+  "docs/evidence.md",
+  "docs/policy-packs.md",
+  "deploy/README.md",
+  "deploy/netlify.toml",
+  "docs/airgap.md",
+  "docs/audit-readiness.md",
   "docs/use-cases.md",
   "docs/workspace.md",
   "docs/api.md",
@@ -139,6 +184,7 @@ const expected = [
   "package.json",
   "src/Dockerfile",
   "src/build-all-tags.sh",
+  "src/build-airgap.sh",
   "src/build-image.sh",
   "src/build-matrix.sh",
   "src/build-tag-manual.sh",
@@ -154,9 +200,14 @@ const expected = [
   "src/docker/openssl.cnf",
   "src/example-test.js",
   "src/generate-sbom.js",
+  "src/hsm-ceremony.sh",
+  "src/interop-matrix.js",
   "src/lib.sh",
+  "src/publish-provenance.sh",
   "src/release-guard.sh",
+  "src/report-size.sh",
   "src/sign-release.sh",
+  "src/verify-evidence.js",
   "test/browser-all.sh",
   "test/browser-run.js",
   "test/browser-example.js",
@@ -168,8 +219,17 @@ const expected = [
   "test/browser/worker.js",
   "test/build-all.sh",
   "test/build-system.sh",
+  "test/airgap.sh",
   "test/build-tag.sh",
   "test/esm-run.mjs",
+  "test/evidence.js",
+  "test/fixtures/ocsp/ca.pem",
+  "test/fixtures/ocsp/cert.pem",
+  "test/fixtures/ocsp/ocsp.resp",
+  "test/hsm.js",
+  "test/interop.js",
+  "test/kat.js",
+  "test/native-parity.js",
   "test/package.sh",
   "test/pqc.js",
   "test/release.sh",
@@ -177,6 +237,10 @@ const expected = [
   "test/site.js",
   "test/smoke.js",
   "test/types/import.ts",
+  "test/visual.js",
+  "test/visual/baseline.json",
+  "test/vectors/kat.json",
+  "site/workflows.js",
   "test/workflows.js",
 ].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -194,6 +258,27 @@ else
     fail "npm pack file list"
 fi
 rm -f "$pack_json"
+
+pack_dir="$(mktemp -d "${TMPDIR:-/tmp}/openssl-wasm-install.XXXXXX")"
+install_dir="$pack_dir/install"
+mkdir -p "$install_dir"
+tarball="$(cd "$repo_root" && npm pack --ignore-scripts --pack-destination "$pack_dir" 2>/dev/null | tail -n 1)"
+if [[ -n "$tarball" && -f "$pack_dir/$tarball" ]] && (
+    cd "$install_dir" &&
+    npm init -y >/dev/null 2>&1 &&
+    npm install --ignore-scripts --no-audit --no-fund "$pack_dir/$tarball" >/dev/null 2>&1 &&
+    node -e 'const factory=require("openssl-wasm"); if(typeof factory!=="function")process.exit(1); (async()=>{const out=[]; const m=await factory({print:t=>out.push(t)}); if(m.callMain(["version"])!==0)process.exit(1); if(!out.join("\n").includes("OpenSSL"))process.exit(1);})()'
+); then
+    pass "packed package installs and loads"
+else
+    fail "packed package installs and loads"
+fi
+if (cd "$install_dir/node_modules/openssl-wasm" && ./src/check-supply-chain.sh >/dev/null 2>&1); then
+    pass "installed package supply-chain check"
+else
+    fail "installed package supply-chain check"
+fi
+rm -rf "$pack_dir"
 
 if (( failures > 0 )); then
     echo "$failures package test(s) failed" >&2

@@ -7,54 +7,21 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const moduleDir = path.dirname(path.join(root, packageJson.main));
-const metadata = JSON.parse(fs.readFileSync(path.join(moduleDir, "build.json"), "utf8"));
 const outDir = path.join(root, "docs", "sbom");
 const outFile = path.join(outDir, `openssl-wasm-${packageJson.version}.cdx.json`);
+const artifactSbom = path.join(moduleDir, "sbom.json");
 
+if (!fs.existsSync(artifactSbom)) {
+  console.error(`missing artifact SBOM: ${artifactSbom}`);
+  process.exit(1);
+}
 fs.mkdirSync(outDir, { recursive: true });
+const tempFile = `${outFile}.tmp`;
+fs.copyFileSync(artifactSbom, tempFile);
+fs.renameSync(tempFile, outFile);
 for (const file of fs.readdirSync(outDir)) {
   if (file.startsWith("openssl-wasm-") && file.endsWith(".cdx.json") && file !== path.basename(outFile)) {
     fs.unlinkSync(path.join(outDir, file));
   }
 }
-
-const sbom = {
-  bomFormat: "CycloneDX",
-  specVersion: "1.5",
-  version: 1,
-  metadata: {
-    component: {
-      type: "application",
-      name: packageJson.name,
-      version: packageJson.version,
-    },
-  },
-  components: [
-    {
-      type: "library",
-      name: "openssl",
-      version: metadata.ref,
-      hashes: [
-        { alg: "SHA-256", content: metadata.opensslJsSha256 },
-        { alg: "SHA-256", content: metadata.opensslWasmSha256 },
-      ],
-      properties: [
-        { name: "openssl:commit", value: metadata.commit },
-        { name: "openssl:platform", value: metadata.platform },
-        { name: "openssl:config", value: metadata.config },
-      ],
-    },
-    {
-      type: "application",
-      name: "emsdk",
-      version: metadata.emsdkVersion,
-      properties: [
-        { name: "emsdk:commit", value: metadata.emsdkCommit },
-        { name: "ubuntu:snapshot", value: metadata.ubuntuSnapshot },
-      ],
-    },
-  ],
-};
-
-fs.writeFileSync(outFile, `${JSON.stringify(sbom, null, 2)}\n`);
 console.log(`Wrote ${path.relative(root, outFile)}`);

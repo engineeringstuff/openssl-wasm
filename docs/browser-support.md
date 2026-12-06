@@ -3,10 +3,11 @@
 The browser workspace requires a modern browser with WebAssembly BigInt and
 service-worker support.
 
-- Chromium-based browsers: supported and tested.
-- Firefox: supported and tested.
-- Safari/WebKit: supported and tested for the console, workflows, files,
-  dialogs, worker, and offline reload.
+- Chromium-based browsers: full console/workflow suite automated.
+- Firefox and WebKit: full console/workflow suite automated via
+  `npm run test:site:firefox` and `npm run test:site:webkit`.
+- Safari: manual harness checklist; automated WebKit coverage is not Safari app
+  coverage.
 - Mobile browsers: use the Files dialog and workflow modals; very small screens
   may require scrolling inside long result tables.
 - Private/incognito windows may restrict service-worker storage; offline reload

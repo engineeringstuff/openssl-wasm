@@ -25,7 +25,7 @@
       for (const def of workflowDefs.filter((entry) => entry.group === group.id)) {
         const card = document.createElement("article");
         card.className = `workflow-card${def.featured ? " featured" : ""}`;
-        const title = document.createElement("h4");
+        const title = document.createElement("h3");
         title.textContent = def.label;
         title.id = `workflow-title-${def.id}`;
         card.setAttribute("aria-labelledby", title.id);
@@ -105,7 +105,7 @@
     readinessElements.set(button.dataset.workflow, readiness);
   }
   for (const card of document.querySelectorAll(".workflow-card")) {
-    const heading = card.querySelector("h4");
+    const heading = card.querySelector("h3");
     const button = card.querySelector("[data-workflow]");
     if (heading && button) {
       heading.id = `workflow-title-${button.dataset.workflow}`;
@@ -127,10 +127,12 @@
   const resultTitle = document.getElementById("result-title");
   const resultBody = document.getElementById("result-body");
   const resultFiles = document.getElementById("result-files");
+  const resultNext = document.getElementById("result-next");
   const resultBackButton = document.getElementById("result-back");
   const resultOpenFilesButton = document.getElementById("result-open-files");
   const resultScriptButton = document.getElementById("result-script");
   const resultReportButton = document.getElementById("result-report");
+  const resultSignReportButton = document.getElementById("result-sign-report");
   const resultDismissButton = document.getElementById("result-dismiss");
   let lastWorkflowName = "";
   let lastWorkflowCommands = [];
@@ -143,6 +145,10 @@
   const forgetBrowserButton = document.getElementById("forget-browser");
   const workspaceInput = document.getElementById("workspace-input");
   const fileResult = document.getElementById("file-result");
+  const historyList = document.getElementById("history-list");
+  const downloadHistoryButton = document.getElementById("download-history");
+  const resultHistory = [];
+  let evidenceQueue = Promise.resolve();
   const setupDialog = document.getElementById("setup-dialog");
   const setupDialogTitle = document.getElementById("setup-dialog-title");
   const setupDialogMessage = document.getElementById("setup-dialog-message");
@@ -168,8 +174,9 @@
     element.removeAttribute("role");
     return [element.dataset.cardStatus, element];
   }));
-  const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"]);
+  const internalFiles = new Set(["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "ca.srl", "leaf.ext"]);
   const mappedFrom = new Map();
+  const mappingBackups = new Map();
   const keyWorkflows = new Set(["pqc", "csr", "convert", "sign", "kem", "cms", "ca", "csr-sign", "cms-encrypt"]);
   const workflowManifest = Object.fromEntries(workflowDefs.map((def) => [def.id, def]));
   const workflowOutputs = Object.fromEntries(workflowDefs.map((def) => [def.id, def.outputs]));
@@ -193,21 +200,29 @@
     cert: ["certificate", "der"],
     key: ["key"],
     "ca-key": ["key"],
+    ca: ["certificate", "der"],
     intermediate: ["certificate", "der"],
     root: ["certificate", "der"],
     chain: ["certificate", "der"],
     csr: ["csr"],
     message: ["text", "file"],
+    p12: ["pkcs12"],
+    policy: ["text", "file"],
+    response: ["der", "file", "signature"],
   };
   const mapTargets = {
     cert: "cert.pem",
     key: "key.pem",
     "ca-key": "ca-key.pem",
+    ca: "ca.pem",
     intermediate: "intermediate.pem",
     root: "root.pem",
     chain: "chain.pem",
     csr: "request.csr",
     message: "message.txt",
+    p12: "bundle.p12",
+    response: "ocsp.resp",
+    policy: "policy.json",
   };
   let base = window.OPENSSL_ARTIFACT_BASE || new URL("./bin/openssl-3.5.10/", window.location.href).href;
   const maxFileBytes = 10 * 1024 * 1024;
@@ -234,11 +249,24 @@
   }
 
   function redactSecrets(line) {
-    return String(line).replace(/(\bpass(?:in|out)?\s+pass:)\S+/gi, "$1******");
+    return String(line).replace(/(-pass(?:in|out)?\s+)(?:'pass:[^']*'|"pass:[^"]*"|pass:\S+)/gi, "$1pass:******");
+  }
+
+  function exportCommand(line) {
+    return String(line).replace(/(-pass(?:in|out)?\s+)(?:'pass:[^']*'|"pass:[^"]*"|pass:\S+)/gi, "$1pass:${OPENSSL_PASSWORD}");
   }
 
   function focusCommand() {
     if (window.matchMedia("(min-width: 801px)").matches) input.focus({ preventScroll: true });
+  }
+
+  function renderHistory() {
+    historyList.textContent = "";
+    for (const entry of resultHistory) {
+      const item = document.createElement("li");
+      item.textContent = `${new Date(entry.at).toLocaleString()} · ${entry.title} · ${entry.version}${entry.hash ? ` · ${entry.hash.slice(0, 12)}…` : ""}`;
+      historyList.appendChild(item);
+    }
   }
 
   function setCardStatus(name, state, text) {
@@ -258,11 +286,18 @@
       return missing.length ? `Needs ${missing.join(", ")}` : null;
     }
     if (name === "convert") return passwordInput.value.trim() ? null : "Needs bundle password";
-    if (name === "inventory") return hasCertificate ? null : "Needs a certificate";
+    if (name === "csr-review") return files.has("request.csr") ? null : "Needs request.csr";
+    if (name === "inventory" || name === "pqc-migration" || name === "cert-policy") return hasCertificate ? null : "Needs a certificate";
+    if (name === "key-match") return files.has("cert.pem") && files.has("key.pem") ? null : "Needs cert.pem + key.pem";
+    if (name === "p12-tools") return files.has("bundle.p12") && passwordInput.value.trim() ? null : "Needs bundle.p12 + password";
+    if (name === "chain-doctor") return files.has("cert.pem") && (files.has("root.pem") || files.has("chain.pem")) ? null : "Needs leaf + root/chain";
+    if (name === "ocsp-request") return files.has("cert.pem") && files.has("ca.pem") ? null : "Needs cert.pem + ca.pem";
+    if (name === "ocsp-verify") return files.has("ocsp.resp") && files.has("cert.pem") && files.has("ca.pem") ? null : "Needs ocsp.resp + cert.pem + ca.pem";
+    if (name === "cert-renew") return files.has("cert.pem") && files.has("key.pem") && files.has("ca.pem") && files.has("ca-key.pem") ? null : "Needs cert.pem + key.pem + CA";
     if (name === "chain-builder") {
       const missing = [];
       if (!files.has("cert.pem")) missing.push("leaf cert");
-      if (!files.has("root.pem") && !files.has("chain.pem") && !files.has("intermediate.pem")) missing.push("chain/root");
+      if (!files.has("root.pem") && !files.has("chain.pem")) missing.push("chain/root");
       return missing.length ? `Needs ${missing.join(", ")}` : null;
     }
     if (name === "csr-sign") {
@@ -285,7 +320,7 @@
   function updateGroupCounts() {
     for (const section of document.querySelectorAll(".workflow-group")) {
       const cards = [...section.querySelectorAll(".workflow-card")];
-      const ready = cards.filter((card) => !card.querySelector("[data-blocked='1']")).length;
+      const ready = cards.filter((card) => card.dataset.blocked !== "1").length;
       const heading = section.querySelector(".workflow-group-title");
       if (!heading) continue;
       if (!heading.dataset.label) heading.dataset.label = heading.textContent;
@@ -305,7 +340,7 @@
       button.dataset.blocked = missing ? "1" : "";
       button.closest(".workflow-card")?.setAttribute("data-blocked", missing ? "1" : "0");
       button.title = missing || "";
-      button.setAttribute("aria-disabled", "false");
+      button.setAttribute("aria-disabled", running ? "true" : "false");
       button.disabled = running;
       button.textContent = missing ? "Set up inputs" : "Run workflow";
       const label = workflowLabels[name] || name;
@@ -397,6 +432,23 @@
     }
   }
 
+  const workflowNextSteps = {
+    csr: ["csr-review", "tls", "inventory"],
+    "csr-review": ["csr-sign", "chain-doctor"],
+    "csr-sign": ["chain-doctor", "tls"],
+    ca: ["csr-sign", "ocsp-request", "cert-renew"],
+    sign: ["cms", "inventory"],
+    cms: ["inventory"],
+    pqc: ["pqc-interop", "pqc-migration"],
+    "pqc-interop": ["pqc-migration"],
+    inventory: ["pqc-migration", "cert-policy"],
+    "chain-doctor": ["tls", "ocsp-request"],
+    tls: ["cert-policy", "inventory"],
+    "cert-renew": ["chain-doctor", "tls"],
+    "ocsp-request": ["chain-doctor"],
+    "ocsp-verify": ["chain-doctor"],
+  };
+
   function beginWorkflow(name, label) {
     if (resultPanel.open) resultPanel.close();
     resultBody.textContent = "";
@@ -420,8 +472,22 @@
     resultBody.textContent = "";
     if (content) resultBody.appendChild(content);
     resultFiles.textContent = "";
+    resultNext.replaceChildren();
+    const nextSteps = workflowNextSteps[workflowName] || [];
+    for (const next of nextSteps) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `Next: ${workflowLabels[next] || next}`;
+      button.addEventListener("click", () => {
+        resultPanel.close();
+        openSetup(next, `Next step: ${workflowLabels[next] || next}. Map the required inputs.`);
+      });
+      resultNext.append(button);
+    }
+    resultNext.hidden = nextSteps.length === 0;
     resultScriptButton.hidden = lastWorkflowCommands.length === 0;
     resultReportButton.hidden = false;
+    resultSignReportButton.hidden = false;
     const outputs = (workflowOutputs[workflowName] || []).filter((name) => files.has(name));
     if (outputs.length) {
       for (const name of outputs) {
@@ -454,6 +520,20 @@
       renderFiles();
     }
     if (workflowName) {
+      const evidence = {
+        workflow: workflowName,
+        title: lastWorkflowLabel || title,
+        at: new Date().toISOString(),
+        version: versionSelect.options[versionSelect.selectedIndex].textContent,
+        outputs: (workflowOutputs[workflowName] || []).filter((name) => files.has(name)),
+        commands: lastWorkflowCommands.map((command) => redactSecrets(command)),
+      };
+      evidenceQueue = evidenceQueue.then(async () => {
+        evidence.previousHash = resultHistory[0]?.hash || "";
+        evidence.hash = await sha256Hex(new TextEncoder().encode(`${evidence.previousHash}${JSON.stringify(evidence)}`));
+        resultHistory.unshift(evidence);
+        renderHistory();
+      });
       const card = document.querySelector(`[data-workflow="${workflowName}"]`)?.closest(".workflow-card");
       if (card) {
         document.querySelectorAll(".workflow-card.selected").forEach((entry) => entry.classList.remove("selected"));
@@ -532,10 +612,23 @@
     for (const button of document.querySelectorAll("#file-list button")) button.disabled = value;
     resetButton.disabled = value;
     for (const button of workflowButtons) button.disabled = value;
-    for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton]) button.disabled = value;
+    for (const button of [downloadAllButton, exportWorkspaceButton, importWorkspaceButton, saveBrowserButton, restoreBrowserButton, forgetBrowserButton, bulkDownloadButton, bulkDeleteButton, selectAll]) button.disabled = value;
     for (const select of mapSelects) select.disabled = value;
     passwordInput.disabled = value;
     for (const button of document.querySelectorAll("[data-command]")) button.disabled = value;
+    for (const id of ["setup-save-preset", "setup-load-preset", "setup-open-files", "setup-done", "onboarding-open-files", "onboarding-sample"]) {
+      const button = document.getElementById(id);
+      if (button) button.disabled = value;
+    }
+    const versionControl = document.getElementById("openssl-version");
+    if (versionControl) versionControl.disabled = value;
+    for (const id of ["result-back", "result-open-files", "result-script", "result-report", "result-sign-report"]) {
+      const button = document.getElementById(id);
+      if (button) button.disabled = value;
+    }
+    openSetupButton.disabled = value;
+    workspaceInput.disabled = value;
+    fileInput.disabled = value;
     tlsHostInput.disabled = value;
     csrSanInput.disabled = value;
     status.textContent = value ? "running locally…" : "local only · no uploads";
@@ -584,6 +677,25 @@
     }[kind] || "file";
   }
 
+  function loadPolicy() {
+    let policy = { minimumRsaBits: 2048, allowSha1Signatures: false, requireSan: true, requireServerAuthEku: true, maximumValidityDays: 397 };
+    if (files.has("policy.json")) {
+      try {
+        const parsed = JSON.parse(new TextDecoder().decode(files.get("policy.json")));
+        const rules = parsed && typeof parsed === "object" && parsed.rules && typeof parsed.rules === "object" ? parsed.rules : parsed;
+        policy = { ...policy, ...(rules && typeof rules === "object" ? rules : {}) };
+      } catch {
+        throw new Error("policy.json is not valid JSON");
+      }
+    }
+    if (!Number.isInteger(policy.minimumRsaBits) || policy.minimumRsaBits < 1024) throw new Error("policy.json minimumRsaBits is invalid");
+    if (!Number.isInteger(policy.maximumValidityDays) || policy.maximumValidityDays < 1) throw new Error("policy.json maximumValidityDays is invalid");
+    for (const key of ["allowSha1Signatures", "requireSan", "requireServerAuthEku"]) {
+      if (typeof policy[key] !== "boolean") throw new Error(`policy.json ${key} must be boolean`);
+    }
+    return policy;
+  }
+
   function updateKeyWarning() {
     const hasKey = [...files.entries()].some(([name, bytes]) => ["key", "pkcs12"].includes(fileKind(name, bytes)));
     keyWarning.hidden = !hasKey;
@@ -607,7 +719,7 @@
         option.textContent = mappedFrom.has(name) ? `${name} (mapped from ${mappedFrom.get(name)})` : name;
         select.appendChild(option);
       }
-      select.value = files.has(target) ? target : (files.has(previous) ? previous : "");
+      select.value = mappedFrom.has(target) && files.has(target) ? target : (files.has(previous) && files.has(previous) ? previous : "");
     }
   }
 
@@ -703,7 +815,12 @@
         files.delete(name);
         fileOrigins.delete(name);
         selectedFiles.delete(name);
-        for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
+        for (const [target, source] of mappedFrom) {
+          if (target === name || source === name) {
+            mappedFrom.delete(target);
+            mappingBackups.delete(target);
+          }
+        }
         invalidateResults(`Deleted ${name}.`);
         renderFiles();
         document.getElementById("files-title").focus();
@@ -715,17 +832,14 @@
         unmap.type = "button";
         unmap.textContent = "Unmap";
         unmap.setAttribute("aria-label", `Unmap ${name}`);
-        unmap.addEventListener("click", () => {
-          mappedFrom.delete(mappedTarget);
-          invalidateResults(`Unmapped ${name}.`);
-          renderFiles();
-        });
+        unmap.addEventListener("click", () => unmapTarget(mappedTarget));
         actions.appendChild(unmap);
       }
       item.dataset.file = name;
       item.append(check, meta, actions);
       fileList.appendChild(item);
     }
+    if (running) for (const button of document.querySelectorAll("#file-list button")) button.disabled = true;
     updateKeyWarning();
     renderMapping();
     updateReadiness();
@@ -765,6 +879,7 @@
   }
 
   async function handleFiles(fileListToLoad) {
+    if (running) return;
     invalidateResults("Files changed; previous results cleared.");
     sessionTouched = true;
     let total = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
@@ -794,6 +909,7 @@
       fileOrigins.set(name, "uploaded");
       if (mappedFrom.has(name)) {
         mappedFrom.delete(name);
+        mappingBackups.delete(name);
         append(`Uploaded canonical ${name}; cleared its mapping.`);
       }
       for (const [target, source] of mappedFrom) {
@@ -812,16 +928,16 @@
     const target = mapTargets[select.dataset.map];
     const source = select.value;
     if (!source) {
-      if (mappedFrom.delete(target)) {
-        invalidateResults(`Unmapped ${target}.`);
-        append(`Unmapped ${target}`);
-        renderFiles();
-      }
+      unmapTarget(target);
       return;
     }
     if (!files.has(source)) return;
     if (source !== target) {
-      if (files.has(target) && !await confirmDialog(`Replace existing mapped ${target}?`, { title: "Replace mapped file" })) return;
+      if (files.has(target) && !mappedFrom.has(target) && !await confirmDialog(`Replace existing mapped ${target}?`, { title: "Replace mapped file" })) {
+        renderMapping();
+        return;
+      }
+      if (!mappingBackups.has(target)) mappingBackups.set(target, files.has(target) ? files.get(target) : null);
       let bytes = files.get(source);
       if (fileKind(source, bytes) === "der" && target.endsWith(".pem")) {
         const temp = "__mapped-cert.pem";
@@ -842,7 +958,30 @@
     }
   }
 
+  function clearMappings() {
+    mappedFrom.clear();
+    mappingBackups.clear();
+  }
+
+  function unmapTarget(target) {
+    if (!mappedFrom.has(target)) return;
+    const source = mappedFrom.get(target);
+    mappedFrom.delete(target);
+    const backup = mappingBackups.get(target);
+    if (source !== target) {
+      if (backup) files.set(target, backup);
+      else if (files.has(source)) files.delete(target);
+      // If the mapped source is missing, keep the target as the only copy.
+      fileOrigins.delete(target);
+    }
+    mappingBackups.delete(target);
+    invalidateResults(`Unmapped ${target}.`);
+    append(`Unmapped ${target}`);
+    renderFiles();
+  }
+
   async function runInventory() {
+    sessionTouched = true;
     lastWorkflowCommands = ['for file in *.pem; do openssl x509 -in "$file" -noout -subject -issuer -serial -dates; done'];
     lastWorkflowLabel = "Certificate inventory";
     setRunning(true);
@@ -926,7 +1065,7 @@
   function splitPemCertificates(bytes) {
     const text = new TextDecoder().decode(bytes);
     return [...text.matchAll(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g)]
-      .map((match) => new TextEncoder().encode(match[0]));
+      .map((match) => new TextEncoder().encode(`${match[0]}\n`));
   }
 
   async function certificateIdentity(bytes, index) {
@@ -940,7 +1079,238 @@
     return { bytes, subject, issuer };
   }
 
+  async function runKeyMatch() {
+    lastWorkflowCommands = ["openssl x509 -in cert.pem -pubkey -noout", "openssl pkey -in key.pem -pubout"];
+    lastWorkflowLabel = "Key/cert match";
+    setRunning(true);
+    beginWorkflow("key-match", "Key/cert match");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Checking key/cert match…";
+    append("--- Key/cert match workflow ---");
+    try {
+      if (!files.has("cert.pem") || !files.has("key.pem")) throw new Error("map cert.pem and key.pem first");
+      const cert = await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]);
+      const key = await runOpenSSL(["pkey", "-in", "key.pem", "-pubout"]);
+      const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
+      const match = Boolean(cert && key && cert.code === 0 && key.code === 0 && normalize(cert.stdout) === normalize(key.stdout));
+      showResult("Key/cert match", checksContent([
+        { name: "Certificate public key readable", ok: Boolean(cert && cert.code === 0) },
+        { name: "Private key public material readable", ok: Boolean(key && key.code === 0) },
+        { name: "Key matches certificate", ok: match, detail: match ? "match" : "mismatch" },
+      ]), "key-match");
+      if (!match) throw new Error("key does not match certificate");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "Key/cert match verified.";
+      finishWorkflow("key-match", true, "Key/cert match verified.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Key/cert match failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("key-match", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runPqcMigration() {
+    sessionTouched = true;
+    lastWorkflowCommands = ["for file in *.pem; do openssl x509 -in \"$file\" -noout -text; done"];
+    lastWorkflowLabel = "PQC migration report";
+    setRunning(true);
+    beginWorkflow("pqc-migration", "PQC migration report");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Scanning certificates for PQC readiness…";
+    append("--- PQC migration report workflow ---");
+    try {
+      const policy = loadPolicy();
+      const certificates = [...files.entries()].filter(([name, bytes]) => !isInternal(name) && ["certificate", "der"].includes(fileKind(name, bytes)));
+      if (certificates.length === 0) throw new Error("upload at least one certificate");
+      const rows = [];
+      for (const [name, bytes] of certificates) {
+        const inform = fileKind(name, bytes) === "der" ? ["-inform", "DER"] : [];
+        const result = await runOpenSSL(["x509", ...inform, "-in", name, "-noout", "-text"]);
+        if (!result || result.code !== 0) continue;
+        const text = result.stdout;
+        const algorithm = (/Public Key Algorithm:\s*([^\n]+)/i.exec(text)?.[1] || /Signature Algorithm:\s*([^\n]+)/i.exec(text)?.[1] || "unknown").trim();
+        const signature = (/Signature Algorithm:\s*([^\n]+)/i.exec(text)?.[1] || "unknown").trim();
+        const bits = Number(/Public-Key: \((\d+) bit\)/.exec(text)?.[1] || 0);
+        const notBefore = /Not Before\s*:\s*(.+)/.exec(text)?.[1] || "";
+        const notAfter = /Not After\s*:\s*(.+)/.exec(text)?.[1] || "";
+        const starts = notBefore ? Date.parse(notBefore) : NaN;
+        const expiry = notAfter ? Date.parse(notAfter) : NaN;
+        const totalDays = Number.isFinite(starts) && Number.isFinite(expiry) ? (expiry - starts) / 86400000 : NaN;
+        const pqc = /ML-DSA|SLH-DSA|ML-KEM/i.test(text);
+        const weak = (!policy.allowSha1Signatures && /sha1/i.test(signature)) || (/rsa/i.test(algorithm) && bits > 0 && bits < policy.minimumRsaBits);
+        const policyOk = !weak
+          && Number.isFinite(expiry) && expiry > Date.now()
+          && (!Number.isFinite(totalDays) || totalDays <= policy.maximumValidityDays)
+          && (!policy.requireSan || /Subject Alternative Name:/.test(text))
+          && (!policy.requireServerAuthEku || /TLS Web Server Authentication/.test(text));
+        rows.push([name, algorithm, pqc ? "PQC" : "classical", pqc && policyOk ? "ready" : "review"]);
+      }
+      if (rows.length === 0) throw new Error("no readable certificates found");
+      const report = [
+        "# PQC migration report", "",
+        `- Generated: ${new Date().toISOString()}`,
+        `- Certificates inspected: ${rows.length}`,
+        `- Policy: ${files.has("policy.json") ? "policy.json" : "built-in baseline"}`, "",
+        "| File | Public key algorithm | Class | Status |",
+        "| --- | --- | --- | --- |",
+        ...rows.map((row) => `| ${row.join(" | ")} |`), "",
+        "PQC here means the certificate uses a recognized post-quantum signature/key algorithm. This is a readiness report, not a security certification.",
+      ].join("\n") + "\n";
+      files.set("pqc-migration.md", new TextEncoder().encode(report));
+      const cbom = {
+        bomFormat: "CycloneDX", specVersion: "1.5",
+        metadata: { timestamp: new Date().toISOString(), component: { type: "application", name: "openssl-wasm-pqc-migration" } },
+        components: rows.map((row, index) => ({
+          type: "cryptographic-asset", "bom-ref": `cert-${index + 1}`,
+          name: row[0],
+          cryptoProperties: { assetType: "certificate", algorithmProperties: { primitive: row[2] === "PQC" ? "post-quantum" : "classical", algorithmFamily: row[1] } },
+        })),
+      };
+      files.set("pqc-migration.cdx.json", new TextEncoder().encode(JSON.stringify(cbom, null, 2) + "\n"));
+      renderFiles();
+      const content = document.createDocumentFragment();
+      content.append(checksContent([
+        { name: "Certificates scanned", ok: rows.length > 0, detail: `${rows.length}` },
+        { name: "PQC algorithms found", ok: rows.some((row) => row[2] === "PQC"), detail: `${rows.filter((row) => row[2] === "PQC").length}` },
+        { name: "Classical algorithms to review", ok: rows.every((row) => row[2] !== "classical"), detail: `${rows.filter((row) => row[2] === "classical").length}` },
+      ]), tableContent(["file", "algorithm", "class", "status"], rows, "PQC migration inventory"));
+      showResult("PQC migration report", content, "pqc-migration");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "PQC migration report created: pqc-migration.md.";
+      finishWorkflow("pqc-migration", true, "PQC migration report created.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `PQC migration report failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("pqc-migration", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runCertPolicy() {
+    sessionTouched = true;
+    lastWorkflowCommands = ["for file in *.pem; do openssl x509 -in \"$file\" -noout -text; done"];
+    lastWorkflowLabel = "Certificate policy check";
+    setRunning(true);
+    beginWorkflow("cert-policy", "Certificate policy check");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Checking certificate policy…";
+    append("--- Certificate policy check workflow ---");
+    try {
+      const policy = loadPolicy();
+      const certificates = [...files.entries()].filter(([name, bytes]) => !isInternal(name) && ["certificate", "der"].includes(fileKind(name, bytes)));
+      if (certificates.length === 0) throw new Error("upload at least one certificate");
+      const rows = [];
+      for (const [name, bytes] of certificates) {
+        const inform = fileKind(name, bytes) === "der" ? ["-inform", "DER"] : [];
+        const result = await runOpenSSL(["x509", ...inform, "-in", name, "-noout", "-text"]);
+        if (!result || result.code !== 0) continue;
+        const text = result.stdout;
+        const algorithm = (/Public Key Algorithm:\s*([^\n]+)/i.exec(text)?.[1] || "unknown").trim();
+        const sig = (/Signature Algorithm:\s*([^\n]+)/i.exec(text)?.[1] || "unknown").trim();
+        const bits = /Public-Key: \((\d+) bit\)/.exec(text)?.[1] || "";
+        const notBefore = /Not Before\s*:\s*(.+)/.exec(text)?.[1] || "";
+        const notAfter = /Not After\s*:\s*(.+)/.exec(text)?.[1] || "";
+        const san = /Subject Alternative Name:/.test(text);
+        const eku = /TLS Web Server Authentication|serverAuth/i.test(text);
+        const weak = (!policy.allowSha1Signatures && /sha1/i.test(sig)) || (algorithm.includes("rsaEncryption") && bits && Number(bits) < policy.minimumRsaBits);
+        const starts = notBefore ? Date.parse(notBefore) : NaN;
+        const expiry = notAfter ? Date.parse(notAfter) : NaN;
+        const totalDays = Number.isFinite(starts) && Number.isFinite(expiry) ? (expiry - starts) / 86400000 : NaN;
+        const policyOk = !weak
+          && Number.isFinite(expiry) && expiry > Date.now()
+          && (!Number.isFinite(totalDays) || totalDays <= policy.maximumValidityDays)
+          && (!policy.requireSan || san)
+          && (!policy.requireServerAuthEku || eku);
+        rows.push([name, algorithm, sig, bits || "—", policyOk ? "ok" : "review", san ? "yes" : "no", eku ? "yes" : "no", Number.isFinite(expiry) && expiry > Date.now() ? "valid" : "check"]);
+      }
+      if (rows.length === 0) throw new Error("no readable certificates found");
+      const report = [
+        "# Certificate policy report", "",
+        `- Generated: ${new Date().toISOString()}`, `- Certificates inspected: ${rows.length}`, `- Policy: ${files.has("policy.json") ? "policy.json" : "built-in baseline"}`, "",
+        "| File | Key algorithm | Signature | Bits | Policy | SAN | EKU | Validity |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ...rows.map((row) => `| ${row.join(" | ")} |`), "",
+        "This local report is a policy review aid, not a compliance certification.",
+      ].join("\n") + "\n";
+      files.set("cert-policy.md", new TextEncoder().encode(report));
+      renderFiles();
+      const content = document.createDocumentFragment();
+      content.append(checksContent([
+        { name: "Certificates checked", ok: rows.length > 0, detail: `${rows.length}` },
+        { name: "No weak key/signature policy hits", ok: rows.every((row) => row[4] === "ok"), detail: `${rows.filter((row) => row[4] === "review").length} to review` },
+        { name: "SAN present", ok: rows.every((row) => row[5] === "yes"), detail: `${rows.filter((row) => row[5] !== "yes").length} missing` },
+      ]), tableContent(["file", "key", "signature", "bits", "policy", "SAN", "EKU", "validity"], rows, "Certificate policy inventory"));
+      showResult("Certificate policy check", content, "cert-policy");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "Certificate policy report created: cert-policy.md.";
+      finishWorkflow("cert-policy", true, "Certificate policy report created.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Certificate policy check failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("cert-policy", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runChainDoctor() {
+    lastWorkflowCommands = ["openssl verify -CAfile root.pem cert.pem", "openssl x509 -in cert.pem -noout -text", "openssl pkey -in key.pem -pubout"];
+    lastWorkflowLabel = "Certificate & chain doctor";
+    setRunning(true);
+    beginWorkflow("chain-doctor", "Certificate & chain doctor");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Diagnosing certificate chain…";
+    append("--- Certificate & chain doctor workflow ---");
+    try {
+      if (!files.has("cert.pem")) throw new Error("map cert.pem first");
+      const rootName = files.has("root.pem") ? "root.pem" : "chain.pem";
+      if (!files.has(rootName)) throw new Error("map root.pem or chain.pem");
+      const leaf = await certificateIdentity(splitPemCertificates(files.get("cert.pem"))[0], "doctor-leaf");
+      const root = await certificateIdentity(splitPemCertificates(files.get(rootName))[0], "doctor-root");
+      if (!leaf || !root) throw new Error("certificate parsing failed");
+      const verifyArgs = ["verify", "-CAfile", rootName];
+      if (files.has("intermediate.pem")) verifyArgs.push("-untrusted", "intermediate.pem");
+      verifyArgs.push("cert.pem");
+      lastWorkflowCommands = [
+        `openssl ${verifyArgs.join(" ")}`,
+        "openssl x509 -in cert.pem -noout -text",
+        ...(files.has("key.pem") ? ["openssl pkey -in key.pem -pubout"] : []),
+      ];
+      const verify = await runOpenSSL(verifyArgs);
+      const inspect = await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-subject", "-issuer", "-dates", "-text"]);
+      const notAfter = /notAfter=(.+)/.exec(inspect?.stdout || "");
+      const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
+      const key = files.has("key.pem") ? await runOpenSSL(["pkey", "-in", "key.pem", "-pubout"]) : null;
+      const certPublic = await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]);
+      const normalize = (value) => value.replace(/-----(BEGIN|END) PUBLIC KEY-----/g, "").replace(/\s+/g, "");
+      const keyMatch = Boolean(key && certPublic && normalize(key.stdout) === normalize(certPublic.stdout));
+      const checks = [
+        { name: "Leaf certificate parsed", ok: true, detail: leaf.subject },
+        { name: "Leaf issuer matches available chain", ok: leaf.subject === leaf.issuer || leaf.issuer === root.subject, detail: leaf.issuer },
+        { name: "Chain verification", ok: Boolean(verify && verify.code === 0), detail: verify && verify.code !== 0 ? "missing intermediate or wrong root" : "verified" },
+        { name: "Certificate is not expired", ok: Number.isFinite(expires) && expires > Date.now(), detail: notAfter ? notAfter[1] : "unknown" },
+        { name: "Key matches certificate", ok: !files.has("key.pem") || keyMatch, detail: files.has("key.pem") ? (keyMatch ? "match" : "mismatch") : "key not supplied" },
+      ];
+      showResult("Certificate & chain doctor", checksContent(checks), "chain-doctor");
+      const failed = checks.filter((check) => !check.ok);
+      if (failed.length) throw new Error(failed.map((check) => check.name).join(", "));
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "Certificate chain doctor passed.";
+      finishWorkflow("chain-doctor", true, "Certificate chain doctor passed.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `Certificate & chain doctor failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("chain-doctor", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function runChainBuilder() {
+    sessionTouched = true;
     lastWorkflowCommands = ['openssl verify -CAfile root.pem cert.pem'];
     lastWorkflowLabel = "Chain builder";
     setRunning(true);
@@ -985,6 +1355,10 @@
       const verifyArgs = intermediates.length
         ? ["verify", "-CAfile", rootName, "-untrusted", untrustedName, leafName]
         : ["verify", "-CAfile", rootName, leafName];
+      const userRoot = files.has("root.pem") ? "root.pem" : "chain.pem";
+      lastWorkflowCommands = [
+        `openssl verify -CAfile ${userRoot}${files.has("intermediate.pem") ? " -untrusted intermediate.pem" : ""} cert.pem`,
+      ];
       if (root.subject !== root.issuer) verifyArgs.push("-partial_chain");
       const verify = await runOpenSSL(verifyArgs);
       for (const name of [untrustedName, rootName, leafName]) files.delete(name);
@@ -1061,9 +1435,11 @@
       if (result.error) append(`error: ${result.error}`, "error");
       if (result.code !== 0) append(`exit code: ${result.code}`, "error");
       announce(failed ? `Inspection failed${result.code !== 0 ? ` with exit code ${result.code}` : ""}.` : `Inspected ${safe}.`);
-      files.clear();
-      for (const file of result.files || []) writeLocalFile(file.name, file.data);
-      renderFiles();
+      if (!result.error) {
+        files.clear();
+        for (const file of result.files || []) writeLocalFile(file.name, file.data);
+        renderFiles();
+      }
     } catch (error) {
       append(`error: ${error instanceof Error ? error.message : String(error)}`, "error");
     } finally {
@@ -1175,13 +1551,65 @@
     }
   }
 
+  async function runOcspVerify() {
+    sessionTouched = true;
+    lastWorkflowCommands = ["openssl ocsp -respin ocsp.resp -CAfile ca.pem -no_nonce -text", "openssl x509 -in cert.pem -noout -serial"];
+    lastWorkflowLabel = "Verify OCSP response";
+    setRunning(true);
+    beginWorkflow("ocsp-verify", "Verify OCSP response");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Verifying OCSP response…";
+    append("--- OCSP response verification workflow ---");
+    try {
+      if (!files.has("ocsp.resp") || !files.has("cert.pem") || !files.has("ca.pem")) throw new Error("map ocsp.resp, cert.pem, and ca.pem first");
+      const result = await runOpenSSL(["ocsp", "-respin", "ocsp.resp", "-CAfile", "ca.pem", "-no_nonce", "-text"]);
+      if (!result || result.code !== 0) throw new Error("OCSP response verification failed");
+      const output = `${result.stdout || ""}\n${result.stderr || ""}`;
+      if (!/Response verify OK/i.test(output)) throw new Error("OCSP response signer did not verify");
+      const status = (/Cert Status:\s*([^\n]+)/i.exec(output) || /ocsp\.resp:\s*([^\n]+)/i.exec(output) || [])[1] || "unknown";
+      const certSerial = ((await runOpenSSL(["x509", "-in", "cert.pem", "-noout", "-serial"]))?.stdout.match(/serial=([0-9A-F]+)/i) || [])[1] || "";
+      const responseSerial = (output.match(/Serial Number:\s*([0-9A-F:]+)/i) || [])[1] || "";
+      if (responseSerial && responseSerial.replace(/:/g, "").toLowerCase() !== certSerial.toLowerCase()) throw new Error("OCSP response serial does not match cert.pem");
+      const nextUpdate = (output.match(/Next Update:\s*([^\n]+)/i) || [])[1] || "";
+      const next = nextUpdate ? Date.parse(nextUpdate) : NaN;
+      if (Number.isFinite(next) && next <= Date.now()) throw new Error("OCSP response is expired");
+      const report = [
+        "# OCSP response verification",
+        "",
+        `- Verified at: ${new Date().toISOString()}`,
+        `- Response SHA-256: ${await sha256Hex(files.get("ocsp.resp"))}`,
+        `- Response signer: verified against ca.pem`,
+        `- Certificate status: ${status}`,
+        "",
+        "Local verification only. Check the responder policy and response freshness independently.",
+      ].join("\n") + "\n";
+      files.set("ocsp-verify.md", new TextEncoder().encode(report));
+      renderFiles();
+      showResult("Verify OCSP response", checksContent([
+        { name: "Response signer verified", ok: true, detail: "ca.pem" },
+        { name: "Certificate serial matches response", ok: true, detail: responseSerial || certSerial },
+        { name: "Response is not expired", ok: true, detail: nextUpdate || "no Next Update" },
+        { name: "Certificate status", ok: !/unknown|revoked/i.test(status), detail: status },
+      ]), "ocsp-verify");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "OCSP response verified. ocsp-verify.md is ready.";
+      finishWorkflow("ocsp-verify", true, "OCSP response verification finished.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `OCSP response verification failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("ocsp-verify", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function runWorkflow(name) {
     if (running) return;
     const focusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const outputs = workflowManifest[name]?.outputs || [];
     const existingOutputs = outputs.filter((file) => files.has(file));
     if (existingOutputs.length > 0 && !await confirmDialog(`This workflow will overwrite existing file(s): ${existingOutputs.join(", ")}. Continue?`, { title: "Overwrite existing files", confirmText: "Overwrite", danger: true })) return;
-    if ((name === "pqc" || name === "sign" || name === "cms" || name === "cms-encrypt") && !files.has("message.txt")) {
+    if (["pqc", "sign", "cms", "cms-encrypt", "hybrid-encrypt", "pqc-interop", "slh-dsa"].includes(name) && !files.has("message.txt")) {
       if (!("serviceWorker" in navigator)) offlineStatus.textContent = "Offline cache unavailable";
   if (window.matchMedia("(display-mode: standalone)").matches) installHint.hidden = true;
 
@@ -1215,7 +1643,7 @@
     const quoteToken = (value) => /^[A-Za-z0-9_./:=+-]+$/.test(value)
       ? value
       : `'${value.replace(/'/g, "'\\''")}'`;
-    const secretCommand = (command, display) => ({ command, display });
+    const secretCommand = (command, display, script) => ({ command, display, script: script || exportCommand(command) });
     const workflows = {
       pqc: [
         "genpkey -algorithm ML-KEM-768 -out mlkem.pem",
@@ -1241,10 +1669,12 @@
         secretCommand(
           `pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout ${quoteToken(`pass:${password}`)}`,
           "pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout pass:******",
+          'pkcs12 -export -inkey mldsa.pem -in cert.pem -out bundle.p12 -passout "pass:${OPENSSL_PASSWORD}"',
         ),
         secretCommand(
           `pkcs12 -in bundle.p12 -info -noout -passin ${quoteToken(`pass:${password}`)}`,
           "pkcs12 -in bundle.p12 -info -noout -passin pass:******",
+          'pkcs12 -in bundle.p12 -info -noout -passin "pass:${OPENSSL_PASSWORD}"',
         ),
       ],
       sign: [
@@ -1289,6 +1719,46 @@
         "x509 -req -in request.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem",
         "verify -CAfile ca.pem signed.pem",
       ],
+      "pqc-interop": [
+        "genpkey -algorithm ML-KEM-768 -out matrix-kem.pem",
+        "pkey -in matrix-kem.pem -pubout -out matrix-kem.pub",
+        "pkeyutl -encap -inkey matrix-kem.pub -out matrix-kem.ciphertext -secret matrix-kem.secret",
+        "pkeyutl -decap -inkey matrix-kem.pem -in matrix-kem.ciphertext -out matrix-kem.recovered",
+        "genpkey -algorithm ML-DSA-65 -out matrix-mldsa.pem",
+        "pkey -in matrix-mldsa.pem -pubout -out matrix-mldsa.pub",
+        "pkeyutl -sign -inkey matrix-mldsa.pem -in message.txt -out matrix-mldsa.sig",
+        "pkeyutl -verify -pubin -inkey matrix-mldsa.pub -in message.txt -sigfile matrix-mldsa.sig",
+        "genpkey -algorithm SLH-DSA-SHA2-128s -out matrix-slhdsa.pem",
+        "pkey -in matrix-slhdsa.pem -pubout -out matrix-slhdsa.pub",
+        "pkeyutl -sign -inkey matrix-slhdsa.pem -in message.txt -out matrix-slhdsa.sig",
+        "pkeyutl -verify -pubin -inkey matrix-slhdsa.pub -in message.txt -sigfile matrix-slhdsa.sig",
+      ],
+      "ocsp-request": [
+        "ocsp -issuer ca.pem -cert cert.pem -reqout ocsp.req",
+        "ocsp -reqin ocsp.req -text",
+      ],
+      "cert-renew": [
+        "x509 -x509toreq -in cert.pem -signkey key.pem -copy_extensions copy -out renew.csr",
+        "x509 -req -in renew.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -copy_extensions copy -days 30 -out renewed.pem",
+        "verify -CAfile ca.pem renewed.pem",
+      ],
+      "hybrid-encrypt": [
+        "genpkey -algorithm ML-KEM-768 -out hybrid-key.pem",
+        "pkey -in hybrid-key.pem -pubout -out hybrid.pub",
+        "pkeyutl -encap -inkey hybrid.pub -out hybrid.ciphertext -secret hybrid.secret",
+        "pkeyutl -decap -inkey hybrid-key.pem -in hybrid.ciphertext -out hybrid.recovered",
+        "enc -aes-256-cbc -pbkdf2 -in message.txt -out message.hybrid.enc -pass file:hybrid.secret",
+        "enc -d -aes-256-cbc -pbkdf2 -in message.hybrid.enc -out message.hybrid.dec -pass file:hybrid.recovered",
+        "dgst -sha256 message.txt",
+        "dgst -sha256 message.hybrid.dec",
+      ],
+      "slh-dsa": [
+        "genpkey -algorithm SLH-DSA-SHA2-128s -out slhdsa.pem",
+        "pkey -in slhdsa.pem -pubout -out slhdsa.pub",
+        "pkeyutl -sign -inkey slhdsa.pem -in message.txt -out message.slh.sig",
+        "pkeyutl -verify -pubin -inkey slhdsa.pub -in message.txt -sigfile message.slh.sig",
+      ],
+      "p12-tools": [],
       "cms-encrypt": [
         "req -x509 -newkey rsa:2048 -nodes -keyout cms-key.pem -out cms-cert.pem -days 1 -subj /CN=example.test -quiet",
         "cms -encrypt -binary -in message.txt -out message.p7m -recip cms-cert.pem -aes-256-cbc",
@@ -1301,6 +1771,10 @@
       await runTlsWorkflow();
       return;
     }
+    if (name === "ocsp-verify") {
+      await runOcspVerify();
+      return;
+    }
     if (name === "inventory") {
       await runInventory();
       return;
@@ -1309,8 +1783,28 @@
       await runChainBuilder();
       return;
     }
+    if (name === "csr-review") {
+      await runCsrReview();
+      return;
+    }
     if (name === "csr-sign") {
       await runCsrSign();
+      return;
+    }
+    if (name === "chain-doctor") {
+      await runChainDoctor();
+      return;
+    }
+    if (name === "key-match") {
+      await runKeyMatch();
+      return;
+    }
+    if (name === "pqc-migration") {
+      await runPqcMigration();
+      return;
+    }
+    if (name === "cert-policy") {
+      await runCertPolicy();
       return;
     }
     const commands = workflows[name];
@@ -1325,19 +1819,44 @@
     workflowResult.textContent = `Running ${labels[name]}…`;
     append(`--- ${labels[name]} workflow ---`);
     try {
-      if (name === "convert" && !passwordInput.value.trim()) {
-        throw new Error("enter a non-empty password before creating the encrypted PKCS#12 bundle");
+      if ((name === "convert" || name === "p12-tools") && !passwordInput.value.trim()) {
+        throw new Error("enter a non-empty password before using PKCS#12");
       }
-      for (const step of commands) {
+      if (name === "p12-tools") {
+        const pass = passwordInput.value;
+        const passArg = quoteToken(`pass:${pass}`);
+        const scriptPass = '"pass:${OPENSSL_PASSWORD}"';
+        commands.length = 0;
+        commands.push(
+          secretCommand(`pkcs12 -in bundle.p12 -nodes -passin ${passArg} -out bundle.pem`, "pkcs12 -in bundle.p12 -nodes -passin pass:****** -out bundle.pem", `pkcs12 -in bundle.p12 -nodes -passin ${scriptPass} -out bundle.pem`),
+          secretCommand(`pkcs12 -in bundle.p12 -nocerts -nodes -passin ${passArg} -out split-key.pem`, "pkcs12 -in bundle.p12 -nocerts -nodes -passin pass:****** -out split-key.pem", `pkcs12 -in bundle.p12 -nocerts -nodes -passin ${scriptPass} -out split-key.pem`),
+          secretCommand(`pkcs12 -in bundle.p12 -nokeys -clcerts -passin ${passArg} -out split-cert.pem`, "pkcs12 -in bundle.p12 -nokeys -clcerts -passin pass:****** -out split-cert.pem", `pkcs12 -in bundle.p12 -nokeys -clcerts -passin ${scriptPass} -out split-cert.pem`),
+          secretCommand(`pkcs12 -in bundle.p12 -nokeys -cacerts -passin ${passArg} -out split-chain.pem`, "pkcs12 -in bundle.p12 -nokeys -cacerts -passin pass:****** -out split-chain.pem", `pkcs12 -in bundle.p12 -nokeys -cacerts -passin ${scriptPass} -out split-chain.pem`),
+          {
+            resolve: () => {
+              const chain = files.get("split-chain.pem");
+              const hasChain = Boolean(chain && new TextDecoder().decode(chain).includes("BEGIN CERTIFICATE"));
+              const certfile = hasChain ? " -certfile split-chain.pem" : "";
+              return secretCommand(
+                `pkcs12 -export -inkey split-key.pem -in split-cert.pem${certfile} -out bundle-merged.p12 -passout ${passArg}`,
+                `pkcs12 -export -inkey split-key.pem -in split-cert.pem${certfile} -out bundle-merged.p12 -passout pass:******`,
+                `pkcs12 -export -inkey split-key.pem -in split-cert.pem${certfile} -out bundle-merged.p12 -passout ${scriptPass}`,
+              );
+            },
+          },
+        );
+      }
+      for (const originalStep of commands) {
+        const step = typeof originalStep === "object" && typeof originalStep.resolve === "function" ? originalStep.resolve() : originalStep;
         const command = typeof step === "string" ? step : step.command;
         const display = typeof step === "string" ? redactSecrets(step) : step.display;
-        lastWorkflowCommands.push(command);
+        lastWorkflowCommands.push(typeof step === "string" ? exportCommand(command) : step.script || exportCommand(command));
         const result = await runLine(command, { keepRunning: true, display });
         if (!result || result.code !== 0 || result.error) {
           throw new Error(`${display} failed${result ? ` with exit code ${result.code}` : ""}`);
         }
       }
-      if (["pqc", "csr", "convert", "sign", "chain"].includes(name)) {
+      if (!["kem", "cms", "cms-encrypt", "ca"].includes(name)) {
         const outputs = (workflowOutputs[name] || []).filter((file) => files.has(file));
         showResult(labels[name], checksContent([
           { name: "Workflow completed", ok: true },
@@ -1387,7 +1906,65 @@
     }
   }
 
+  async function runCsrReview() {
+    sessionTouched = true;
+    lastWorkflowCommands = [
+      "req -in request.csr -noout -verify",
+      "req -in request.csr -noout -text",
+      "dgst -sha256 request.csr",
+    ];
+    lastWorkflowLabel = "CSR ceremony review";
+    setRunning(true);
+    beginWorkflow("csr-review", "CSR ceremony review");
+    workflowResult.className = "workflow-result";
+    workflowResult.textContent = "Reviewing CSR for ceremony approval…";
+    append("--- CSR ceremony review workflow ---");
+    try {
+      if (!files.has("request.csr")) throw new Error("map an HSM-generated CSR to request.csr first");
+      const verify = await runOpenSSL(["req", "-in", "request.csr", "-noout", "-verify"]);
+      if (!verify || verify.code !== 0) throw new Error("CSR signature verification failed");
+      const details = await runOpenSSL(["req", "-in", "request.csr", "-noout", "-text"]);
+      if (!details || details.code !== 0) throw new Error("CSR inspection failed");
+      const text = details.stdout || "";
+      const field = (label) => (text.match(new RegExp(`^\\s*${label}:\\s*(.+)$`, "m")) || [])[1] || "unknown";
+      const sans = [...text.matchAll(/DNS:([^,\n]+)/g)].map((match) => match[1].trim());
+      const csrHash = await sha256Hex(files.get("request.csr"));
+      const report = [
+        "# CSR ceremony review",
+        "",
+        `- Reviewed at: ${new Date().toISOString()}`,
+        `- CSR SHA-256: ${csrHash}`,
+        `- Signature verification: PASS`,
+        `- Subject: ${field("Subject")}`,
+        `- Public key algorithm: ${field("Public Key Algorithm")}`,
+        `- Signature algorithm: ${field("Signature Algorithm")}`,
+        `- Requested SANs: ${sans.length ? sans.join(", ") : "none"}`,
+        "",
+        "No private key was imported or used by this review. Approve the CSR before",
+        "issuing it with a mapped CA, or sign it in the external HSM ceremony.",
+      ].join("\n") + "\n";
+      files.set("csr-review.md", new TextEncoder().encode(report));
+      renderFiles();
+      showResult("CSR ceremony review", checksContent([
+        { name: "CSR signature valid", ok: true },
+        { name: "Public key algorithm", ok: true, detail: field("Public Key Algorithm") },
+        { name: "Signature algorithm", ok: true, detail: field("Signature Algorithm") },
+        { name: "Requested SANs", ok: sans.length > 0, detail: sans.length ? sans.join(", ") : "none requested" },
+      ]), "csr-review");
+      workflowResult.className = "workflow-result success";
+      workflowResult.textContent = "CSR ceremony review finished. csr-review.md is ready.";
+      finishWorkflow("csr-review", true, "Finished. Review report is listed under Files.");
+    } catch (error) {
+      workflowResult.className = "workflow-result error";
+      workflowResult.textContent = `CSR ceremony review failed: ${error instanceof Error ? error.message : String(error)}`;
+      finishWorkflow("csr-review", false, workflowResult.textContent);
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function runCsrSign() {
+    sessionTouched = true;
     lastWorkflowCommands = ['openssl x509 -req -in request.csr -CA root.pem -CAkey key.pem -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem', 'openssl verify -CAfile root.pem signed.pem'];
     lastWorkflowLabel = "Sign uploaded CSR";
     setRunning(true);
@@ -1408,6 +1985,10 @@
       const caCert = files.has("ca.pem") ? "ca.pem" : (files.has("root.pem") ? "root.pem" : "chain.pem");
       const caKey = files.has("ca-key.pem") ? "ca-key.pem" : "key.pem";
       if (!files.has(caCert) || !files.has(caKey)) throw new Error(`map ${caCert} and ${caKey} first`);
+      lastWorkflowCommands = [
+        `openssl x509 -req -in request.csr -CA ${caCert} -CAkey ${caKey} -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem`,
+        `openssl verify -CAfile ${caCert} signed.pem`,
+      ];
       const issue = await runLine(`x509 -req -in request.csr -CA ${caCert} -CAkey ${caKey} -CAcreateserial -days 30 -extfile leaf.ext -out signed.pem`, { keepRunning: true });
       if (!issue || issue.code !== 0) throw new Error("CSR signing failed");
       const verify = await runOpenSSL(["verify", "-CAfile", caCert, "signed.pem"]);
@@ -1462,6 +2043,13 @@
       for (const required of ["cert.pem", "key.pem"]) checks.push({ name: `${required} mapped`, ok: files.has(required) });
       const rootName = files.has("root.pem") ? "root.pem" : "chain.pem";
       checks.push({ name: "root/chain mapped", ok: files.has(rootName), detail: rootName });
+      lastWorkflowCommands = [
+        "openssl x509 -in cert.pem -noout -subject -issuer -dates",
+        "openssl x509 -in cert.pem -noout -ext subjectAltName -ext extendedKeyUsage",
+        "openssl x509 -in cert.pem -pubkey -noout",
+        "openssl pkey -in key.pem -pubout",
+        `openssl verify -CAfile ${rootName}${files.has("intermediate.pem") ? " -untrusted intermediate.pem" : ""} cert.pem`,
+      ];
       if (checks.some((check) => !check.ok)) throw new Error("map a leaf certificate, private key, and root/chain first");
       const rootBlocks = splitPemCertificates(files.get(rootName));
       if (rootBlocks.length === 0) throw new Error("root/chain contains no PEM certificates");
@@ -1536,9 +2124,9 @@
       const expires = notAfter ? Date.parse(notAfter[1]) : NaN;
       checks.push({ name: "Certificate is within validity", ok: Number.isFinite(starts) && Number.isFinite(expires) && starts <= Date.now() && expires > Date.now(), detail: notAfter ? `until ${notAfter[1]}` : "unknown" });
       checks.push({ name: "Certificate is not a CA", ok: Boolean(text && text.code === 0 && !/CA:TRUE/.test(text.stdout)), detail: "basicConstraints" });
-      showResult("TLS readiness", checksContent(checks), "tls");
       const failures = checks.filter((check) => !check.ok);
       if (failures.length) throw new Error(failures.map((check) => check.name).join(", "));
+      showResult("TLS readiness", checksContent(checks), "tls");
       workflowResult.className = "workflow-result success";
       workflowResult.textContent = "TLS readiness passed: key match, SAN/EKU present, chain verified.";
       finishWorkflow("tls", true, "TLS readiness passed.");
@@ -1623,6 +2211,7 @@
         for (const [target, source] of mappedFrom) {
           if (target === name || source === name) {
             mappedFrom.delete(target);
+            mappingBackups.delete(target);
             if (source === name) files.delete(target);
           }
         }
@@ -1652,11 +2241,13 @@
   async function resetWorkspace(confirmFirst) {
     if (confirmFirst && !await confirmDialog("Remove all files and clear terminal output?", { title: "Reset workspace", confirmText: "Reset", danger: true })) return;
     files.clear();
-    mappedFrom.clear();
+    clearMappings();
     fileOrigins.clear();
     sessionTouched = false;
     history.length = 0;
     historyIndex = 0;
+    resultHistory.length = 0;
+    renderHistory();
     passwordInput.value = "";
     terminal.textContent = "";
     workflowResult.textContent = "";
@@ -1743,6 +2334,8 @@
         resolve(workspaceDialog.returnValue === "confirm" ? workspacePassword.value : null);
       };
       workspaceDialog.addEventListener("close", onClose);
+      const confirmButton = document.getElementById("workspace-confirm");
+      confirmButton.addEventListener("click", () => { workspaceDialog.returnValue = "confirm"; }, { once: true });
       workspaceDialog.showModal();
       workspacePassword.focus();
     });
@@ -1808,7 +2401,6 @@
         exportedAt: new Date().toISOString(),
         mappings: [...mappedFrom.entries()],
         files: [...files.entries()]
-          .filter(([name]) => !isMappedSource(name))
           .map(([name, bytes]) => ({ name, data: bytesToBase64(bytes) })),
       });
       const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -1875,12 +2467,18 @@
   }
 
   async function restoreWorkspaceFromBrowser() {
-    const store = await workspaceStore("readonly");
-    const stored = await new Promise((resolve, reject) => {
-      const request = store.get("default");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    let stored;
+    try {
+      const store = await workspaceStore("readonly");
+      stored = await new Promise((resolve, reject) => {
+        const request = store.get("default");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } catch (error) {
+      showFileResult(error instanceof Error ? error.message : String(error), true);
+      return;
+    }
     if (!stored) return showFileResult("No saved workspace found in this browser.", true);
     const password = await promptDialog("Enter the password for the saved workspace.", { title: "Restore workspace", label: "Password", confirmText: "Restore" });
     if (!password) return;
@@ -1890,8 +2488,9 @@
       const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(payload.iv) }, key, base64ToBytes(payload.data));
       const workspace = JSON.parse(new TextDecoder().decode(plaintext));
       if (!Array.isArray(workspace.files)) throw new Error("invalid saved workspace");
+      if (files.size && !await confirmDialog("Restoring replaces the current workspace. Continue?", { title: "Replace workspace", confirmText: "Restore", danger: true })) return;
       files.clear();
-      mappedFrom.clear();
+      clearMappings();
       fileOrigins.clear();
       for (const entry of workspace.files) {
         const name = safeName(entry.name);
@@ -1902,7 +2501,7 @@
       for (const [target, source] of workspace.mappings || []) {
         const safeTarget = safeName(target);
         const safeSource = safeName(source);
-        if (safeTarget && safeSource && files.has(safeTarget)) mappedFrom.set(safeTarget, safeSource);
+        if (safeTarget && safeSource && files.has(safeTarget) && files.has(safeSource)) mappedFrom.set(safeTarget, safeSource);
       }
       sessionTouched = true;
       invalidateResults("Saved workspace restored.");
@@ -1945,13 +2544,13 @@
       }
       if (!await confirmDialog(`Importing ${imported.size} valid file(s), ${formatBytes(total)}, replaces all current files. Continue?`, { title: "Import workspace", confirmText: "Import", danger: true })) return;
       files.clear();
-      mappedFrom.clear();
+      clearMappings();
       fileOrigins.clear();
       for (const [name, bytes] of imported) { files.set(name, bytes); fileOrigins.set(name, "imported"); }
       for (const [target, source] of payload.mappings || []) {
         const safeTarget = safeName(target);
         const safeSource = safeName(source);
-        if (safeTarget && safeSource && files.has(safeTarget)) mappedFrom.set(safeTarget, safeSource);
+        if (safeTarget && safeSource && files.has(safeTarget) && files.has(safeSource)) mappedFrom.set(safeTarget, safeSource);
       }
       sessionTouched = true;
       invalidateResults("Workspace imported; previous results cleared.");
@@ -2009,12 +2608,32 @@
       if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
       if (!files.has("root.pem") && !files.has("chain.pem") && !files.has("intermediate.pem")) return ["map-root", "root.pem or chain.pem"];
     }
+    if (name === "csr-review" && !files.has("request.csr")) return ["map-csr", "request.csr"];
     if (name === "csr-sign") {
       if (!files.has("request.csr")) return ["map-csr", "request.csr"];
       if (!files.has("ca.pem") && !files.has("root.pem") && !files.has("chain.pem")) return ["map-root", "root.pem or chain.pem"];
       if (!files.has("ca-key.pem") && !files.has("key.pem")) return ["map-ca-key", "ca-key.pem or key.pem"];
     }
-    if (name === "inventory" && !files.has("cert.pem")) return ["upload-button", "a certificate file"];
+    if (name === "inventory" && !files.has("cert.pem")) return ["setup-open-files", "a certificate file"];
+    if ((name === "pqc-migration" || name === "cert-policy") && ![...files.entries()].some(([file, bytes]) => ["certificate", "der"].includes(fileKind(file, bytes)))) return ["setup-open-files", "a certificate file"];
+    if (name === "key-match") return files.has("cert.pem") ? ["map-key", "key.pem"] : ["map-cert", "cert.pem"];
+    if (name === "p12-tools") return files.has("bundle.p12") ? ["password", "bundle password"] : ["map-p12", "bundle.p12"];
+    if (name === "chain-doctor") return files.has("cert.pem") ? ["map-root", "root/chain"] : ["map-cert", "cert.pem"];
+    if (name === "ocsp-request") {
+      if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
+      if (!files.has("ca.pem")) return ["map-ca", "issuer ca.pem"];
+    }
+    if (name === "ocsp-verify") {
+      if (!files.has("ocsp.resp")) return ["map-response", "OCSP response"];
+      if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
+      if (!files.has("ca.pem")) return ["map-ca", "issuer ca.pem"];
+    }
+    if (name === "cert-renew") {
+      if (!files.has("cert.pem")) return ["map-cert", "cert.pem"];
+      if (!files.has("key.pem")) return ["map-key", "key.pem"];
+      if (!files.has("ca.pem")) return ["map-ca", "CA certificate"];
+      if (!files.has("ca-key.pem")) return ["map-ca-key", "CA private key"];
+    }
     if (name === "convert" && !passwordInput.value.trim()) return ["password", "bundle password"];
     return ["upload-button", "the required inputs"];
   }
@@ -2044,33 +2663,6 @@
   function showTab(name, focus = true) {
     const target = tabButtons.find((button) => button.id === `tab-${name}`);
     if (!target) return;
-    openSetupButton.addEventListener("click", () => openSetup("", "Map files and enter optional workflow values.", "password"));
-  setupDoneButton.addEventListener("click", () => setupDialog.close());
-  setupOpenFilesButton.addEventListener("click", () => fileInput.click());
-  document.getElementById("setup-save-preset").addEventListener("click", () => {
-    localStorage.setItem("openssl-wasm-preset", JSON.stringify({
-      version: versionSelect.value,
-      host: tlsHostInput.value,
-      san: csrSanInput.value,
-    }));
-    showToast("Workflow settings preset saved (no files or passwords).");
-  });
-  document.getElementById("setup-load-preset").addEventListener("click", () => {
-    try {
-      const preset = JSON.parse(localStorage.getItem("openssl-wasm-preset") || "null");
-      if (!preset) return showToast("No saved workflow settings preset found.", true);
-      versionSelect.value = preset.version || versionSelect.value;
-      base = new URL(versionSelect.value, window.location.href).href;
-      resetWorker();
-      tlsHostInput.value = preset.host || "";
-      csrSanInput.value = preset.san || "";
-      invalidateResults("Workflow settings preset loaded.");
-      showToast("Workflow settings preset loaded (files and passwords unchanged).");
-    } catch {
-      showToast("Could not load workflow settings preset.", true);
-    }
-  });
-
   for (const button of tabButtons) {
       const active = button === target;
       button.setAttribute("aria-selected", active ? "true" : "false");
@@ -2095,6 +2687,7 @@
 
   function openFileInFiles(name) {
     if (!files.has(name)) return;
+    if (resultPanel.open) resultPanel.close();
     showTab("files");
     fileSearch.value = "";
     fileFilter.value = "";
@@ -2113,21 +2706,80 @@
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("[data-workflow]")?.focus({ preventScroll: true });
   });
-  resultReportButton.addEventListener("click", () => {
+  downloadHistoryButton.addEventListener("click", async () => {
+    await evidenceQueue;
+    downloadBlob(new Blob([JSON.stringify({ generatedAt: new Date().toISOString(), results: resultHistory }, null, 2)], { type: "application/json" }), "openssl-wasm-evidence.json");
+  });
+  resultSignReportButton.addEventListener("click", async () => {
+    if (running) return;
+    if (!files.has("cert.pem") || !files.has("key.pem")) {
+      showToast("Map cert.pem and key.pem to sign evidence.", true);
+      return;
+    }
+    await evidenceQueue;
+    const report = [
+      `# ${lastWorkflowLabel || "OpenSSL workflow"} evidence`,
+      `OpenSSL: ${versionSelect.options[versionSelect.selectedIndex].textContent}`,
+      `Workflow: ${lastWorkflowName || "unknown"}`,
+      `Generated: ${new Date().toISOString()}`,
+      `Evidence chain hash: ${resultHistory[0]?.hash || "unavailable"}`,
+      "",
+      resultBody.textContent.trim(),
+    ].join("\n") + "\n";
+    setRunning(true);
+    try {
+      files.set("evidence.md", new TextEncoder().encode(report));
+      let result = await runOpenSSL(["pkeyutl", "-sign", "-rawin", "-inkey", "key.pem", "-in", "evidence.md", "-out", "evidence.sig"]);
+      if (!result || result.code !== 0) {
+        result = await runOpenSSL(["dgst", "-sha256", "-sign", "key.pem", "-out", "evidence.sig", "evidence.md"]);
+      }
+      if (!result || result.code !== 0) throw new Error("Evidence signing failed");
+      const output = (result.files || []).find((file) => file.name === "evidence.sig");
+      if (!output) throw new Error("signature output missing");
+      files.set("evidence.sig", output.data);
+      let verified = await runOpenSSL(["pkeyutl", "-verify", "-rawin", "-certin", "-inkey", "cert.pem", "-in", "evidence.md", "-sigfile", "evidence.sig"]);
+      if (!verified || verified.code !== 0) {
+        files.set("__evidence-pub.pem", new TextEncoder().encode((await runOpenSSL(["x509", "-in", "cert.pem", "-pubkey", "-noout"]))?.stdout || ""));
+        verified = await runOpenSSL(["dgst", "-sha256", "-verify", "__evidence-pub.pem", "-signature", "evidence.sig", "evidence.md"]);
+        files.delete("__evidence-pub.pem");
+      }
+      if (!verified || verified.code !== 0) throw new Error("evidence signature verification failed");
+      renderFiles();
+      showToast("Detached evidence signature created and verified: evidence.md + evidence.sig.");
+      showFileResult("Detached evidence signature created and verified: evidence.md + evidence.sig.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error), true);
+    } finally {
+      setRunning(false);
+    }
+  });
+  resultReportButton.addEventListener("click", async () => {
+    await evidenceQueue;
     const outputs = (workflowOutputs[lastWorkflowName] || []).filter((name) => files.has(name));
+    let build = null;
+    try { build = await fetch(new URL("build.json", base), { cache: "force-cache" }).then((response) => response.json()); } catch {}
+    const outputLines = [];
+    for (const name of outputs) {
+      outputLines.push(`- ${name} · sha256:${await sha256Hex(files.get(name))}`);
+    }
     const report = [
       `# ${lastWorkflowLabel || "OpenSSL workflow"} report`,
       "",
       `- OpenSSL: ${versionSelect.options[versionSelect.selectedIndex].textContent}`,
       `- Generated at: ${new Date().toISOString()}`,
       `- Workflow: ${lastWorkflowName || "unknown"}`,
+      `- Artifact ref: ${build?.ref || "unknown"}`,
+      `- Artifact commit: ${build?.commit || "unknown"}`,
+      `- Artifact JS SHA-256: ${build?.opensslJsSha256 || "unknown"}`,
+      `- Artifact WASM SHA-256: ${build?.opensslWasmSha256 || "unknown"}`,
+      `- Evidence chain hash: ${resultHistory[0]?.hash || "unavailable"}`,
       "",
       "## Outputs",
-      ...outputs.map((name) => `- ${name}`),
+      ...outputLines,
       "",
       "## Commands",
       "```sh",
-      ...lastWorkflowCommands,
+      ...lastWorkflowCommands.map((command) => redactSecrets(command)),
       "```",
       "",
       "## Result text",
@@ -2135,20 +2787,34 @@
       resultBody.textContent.trim(),
       "```",
       "",
+      "This is a local evidence report, not a cryptographic signature or compliance certification.",
     ].join("\n");
     downloadBlob(new Blob([report], { type: "text/markdown" }), `${(lastWorkflowLabel || "openssl-workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-report.md`);
   });
   resultScriptButton.addEventListener("click", () => {
     if (lastWorkflowCommands.length === 0) return;
-    const script = [
+    const commands = lastWorkflowCommands.map((command) =>
+      /^(?:openssl\b|for\b|if\b|while\b|#)/.test(command) ? command : `openssl ${command}`,
+    );
+    const lines = [
       "#!/usr/bin/env bash",
       "set -euo pipefail",
       `# ${lastWorkflowLabel || "OpenSSL workflow"}`,
       "# Run from a directory containing the input files.",
-      "",
-      ...lastWorkflowCommands.map((command) => command.replace(/pass:\S+/g, "pass:${OPENSSL_PASSWORD}")),
-    ].join("\n") + "\n";
-    downloadBlob(new Blob([script], { type: "text/x-shellscript" }), `${(lastWorkflowLabel || "openssl-workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.sh`);
+    ];
+    if (commands.some((command) => command.includes("${OPENSSL_PASSWORD}"))) {
+      lines.push(': "${OPENSSL_PASSWORD:?Set OPENSSL_PASSWORD before running}"');
+    }
+    const caState = ["ca.cnf", "index.txt", "index.txt.attr", "serial", "crlnumber", "leaf.ext"];
+    const needsCaState = commands.some((command) => command.includes("ca.cnf") || command.includes("ca -"));
+    for (const name of caState) {
+      if (!files.has(name)) continue;
+      if (!needsCaState && !commands.some((command) => command.includes(name))) continue;
+      const content = new TextDecoder().decode(files.get(name)).replaceAll("/work", ".");
+      lines.push("", `cat > ${name} <<'OPENSSL_WASM_CONFIG'`, content.replace(/\n$/, ""), "OPENSSL_WASM_CONFIG");
+    }
+    lines.push("", ...commands);
+    downloadBlob(new Blob([lines.join("\n") + "\n"], { type: "text/x-shellscript" }), `${(lastWorkflowLabel || "openssl-workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.sh`);
   });
   resultOpenFilesButton.addEventListener("click", () => {
     if (resultPanel.open) resultPanel.close();
@@ -2167,7 +2833,23 @@
   openSetupButton.addEventListener("click", () => openSetup("", "Map files and enter optional workflow values.", "password"));
   setupDoneButton.addEventListener("click", () => setupDialog.close());
   setupOpenFilesButton.addEventListener("click", () => fileInput.click());
+  document.getElementById("policy-preset-apply").addEventListener("click", () => {
+    if (running) return;
+    const presets = {
+      strict: { name: "strict", rules: { minimumRsaBits: 3072, allowSha1Signatures: false, requireSan: true, requireServerAuthEku: true, maximumValidityDays: 397 } },
+      legacy: { name: "legacy", rules: { minimumRsaBits: 2048, allowSha1Signatures: true, requireSan: false, requireServerAuthEku: false, maximumValidityDays: 825 } },
+    };
+    const preset = presets[document.getElementById("policy-preset").value];
+    if (!preset) return showToast("Choose a policy preset first.", true);
+    files.set("policy.json", new TextEncoder().encode(`${JSON.stringify(preset, null, 2)}\n`));
+    fileOrigins.set("policy.json", "policy preset");
+    sessionTouched = true;
+    renderFiles();
+    showToast(`Applied ${preset.name} policy pack to policy.json.`);
+  });
+
   document.getElementById("setup-save-preset").addEventListener("click", () => {
+    if (running) return;
     localStorage.setItem("openssl-wasm-preset", JSON.stringify({
       version: versionSelect.value,
       host: tlsHostInput.value,
@@ -2176,6 +2858,7 @@
     showToast("Workflow settings preset saved (no files or passwords).");
   });
   document.getElementById("setup-load-preset").addEventListener("click", () => {
+    if (running) return;
     try {
       const preset = JSON.parse(localStorage.getItem("openssl-wasm-preset") || "null");
       if (!preset) return showToast("No saved workflow settings preset found.", true);
@@ -2236,7 +2919,7 @@
       const [jsHash, wasmHash] = await Promise.all([sha256Hex(js), sha256Hex(wasm)]);
       if (jsHash === meta.opensslJsSha256 && wasmHash === meta.opensslWasmSha256) {
         artifactStatus.className = "artifact-status verified";
-        artifactStatus.textContent = `Verified · ${meta.ref}`;
+        artifactStatus.textContent = `Hash-matched · ${meta.ref}${meta.ref === "openssl-4.1.1" ? " · unsigned" : ""}`;
         artifactStatus.title = `${jsHash} · ${wasmHash}`;
       } else {
         artifactStatus.className = "artifact-status failed";
@@ -2244,13 +2927,14 @@
       }
     } catch {
       artifactStatus.className = "artifact-status";
-      artifactStatus.textContent = "Unverified build";
+      artifactStatus.textContent = navigator.onLine ? "Hash check failed" : "Offline — artifact hash not checked";
     }
   }
 
   const versionSelect = document.getElementById("openssl-version");
   versionSelect.value = new URL(base).pathname.endsWith("/bin/openssl-4.1.1/") ? "./bin/openssl-4.1.1/" : "./bin/openssl-3.5.10/";
   versionSelect.addEventListener("change", () => {
+    if (running) return;
     base = new URL(versionSelect.value, window.location.href).href;
     resetWorker();
     document.getElementById("version-subtitle").textContent = versionSelect.options[versionSelect.selectedIndex].textContent;
@@ -2265,10 +2949,13 @@
   showTab(initialTab, false);
   updateTabCounts();
   document.getElementById("onboarding-open-files").addEventListener("click", () => {
+    if (running) return;
     showTab("files");
     fileInput.click();
   });
   document.getElementById("onboarding-sample").addEventListener("click", async () => {
+    if (running) return;
+    if (files.size && !await confirmDialog("Generating sample TLS files replaces the current workspace. Continue?", { title: "Replace workspace with sample", confirmText: "Replace", danger: true })) return;
     setRunning(true);
     try {
       const result = await runOpenSSL([
@@ -2279,7 +2966,10 @@
       ]);
       if (!result || result.code !== 0) throw new Error("sample generation failed");
       files.clear();
-      for (const file of result.files || []) files.set(file.name, file.data);
+      clearMappings();
+      for (const file of result.files || []) {
+        if (file.name === "key.pem" || file.name === "cert.pem") files.set(file.name, file.data);
+      }
       files.set("chain.pem", files.get("cert.pem"));
       fileOrigins.set("cert.pem", "sample TLS certificate");
       fileOrigins.set("key.pem", "sample TLS key");
@@ -2336,7 +3026,12 @@
     for (const name of names) {
       files.delete(name);
       fileOrigins.delete(name);
-      for (const [target, source] of mappedFrom) if (target === name || source === name) mappedFrom.delete(target);
+      for (const [target, source] of mappedFrom) {
+        if (target === name || source === name) {
+          mappedFrom.delete(target);
+          mappingBackups.delete(target);
+        }
+      }
     }
     selectedFiles.clear();
     invalidateResults("Selected files deleted.");
@@ -2354,6 +3049,7 @@
   window.addEventListener("drop", (event) => {
     event.preventDefault();
     document.body.classList.remove("dragging");
+    if (running) return;
     void handleFiles(event.dataTransfer.files);
   });
   resetButton.addEventListener("click", () => void resetWorkspace(true));
@@ -2364,7 +3060,7 @@
   });
   copyLogButton.addEventListener("click", async () => {
     const output = terminal.textContent || "";
-    if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
+    if ((/BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY|Private-Key:|^priv:/im.test(output)) &&
         !await confirmDialog("The log contains private key material. Copy it anyway?", { title: "Copy private key log", confirmText: "Copy", danger: true })) return;
     try {
       await navigator.clipboard.writeText(output);
@@ -2378,7 +3074,7 @@
 
   downloadLogButton.addEventListener("click", async () => {
     const output = terminal.textContent || "";
-    if ((/BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY/.test(output)) &&
+    if ((/BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY|Private-Key:|^priv:/im.test(output)) &&
         !await confirmDialog("The log contains private key material. Download it anyway?", { title: "Download private key log", confirmText: "Download", danger: true })) return;
     const blob = new Blob([output], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
@@ -2436,10 +3132,12 @@
     downloadBlob(archive.blob, "openssl-workspace.tar");
   });
   exportWorkspaceButton.addEventListener("click", exportWorkspace);
-  importWorkspaceButton.addEventListener("click", () => workspaceInput.click());
-  saveBrowserButton.addEventListener("click", () => void saveWorkspaceToBrowser());
-  restoreBrowserButton.addEventListener("click", () => void restoreWorkspaceFromBrowser());
+  importWorkspaceButton.addEventListener("click", () => { if (!running) workspaceInput.click(); });
+  saveBrowserButton.addEventListener("click", () => { if (!running) void saveWorkspaceToBrowser(); });
+  restoreBrowserButton.addEventListener("click", () => { if (!running) void restoreWorkspaceFromBrowser(); });
   forgetBrowserButton.addEventListener("click", async () => {
+    if (running) return;
+    if (!await confirmDialog("Delete the saved browser workspace? This cannot be undone.", { title: "Forget saved workspace", confirmText: "Delete", danger: true })) return;
     try {
       const store = await workspaceStore("readwrite");
       await new Promise((resolve, reject) => {

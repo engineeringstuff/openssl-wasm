@@ -31,10 +31,19 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
     echo "error: Docker image '$image' not found; run ./build-image.sh first" >&2
     exit 1
 fi
+image_id="$(docker image inspect "$image" --format '{{.Id}}')"
+if [[ -z "$image_id" ]]; then
+    echo "error: Docker image '$image' has no immutable image ID" >&2
+    exit 1
+fi
+if [[ -n "${EXPECTED_IMAGE_ID:-}" && "$image_id" != "$EXPECTED_IMAGE_ID" ]]; then
+    echo "error: Docker image ID $image_id does not match EXPECTED_IMAGE_ID $EXPECTED_IMAGE_ID" >&2
+    exit 1
+fi
 
-emsdk_version="$(image_label "$image" org.openssl-wasm.emsdk.version)"
-emsdk_commit="$(image_label "$image" org.openssl-wasm.emsdk.commit)"
-ubuntu_snapshot="$(image_label "$image" org.openssl-wasm.ubuntu.snapshot)"
+emsdk_version="$(image_label "$image_id" org.openssl-wasm.emsdk.version)"
+emsdk_commit="$(image_label "$image_id" org.openssl-wasm.emsdk.commit)"
+ubuntu_snapshot="$(image_label "$image_id" org.openssl-wasm.ubuntu.snapshot)"
 if [[ -z "$emsdk_version" || -z "$emsdk_commit" || -z "$ubuntu_snapshot" ]]; then
     echo "error: Docker image '$image' is missing toolchain labels; run ./build-image.sh" >&2
     exit 1
@@ -44,7 +53,7 @@ expected_emsdk_version="${EXPECTED_EMSDK_VERSION:-3.1.74}"
 expected_emsdk_commit="${EXPECTED_EMSDK_COMMIT:-3d6d8ee910466516a53e665b86458faa81dae9ba}"
 expected_ubuntu_snapshot="${EXPECTED_UBUNTU_SNAPSHOT:-20261201T000000Z}"
 expected_source_date_epoch="${EXPECTED_SOURCE_DATE_EPOCH:-1796083200}"
-image_source_date_epoch="$(image_label "$image" org.openssl-wasm.source-date-epoch)"
+image_source_date_epoch="$(image_label "$image_id" org.openssl-wasm.source-date-epoch)"
 source_date_epoch="${SOURCE_DATE_EPOCH:-$image_source_date_epoch}"
 source_date_epoch="${source_date_epoch:-$expected_source_date_epoch}"
 if [[ ! "$source_date_epoch" =~ ^[0-9]+$ ]]; then
@@ -142,7 +151,7 @@ if [[ "$variant" == "wasm2js" ]]; then
     docker_args+=(-e "WASM2JS=1")
 fi
 
-if ! docker "${docker_args[@]}" "$image" "$ref"; then
+if ! docker "${docker_args[@]}" "$image_id" "$ref"; then
     preserve_logs
     exit 1
 fi
@@ -165,10 +174,17 @@ if [[ -n "$container_commit" && ! "$container_commit" =~ ^([0-9a-f]{40}|[0-9a-f]
     preserve_logs
     exit 1
 fi
-if [[ -n "$expected_hash" && -n "$container_commit" && "$container_commit" != "$expected_hash" ]]; then
-    echo "error: container built $container_commit, expected $expected_hash" >&2
-    preserve_logs
-    exit 1
+if [[ -n "$expected_hash" ]]; then
+    if [[ -z "$container_commit" ]]; then
+        echo "error: build.commit is missing; cannot prove the container built EXPECTED_HASH $expected_hash" >&2
+        preserve_logs
+        exit 1
+    fi
+    if [[ "$container_commit" != "$expected_hash" ]]; then
+        echo "error: container built $container_commit, expected $expected_hash" >&2
+        preserve_logs
+        exit 1
+    fi
 fi
 
 if ! stage_dir="$(mktemp -d "$parent_dir/.stage-$name.XXXXXX")"; then
@@ -194,7 +210,6 @@ write_artifact_metadata "$stage_dir" "$ref" "$built_commit" \
 
 sbom_ref="sbom.json"
 sbom_sha="$(sha256_file "$stage_dir/$sbom_ref")"
-image_id="$(docker image inspect "$image" --format '{{.Id}}')"
 printf '{\n  "ref": "%s",\n  "commit": "%s",\n  "variant": "%s",\n  "image": "%s",\n  "imageId": "%s",\n  "sbom": "%s",\n  "sbomSha256": "%s"\n}\n' \
     "$ref" "$built_commit" "$variant" "$image" "$image_id" "$sbom_ref" "$sbom_sha" >"$stage_dir/provenance.json"
 if ! verify_provenance "$stage_dir"; then

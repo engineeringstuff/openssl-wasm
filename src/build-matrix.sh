@@ -14,6 +14,9 @@ if (( ${#refs[@]} == 0 )); then
     package_version="${package_version%%-*}"
     refs=(
         "openssl-$package_version"
+        openssl-4.1.1
+        openssl-3.1.2
+        openssl-3.1.1
         openssl-3.1.0
         openssl-3.0.8
         OpenSSL_1_1_1w

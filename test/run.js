@@ -30,8 +30,9 @@ if (!env.OPENSSL_EXPECTED_VERSION) {
       env.OPENSSL_EXPECTED_VERSION = expectedVersionForRef(
         JSON.parse(fs.readFileSync(buildJson, "utf8")).ref || "",
       );
-    } catch {
-      // Leave optional assertion disabled for malformed metadata.
+    } catch (error) {
+      console.error(`invalid build metadata ${buildJson}: ${error.message}`);
+      process.exit(1);
     }
   }
 }

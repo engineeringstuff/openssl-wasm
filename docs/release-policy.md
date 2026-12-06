@@ -28,6 +28,11 @@ their resolver uses. Future releases must not repeat this retag operation.
 
 ## Signing and provenance
 
+Release order: commit the final release tree, create the annotated
+`v<version>` tag and signed `v<version>-signed` pointer locally, run
+`preflight`, then publish and push the tags. The tag-dependent checks therefore
+run against the exact commit being released.
+
 Preferred release trust chain, in order of availability:
 
 1. Signed annotated tag: `git tag -s v<version>`.
@@ -36,7 +41,9 @@ Preferred release trust chain, in order of availability:
 3. npm provenance from an approved OIDC-capable publisher.
 4. Committed checksums, provenance, and SBOM verified locally.
 
-The project release key fingerprint is
+Release tags must be annotated; the release guard rejects lightweight tags
+unless `ALLOW_LIGHTWEIGHT_RELEASE_TAG=1` is set for a documented legacy
+exception. The project release key fingerprint is
 `B2F8DF290EC002EAF073BA0A32499492B4926B1A`; its public key is committed at
 `docs/keys/openssl-wasm-release.asc`. The original `v3.5.10` tag predates the key;
 `v3.5.10-signed` is the signed pointer to the same release commit. Do not claim

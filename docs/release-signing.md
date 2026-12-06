@@ -54,11 +54,15 @@ tag to add a signature.
 git tag -s v<version> -m "Release <version>"
 git tag -v v<version>
 
-RELEASE_SIGNING_KEY=<fingerprint> ./src/sign-release.sh openssl-<version>
+RELEASE_SIGNING_KEY=<fingerprint> \
+EXPECTED_SHA256SUMS=/secure/path/trusted-SHA256SUMS \
+./src/sign-release.sh openssl-<version>
 ```
 
-The signing script validates the artifact and provenance, signs the four
-metadata files, and verifies each detached signature. Attach the `.asc` files and
+The signing script requires an out-of-band trusted `SHA256SUMS` file, pins the
+signer to the documented project fingerprint, validates the artifact and
+provenance, signs the four metadata files, and verifies each detached
+signature. `ALLOW_UNPINNED_SIGNING=1` is only for local test signing. Attach the `.asc` files and
 the public key to the GitHub release.
 
 ## Verification

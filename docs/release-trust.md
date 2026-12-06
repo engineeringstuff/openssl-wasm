@@ -17,7 +17,7 @@ verifiable pointer. The npm tarball was published before the key existed, so it
 does not contain the detached signatures and has no npm provenance.
 
 The browser workspace verifies the selected artifact's `build.json` SHA-256
-hashes before presenting a `Verified` build state.
+hashes before presenting a `Hash-matched` build state; this is not a detached-signature verification.
 
 ## Verify
 

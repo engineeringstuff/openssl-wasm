@@ -12,3 +12,4 @@ bin/.repro-*
 bin/.e2e-*
 node_modules/
 site/dist/
+/dist/

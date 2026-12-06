@@ -67,6 +67,39 @@ async function checkAlgorithms(name, args, expected) {
   }
 }
 
+async function invokeWithFiles(args, inputs, outputs) {
+  const instance = await loadModule();
+  for (const [name, data] of Object.entries(inputs)) instance.module.FS.writeFile(name, data);
+  const code = instance.module.callMain(args);
+  if (code !== 0) throw new Error(`${args.join(" ")} exited ${code}: ${instance.stderr.join("\n")}`);
+  return Object.fromEntries(outputs.map((name) => [name, Buffer.from(instance.module.FS.readFile(name))]));
+}
+
+async function checkKemRoundTrip() {
+  const name = "ML-KEM-768 encap/decap round trip";
+  try {
+    const key = await invokeWithFiles(["genpkey", "-algorithm", "ML-KEM-768", "-out", "kem-key.pem"], {}, ["kem-key.pem"]);
+    const pub = await invokeWithFiles(["pkey", "-in", "kem-key.pem", "-pubout", "-out", "kem-pub.pem"], { "/kem-key.pem": key["kem-key.pem"] }, ["kem-pub.pem"]);
+    const encapsulated = await invokeWithFiles(
+      ["pkeyutl", "-encap", "-inkey", "kem-pub.pem", "-out", "kem-ciphertext", "-secret", "kem-secret.enc"],
+      { "/kem-pub.pem": pub["kem-pub.pem"] },
+      ["kem-ciphertext", "kem-secret.enc"],
+    );
+    const recovered = await invokeWithFiles(
+      ["pkeyutl", "-decap", "-inkey", "kem-key.pem", "-in", "kem-ciphertext", "-out", "kem-secret.dec"],
+      { "/kem-key.pem": key["kem-key.pem"], "/kem-ciphertext": encapsulated["kem-ciphertext"] },
+      ["kem-secret.dec"],
+    );
+    if (!encapsulated["kem-secret.enc"].length || !encapsulated["kem-secret.enc"].equals(recovered["kem-secret.dec"])) {
+      fail(name, "encapsulated and recovered secrets differ");
+      return;
+    }
+    pass(name);
+  } catch (error) {
+    fail(name, error instanceof Error ? error.message : String(error));
+  }
+}
+
 async function checkKeyGeneration(name, algorithm) {
   const output = `/pqc-${algorithm.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pem`;
   try {
@@ -99,9 +132,11 @@ async function checkKeyGeneration(name, algorithm) {
   );
   await checkKeyGeneration("ML-KEM-768 key generation", "ML-KEM-768");
   await checkKeyGeneration("ML-DSA-65 key generation", "ML-DSA-65");
+  await checkKeyGeneration("SLH-DSA-128s key generation", "SLH-DSA-SHA2-128s");
+  await checkKemRoundTrip();
 
-  if (checks !== 4) {
-    fail("PQC test count", `expected 4 checks, ran ${checks}`);
+  if (checks !== 6) {
+    fail("PQC test count", `expected 6 checks, ran ${checks}`);
   }
   if (failures > 0) {
     console.error(`${failures} PQC test(s) failed`);

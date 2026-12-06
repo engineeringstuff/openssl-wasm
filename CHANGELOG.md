@@ -16,8 +16,6 @@ All notable changes to this project are documented here.
 - Expanded site tests to cover both OpenSSL versions, accessibility checks, the
   file manager, setup modal, and load budget.
 
-### Added
-
 - Added `docs/release-signing.md`, a `sign:release` script alias, and an explicit
   OpenSSL 3.5.x security-release monitoring cadence.
 - Deprecated the OpenSSL 3.1 npm range (`3.1.0` through `3.1.2`, including the
